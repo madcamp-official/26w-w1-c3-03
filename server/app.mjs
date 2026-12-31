@@ -8,6 +8,7 @@ import { createChatStore, DEFAULT_DB_PATH } from "./db/store.mjs";
 import { assignClientIdentity } from "./identity.mjs";
 import { registerRoomTimeHandlers } from "./handlers/room-time.mjs";
 import { readRoomDurationMs } from "./config.mjs";
+import { createStaticHandler } from "./static.mjs";
 
 export { ROOM_DURATION_MS } from "./config.mjs";
 export const ROOM_TIME_INTERVAL_MS = 5_000;
@@ -18,6 +19,7 @@ export const HEARTBEAT_TIMEOUT_MS = 5_000;
 export function createChatServer({
   databasePath = process.env.DB_PATH ?? DEFAULT_DB_PATH,
   logger = console,
+  staticDir,
   roomDurationMs = readRoomDurationMs(),
   roomTimeIntervalMs = ROOM_TIME_INTERVAL_MS,
   pingIntervalMs = HEARTBEAT_INTERVAL_MS,
@@ -31,18 +33,9 @@ export function createChatServer({
   }
   const state = createState();
   const store = createChatStore({ databasePath, logger });
-  const httpServer = createServer((req, res) => {
-    if (req.method === "GET" && req.url === "/") {
-      res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8" });
-      res.end("Campfire server");
-      return;
-    }
+  const httpServer = createServer(createStaticHandler(staticDir));
 
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end("Not found");
-  });
-
-  // 기존 Vite 프록시를 통해 HTTP와 Socket.IO가 같은 포트를 사용한다.
+  // 화면 파일(HTTP)과 Socket.IO가 같은 포트를 사용한다. 개발 중에는 Vite 프록시를 거친다.
   const io = new Server(httpServer, { pingInterval: pingIntervalMs, pingTimeout: pingTimeoutMs });
   const context = { io, state, store, roomDurationMs, roomTimeIntervalMs, now };
 

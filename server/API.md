@@ -17,7 +17,7 @@
 | 클라이언트 설정 | `autoConnect: false`, `reconnection: false` |
 | 인증 | 로그인 없음. 현재 소켓 연결을 사용자로 구분 |
 
-프론트는 기존 Vite 프록시를 통해 `io({ autoConnect: false, reconnection: false })`로 연결한다. 아래 이벤트는 HTTP URL이 아니라 Socket.IO 이벤트이다. 채팅용 REST 엔드포인트는 제공하지 않는다. `GET /`는 실행 확인용 텍스트 `Campfire server`만 반환한다.
+프론트는 개발 중 Vite 프록시를 통해 연결하고 빌드 후에는 같은 서버의 Socket.IO에 연결한다. 아래 이벤트는 HTTP URL이 아니라 Socket.IO 이벤트이다. 채팅용 REST 엔드포인트는 제공하지 않는다. `GET /`는 client/dist의 index.html을 반환하고, 빌드가 없으면 실행 확인용 텍스트 `Campfire server`를 반환한다.
 
 방 ID, 사용자 ID, 상대 ID는 요청에 넣지 않는다. 서버가 현재 연결을 기준으로 방과 상대를 찾는다. `socket.id`는 현재 연결의 식별자이며 재접속하면 새 연결로 취급한다.
 
@@ -25,7 +25,7 @@
 
 브라우저는 `crypto.randomUUID()`로 UUID v4를 한 번 생성해 localStorage에 보관하고, 연결할 때 `auth: { clientId }`로 전달한다. 이 값은 개별 업무 이벤트에 넣지 않는다. 서버는 UUID를 소문자로 정규화한 SHA-256 해시만 DB에 저장한다.
 
-현재 `client/src/socket.ts`에는 auth 전달이 아직 없다. 아래는 C 담당자에게 전달할 연동 예시이며 해당 파일을 수정하지는 않았다.
+main에서 반영한 client/src/clientId.ts와 socket.ts가 UUID 보관 및 auth 전달을 담당한다. 아래는 해당 계약을 설명하는 간단한 예시이다. 실제 코드는 localStorage를 쓸 수 없을 때 페이지 내 임시 ID도 지원한다.
 
 ```js
 const key = "campfire.clientId";
@@ -360,4 +360,4 @@ node server/index.mjs
 
 방·참여자·메시지 저장과 종료 시각 갱신은 SQLite로 구현했다. 저장 실패 시 채팅을 계속하고 오류 코드만 로그에 남긴다. 실패한 기록은 자동 재시도·보충하지 않는다. 자세한 스키마와 운영 방법은 [DB.md](./DB.md)에 있다.
 
-설정 가능한 유지 시간과 자동 만료, 5초 주기 시간 전송·heartbeat와 시간 조회 API는 구현했다. 지난 대화 조회 API·화면, 빌드된 프론트 제공과 배포는 구현 범위에 포함하지 않았다. 실시간 상태는 단일 프로세스 메모리에 있으며 재시작 시 초기화되지만 DB 파일의 기록은 남는다.
+설정 가능한 유지 시간과 자동 만료, 5초 주기 시간 전송·heartbeat와 시간 조회 API를 구현했고 main의 빌드된 프론트 제공 기능을 통합했다. 지난 대화 조회 API·화면과 실제 배포 작업은 포함하지 않았다. 실시간 상태는 단일 프로세스 메모리에 있으며 재시작 시 초기화되지만 DB 파일의 기록은 남는다.

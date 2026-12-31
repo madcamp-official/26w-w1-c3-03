@@ -22,7 +22,7 @@
 | [services/rooms.mjs](./services/rooms.mjs) | 실시간 방과 DB 방 ID 연결, 생성·종료 저장 |
 | [handlers/chat.mjs](./handlers/chat.mjs) | 검증한 메시지의 저장과 전달 |
 
-별도 DB 서버나 npm 패키지 설치 없이 Node.js 내장 `node:sqlite`를 사용한다. 현재 WSL의 Node.js 26.15.1과 SQLite 3.54.1에서 검증했다. Node.js 22.12에서는 실행·테스트 명령에 `--experimental-sqlite`가 필요하다. [Node.js 22.12 공식 문서](https://nodejs.org/download/release/v22.12.0/docs/api/sqlite.html)
+별도 DB 서버나 DB용 npm 패키지 설치 없이 Node.js 내장 `node:sqlite`를 사용한다. 프로젝트 최소 버전은 package.json 기준 Node.js 22.13.0이다. 현재 WSL의 Node.js 26.15.1과 SQLite 3.54.1에서 검증했다. [Node.js SQLite 공식 문서](https://nodejs.org/api/sqlite.html)
 
 ## ERD와 테이블
 
@@ -109,9 +109,9 @@ Ctrl+C와 SIGTERM은 io.close()를 호출하여 방 종료 저장 후 DB를 닫�
 
 ## 프론트 C 담당자 연동 사항
 
-현재 프론트에는 clientId 생성·보관과 auth 전달이 아직 없다. 이를 임의로 수정하지 않았다. 브라우저별 기록 연결을 위해 C가 localStorage에 UUID v4를 보관하고 `io({ auth: { clientId }, ... })`로 보내야 한다. 예시는 [API.md](./API.md)의 브라우저 ID 절에 있다.
+main의 clientId.ts와 socket.ts에서 브라우저 UUID 생성·보관 및 auth 전달이 반영되었다. 정상적으로 localStorage를 사용할 수 있으면 같은 브라우저의 연결은 같은 해시로 저장된다. 저장소를 사용할 수 없을 때는 페이지 내 임시 ID를 사용한다. 계약 예시는 [API.md](./API.md)의 브라우저 ID 절에 있다.
 
-ID 생략 시 채팅과 저장은 동작하지만 연결별 임시 ID의 해시이므로 브라우저의 다음 연결과 연관 지을 수 없다. 명시한 ID가 잘못되면 INVALID_CLIENT_ID로 연결을 거절한다. 대화 저장 안내 화면은 B·C 담당 범위로 남겨 두었다.
+별도 클라이언트가 ID를 생략해도 채팅과 저장은 동작하지만 연결별 임시 ID의 해시이므로 다음 연결과 연관 지을 수 없다. 명시한 ID가 잘못되면 INVALID_CLIENT_ID로 연결을 거절한다. main의 홈·종료 화면에 남은 미저장 안내 문구는 실제 DB 정책에 맞게 B·C가 수정해야 한다.
 
 ## 실패 정책과 예외
 
@@ -132,7 +132,7 @@ ID 생략 시 채팅과 저장은 동작하지만 연결별 임시 ID의 해시�
 node --test server/test/*.test.mjs
 ```
 
-전체 46개 테스트가 통과했다. DB 전용 11개는 실제 SQLite를 사용해 다음을 검증한다.
+전체 48개 테스트 중 DB 전용 11개는 실제 SQLite를 사용해 다음을 검증한다.
 
 - 방·두 참여자 저장, 브라우저 ID 해시와 원문 미저장
 - 메시지 한 행 저장, 발신 참여자와 sentAt 일치, SQL 문장의 텍스트 저장

@@ -1,71 +1,182 @@
-import { useState, type FormEvent } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
+import { Masthead } from "./StartScreen";
+import { Cat, CatArt, CatPair } from "../Cats";
 
-// B가 이어서 만들 임시 화면. props는 types.ts의 ChatScreenProps를 따른다.
-export function ChatScreen({
-  messages,
-  myNickname,
-  partnerNickname,
-  partnerLeft,
-  onSend,
-  onLeave,
-  onRematch,
-  onHome,
-}: ChatScreenProps) {
+const greetings = ["여보냥? 잘 들려요?", "몰캠 생활 어때요?", "지금 잠깐 쉬는 중이에요?"];
+const topics = [
+  ["오늘 학식 먹었어요, 탈출했어요?", "오늘 점심은 어디서 먹었어요?", "몰캠 와서 제일 맛있던 메뉴는?"],
+  ["지금 팀플은 순항 중 vs 침몰 중?", "오늘 몇 시에 퇴근할 것 같아요?", "이번 주에 만들고 싶은 기능은?"],
+  ["지금 한 시간 빈다면 뭐 할래요?", "저녁 먹고 뭐 하면 좋을까요?", "야식 먹는다면 뭐 시킬래요?"],
+];
+
+type Topic = { round: number; choice: number; start: number };
+
+export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLeave }: Pick<ChatScreenProps, "messages" | "myNickname" | "partnerNickname" | "onSend" | "onLeave">) {
+  const [intro, setIntro] = useState(true);
+  const [introTaps, setIntroTaps] = useState(0);
   const [text, setText] = useState("");
+  const [direct, setDirect] = useState(false);
+  const [unread, setUnread] = useState(false);
+  const follow = useRef(true);
+  const [history, setHistory] = useState<Topic[]>([]);
+  const [topic, setTopic] = useState<Topic>({ round: 0, choice: 0, start: 0 });
+  const input = useRef<HTMLTextAreaElement>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const question = topics[topic.round]?.[topic.choice];
+  // 추천 인사와 첫 답장은 질문 기록 앞에 둔다.
+  const greeted = greetings.includes(messages[0]?.text);
+  const greetingReply = greeted && messages[1] && messages[1].sender !== messages[0].sender;
+  const start = Math.max(topic.start, greetingReply ? 2 : Number(greeted));
+  const answers = messages.slice(start);
+  const mine = answers.some(m => m.sender === "me");
+  const theirs = answers.some(m => m.sender === "partner");
+  const ready = Boolean(question) && mine && theirs;
+  const first = !messages.length;
+  const last = messages.at(-1);
 
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    if (!text.trim()) return;
-    onSend(text);
-    setText("");
+  useEffect(() => {
+    if (!intro) return;
+    const timer = window.setTimeout(() => setIntro(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [intro, introTaps]);
+
+  function jumpToLatest() {
+    const el = log.current;
+    if (el) el.scrollTop = el.scrollHeight;
+    follow.current = true;
+    setUnread(false);
   }
 
-  return (
-    <main>
-      <header>
-        <h1>{partnerNickname}</h1>
-        <p>내 별명: {myNickname}</p>
-        {!partnerLeft && (
-          <button type="button" onClick={onLeave}>
-            나가기
-          </button>
-        )}
-      </header>
+  useLayoutEffect(() => {
+    if (!last) return;
+    if (follow.current || last.sender === "me") jumpToLatest();
+    else setUnread(true);
+  }, [last]);
 
-      <ul>
-        {messages.map((message, index) => (
-          <li key={index}>
-            {message.sender === "me" ? myNickname : partnerNickname}:{" "}
-            {message.text}
-          </li>
-        ))}
-      </ul>
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => {
+      if (follow.current) el.scrollTop = el.scrollHeight;
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [first]);
 
-      {partnerLeft && (
-        <section>
-          <p role="status">상대가 나갔어요.</p>
-          <button type="button" onClick={onRematch}>
-            새 상대 찾기
-          </button>
-          <button type="button" onClick={onHome}>
-            홈으로
-          </button>
-        </section>
-      )}
+  // 질문 선택은 로컬 상태로만 관리하고, Socket.IO에는 사용자가 보낸 문장만 전달한다.
+  function changeTopic(next: boolean) {
+    if (answers.length) setHistory(prev => [...prev, { ...topic, start }]);
+    setTopic({
+      round: next ? topic.round + 1 : topic.round,
+      choice: next ? 0 : (topic.choice + 1) % topics[topic.round].length,
+      start: messages.length,
+    });
+  }
 
-      <form onSubmit={handleSubmit}>
-        <input
-          aria-label="메시지"
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          maxLength={MAX_MESSAGE_LENGTH}
-          disabled={partnerLeft}
-        />
-        <button type="submit" disabled={partnerLeft || !text.trim()}>
-          보내기
-        </button>
-      </form>
-    </main>
-  );
+  useLayoutEffect(() => {
+    const field = input.current;
+    if (!field || CSS.supports("field-sizing", "content")) return;
+    // Browsers without intrinsic textarea sizing still need to shrink after sending.
+    const fit = () => {
+      field.style.height = "auto";
+      field.style.height = field.scrollHeight + "px";
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [text, intro, first]);
+
+  // Keep the last bubble above a growing draft before the next paint.
+  useLayoutEffect(() => {
+    const el = log.current;
+    if (el && follow.current) el.scrollTop = el.scrollHeight;
+  }, [text]);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    setDirect(false);
+    onSend(text);
+    setText("");
+    input.current?.focus({ preventScroll: true });
+  }
+
+  if (intro && !messages.length) return <main className="page matched">
+    <Masthead />
+    <section><h1>실이 이어졌어요!</h1><p>{partnerNickname}님과 단둘이 이야기할 수 있어요.</p></section>
+    <div><CatPair className="match" onPlay={() => setIntroTaps(n => n + 1)} />
+      <div className="names"><span>{partnerNickname}</span><span>{myNickname} (나)</span></div>
+    </div>
+    <button className="primary" onClick={() => setIntro(false)}>대화 시작하기</button>
+    <small>잠시 후 자동으로 채팅방으로 이동해요.</small>
+  </main>;
+
+  return <main className="chat">
+    <header className="top">
+      <Cat avatar />
+      <div><h1>{partnerNickname}</h1><span><img src="/cats/dot.svg" alt="" />연결됨</span></div>
+      <button className="exit" onClick={() => dialog.current?.showModal()}>나가기</button>
+    </header>
+
+    {question && !ready && <section className="topic" aria-live="polite">
+      <img src="/cats/paw.svg" alt="" />
+      <div><strong>{question}</strong>
+        <div className="hint"><span aria-label={topic.round + 1 + " / 3"}>
+          {topics.map((_, i) => <i key={i} className={i <= topic.round ? "on" : ""} />)}
+        </span>{mine ? "상대의 답을 기다리고 있어요." : theirs ? "이제 내 답을 들려주세요." : "둘 다 답하면 다음 질문이 열려요"}</div>
+      </div>
+      <button onClick={() => changeTopic(false)}>교체</button>
+    </section>}
+
+    {first ? <section className={"greetings" + (direct ? " direct" : "")}>
+      <CatPair className="hello" />
+      {direct ? <>
+        <h2 className="pen">먼저 답해 볼까요?</h2>
+        <button className="plain" onClick={() => setDirect(false)}>추천 인사 다시 보기</button>
+      </> : <>
+      <h2 className="pen">첫마디가 어렵다면</h2>
+      <p>인사를 고르거나 바로 질문에 답해 보세요.</p>
+      {greetings.map(s => <button key={s} onClick={() => { setText(s); input.current?.focus(); }}>{s}</button>)}
+      <button className="plain" onClick={() => { setDirect(true); input.current?.focus(); }}>질문에 바로 답하기</button>
+      </>}
+    </section> : <div className="log" ref={log} role="log" aria-label="대화 내역"
+      onScroll={({ currentTarget: el }) => {
+        follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 32;
+        if (follow.current) setUnread(false);
+      }}>
+      {messages.map((message, i) => {
+        const label = history.find(item => item.start === i) ?? (ready && start === i ? topic : null);
+        return <Fragment key={i}>
+          {label && <p className="record">{topics[label.round][label.choice]}</p>}
+          <p className={"bubble " + message.sender} aria-label={(message.sender === "me" ? myNickname : partnerNickname) + ": " + message.text}>{message.text}</p>
+        </Fragment>;
+      })}
+      {last?.sender === "me" && <div className="replying" role="status">
+        <span className="avatar"><CatArt /></span>
+        <span className="reply-dots" aria-hidden="true"><i /><i /><i /></span>
+        <span>답장을 기다리고 있어요</span>
+      </div>}
+    </div>}
+    {unread ? <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button> : question && ready && <button className="next" onClick={() => changeTopic(true)}>
+      {topic.round === topics.length - 1 ? "자유롭게 대화하기" : "다음 질문 보기　→"}
+    </button>}
+    <form onSubmit={submit}>
+      <textarea ref={input} rows={1} enterKeyHint="send" aria-label="메시지" placeholder={first && direct ? "답을 적어 주세요" : "메시지를 적어 주세요"} value={text}
+        onChange={e => setText(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
+        onKeyDown={e => {
+          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+          e.preventDefault();
+          if (!e.repeat) e.currentTarget.form?.requestSubmit();
+        }} />
+      <button onMouseDown={e => e.preventDefault()} disabled={!text.trim()}>전송</button>
+    </form>
+    <dialog ref={dialog} aria-labelledby="leave-title">
+      <h2 id="leave-title">대화를 끝낼까요?</h2>
+      <p>두 사람의 대화 내용이 모두 사라져요.<br />이 방에는 다시 들어올 수 없어요.</p>
+      <button className="primary" onClick={() => dialog.current?.close()}>계속 대화하기</button>
+      <button className="plain" onClick={onLeave}>나가기</button>
+    </dialog>
+  </main>;
 }

@@ -21,7 +21,7 @@
 
 연결 후 `join_queue`를 보내면 `waiting`을 받는다. 두 명이 모이면 `matched`를 받고 `send_message`로 대화할 수 있다. 실제 브라우저 UI와 배포 환경의 검증은 팀원과 진행해야 한다.
 
-현재 연결은 socket.id로 구분하고 DB에는 auth.clientId의 SHA-256 해시를 저장한다. 현재 프론트는 clientId를 보내지 않아 연결별 임시 ID의 해시로 저장된다. 같은 브라우저를 재식별하려면 C가 브라우저에 보관한 UUID를 auth로 전달해야 한다. 프론트 코드와 저장 안내 화면은 수정하지 않았다. 지난 대화 조회 API는 포함하지 않았다. 방 유지 시간의 기본값은 120초이며 ROOM_DURATION_SECONDS로 변경한다. room_time으로 매칭 직후와 이후 5초마다 시간을 보내고 room_expired로 종료를 알린다.
+현재 연결은 socket.id로 구분하고 DB에는 auth.clientId의 SHA-256 해시를 저장한다. main에서 반영한 clientId.ts가 브라우저 UUID를 보관하고 socket.ts가 연결 시 auth로 전달한다. 저장소를 사용할 수 없는 경우에는 프론트가 페이지 내 임시 ID를 사용한다. 지난 대화 조회 API는 포함하지 않았다. 방 유지 시간의 기본값은 120초이며 ROOM_DURATION_SECONDS로 변경한다. room_time으로 매칭 직후와 이후 5초마다 시간을 보내고 room_expired로 종료를 알린다.
 
 ## 파일 구조와 읽는 순서
 
@@ -30,6 +30,7 @@ server/
 ├─ index.mjs                실행, PORT 설정과 오류 처리
 ├─ config.mjs               기본 유지 시간과 환경변수 설정 읽기
 ├─ app.mjs                  HTTP·Socket.IO 서버 생성, 접속 사용자 등록
+├─ static.mjs               main에서 반영한 client/dist 파일 제공
 ├─ state.mjs                서버 상태와 자료구조
 ├─ identity.mjs             auth.clientId 검증과 SHA-256 해시
 ├─ db/
@@ -91,7 +92,7 @@ server/.env를 사용하는 경우 `ROOM_DURATION_SECONDS=300`을 적고 `node -
 DB_PATH=./server/data/dev.sqlite node server/index.mjs
 ```
 
-Node.js 내장 node:sqlite를 사용하므로 추가 npm 패키지는 없다. 현재 WSL의 Node.js 26.15.1에서 검증했다. Node.js 22.12에서는 SQLite 모듈 활성화를 위해 실행·테스트 명령의 node 다음에 `--experimental-sqlite`를 붙여야 한다. 환경변수 파일을 사용하려면 `node --env-file=server/.env server/index.mjs`처럼 명시한다.
+Node.js 내장 node:sqlite를 사용하므로 별도 DB 패키지는 없다. 프로젝트의 Node.js 최소 버전은 루트 package.json 기준 22.13.0이다. 현재 WSL의 Node.js 26.15.1에서 검증했다. 환경변수 파일을 사용하려면 `node --env-file=server/.env server/index.mjs`처럼 명시한다.
 
 ```bash
 PORT=3001 node server/index.mjs
@@ -105,7 +106,7 @@ node --watch server/index.mjs
 
 프론트는 다른 터미널에서 `npm run dev:client`로 실행한다. 기존 Vite 설정은 `/socket.io`를 `http://localhost:3000`으로 전달한다. 다른 포트를 사용하면 프록시 대상도 맞아야 하므로 C와 조율한다.
 
-루트의 `npm run dev`는 mock 서버까지 실행한다. 실제 서버와 mock 서버를 같은 포트에서 동시에 실행하지 않는다. 실행 명령이나 배포 설정의 변경은 담당자 C와 조율한다. 빌드된 프론트 파일을 제공하는 기능은 현재 구현하지 않았다.
+루트의 `npm run dev`는 mock 서버까지 실행한다. 실제 서버와 mock 서버를 같은 포트에서 동시에 실행하지 않는다. main에서 반영한 정적 파일 제공 기능을 사용하려면 `npm run build` 후 `npm start`를 실행한다. 하나의 HTTP 서버가 client/dist와 Socket.IO를 함께 제공한다. 빌드하지 않은 경우 GET /는 기존 실행 확인용 텍스트를 반환한다.
 
 ## 개념과 설계
 
@@ -160,7 +161,7 @@ node --watch server/index.mjs
 node --test server/test/*.test.mjs
 ```
 
-46개 테스트로 HTTP·연결, 매칭·메시지·방 격리·퇴장, DB 저장·제약·파일 보존·실패 처리, 시간 조회·만료, 5초 전송·타이머 정리와 heartbeat, 환경변수 유지 시간 적용·잘못된 설정 거절을 확인했다. 테스트는 독립된 메모리 SQLite 또는 임시 파일을 사용해 운영 DB와 섞이지 않는다. 잘못된 이벤트가 전달되지 않았는지 검사할 때는 임의의 sleep 대신 테스트 전용 수신 표식을 사용한다.
+48개 테스트로 정적 파일 제공·경로 제한·HTTP 연결, 매칭·메시지·방 격리·퇴장, DB 저장·제약·파일 보존·실패 처리, 시간 조회·만료, 5초 전송·타이머 정리와 heartbeat, 환경변수 유지 시간 적용·잘못된 설정 거절을 확인한다. 테스트는 독립된 메모리 SQLite 또는 임시 파일을 사용해 운영 DB와 섞이지 않는다. 잘못된 이벤트가 전달되지 않았는지 검사할 때는 임의의 sleep 대신 테스트 전용 수신 표식을 사용한다.
 
 시간 테스트는 서버 생성 옵션 now, roomDurationMs, roomTimeIntervalMs로 시간을 제어한다. 일반 테스트는 외부 환경변수의 영향을 받지 않도록 유지 시간을 고정하고, 별도 설정 테스트는 실제 환경변수로 300초를 적용한다. 기본 5초 재전송은 실제 5초를 기다려 확인한다. heartbeat는 핸드셰이크의 5000ms 설정을 검사하고 별도 테스트에서 짧은 간격으로 실제 pong 중단과 정리를 검증한다. 일반 실행의 유지 시간 기본값은 120초, 시간 전송·ping 간격·pong 제한은 각각 5초이다.
 
@@ -176,6 +177,8 @@ node --test server/test/*.test.mjs
 | INVALID_CLIENT_ID | auth.clientId가 전달되었다면 UUID v4 문자열인지 확인한다. |
 | `[db] ... failed` | DB 경로·권한·파일 잠금을 확인한다. 채팅은 계속되지만 실패한 기록은 저장되지 않는다. |
 
-실제 브라우저 연동과 배포는 아직 검증하지 않았다. 이 서버는 프론트 정적 파일을 제공하지 않으므로 개발 중에는 Vite를 함께 실행한다. 재시작 시 실시간 연결과 활성 방은 초기화되지만 DB 기록은 남는다. Ctrl+C 또는 SIGTERM으로 정상 종료하면 활성 방의 종료 시각을 저장하고 DB를 닫는다.
+실제 브라우저 UI 동작과 배포 환경은 아직 검증하지 않았다. 개발 중에는 Vite를 함께 실행하거나 npm run build 후 서버에서 화면을 제공할 수 있다. 재시작 시 실시간 연결과 활성 방은 초기화되지만 DB 기록은 남는다. Ctrl+C 또는 SIGTERM으로 정상 종료하면 활성 방의 종료 시각을 저장하고 DB를 닫는다.
 
 프론트의 room_time과 room_expired 수신 화면은 C의 연동이 필요하다. 기존 matched의 데이터 형식은 유지했으며 예시와 TypeScript 추가 타입은 API.md에 있다. 서버는 5초마다 시간을 보내며, 프론트에서 get_room_time을 주기적으로 요청할 필요는 없다.
+
+main의 홈·종료 화면에는 대화를 저장하지 않는다는 문구가 남아 있지만 실제 서버는 DB에 저장한다. 이 문구는 담당자 B·C의 수정이 필요하며, main 병합 과정에서 프론트를 임의로 변경하지 않았다.

@@ -2,15 +2,21 @@
   "name": "campfire",
   "private": true,
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "concurrently -k -n client,mock \"npm run dev:client\" \"npm run dev:mock\"",
     "dev:client": "vite client",
     "dev:mock": "node mock-server/index.mjs",
-    "build": "tsc -p client && vite build client"
+    "build": "tsc -p client && vite build client",
+    "start": "node server/index.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/noto-sans-kr": "^6.0.1",
+    "@fontsource/bagel-fat-one": "^6.0.1",
+    "@fontsource/fredoka": "^6.0.1",
+    "@fontsource/gaegu": "^6.0.1",
+    "@fontsource/jua": "^6.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "socket.io": "^4.8.4",
