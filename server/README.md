@@ -16,16 +16,19 @@
 | 방에서 나가거나 연결이 끊겼을 때 상대에게 알림 | 구현 |
 | 방·참여자·메시지 저장과 종료 시각 갱신 | 구현 |
 | 브라우저 ID 해시 저장, 저장 실패 시 채팅 지속 | 구현 |
+| 만료 시각 조회 API, 설정된 시간 만료와 이후 전송 차단 | 구현 |
+| 5초마다 방 시간 전송·ping/pong 연결 확인 | 구현 |
 
 연결 후 `join_queue`를 보내면 `waiting`을 받는다. 두 명이 모이면 `matched`를 받고 `send_message`로 대화할 수 있다. 실제 브라우저 UI와 배포 환경의 검증은 팀원과 진행해야 한다.
 
-현재 연결은 socket.id로 구분하고 DB에는 auth.clientId의 SHA-256 해시를 저장한다. 현재 프론트는 clientId를 보내지 않아 연결별 임시 ID의 해시로 저장된다. 같은 브라우저를 재식별하려면 C가 브라우저에 보관한 UUID를 auth로 전달해야 한다. 프론트 코드와 저장 안내 화면은 수정하지 않았다. 지난 대화 조회 API와 채팅 시간제한은 포함하지 않았다.
+현재 연결은 socket.id로 구분하고 DB에는 auth.clientId의 SHA-256 해시를 저장한다. 현재 프론트는 clientId를 보내지 않아 연결별 임시 ID의 해시로 저장된다. 같은 브라우저를 재식별하려면 C가 브라우저에 보관한 UUID를 auth로 전달해야 한다. 프론트 코드와 저장 안내 화면은 수정하지 않았다. 지난 대화 조회 API는 포함하지 않았다. 방 유지 시간의 기본값은 120초이며 ROOM_DURATION_SECONDS로 변경한다. room_time으로 매칭 직후와 이후 5초마다 시간을 보내고 room_expired로 종료를 알린다.
 
 ## 파일 구조와 읽는 순서
 
 ```text
 server/
 ├─ index.mjs                실행, PORT 설정과 오류 처리
+├─ config.mjs               기본 유지 시간과 환경변수 설정 읽기
 ├─ app.mjs                  HTTP·Socket.IO 서버 생성, 접속 사용자 등록
 ├─ state.mjs                서버 상태와 자료구조
 ├─ identity.mjs             auth.clientId 검증과 SHA-256 해시
@@ -36,14 +39,20 @@ server/
 ├─ handlers/
 │  ├─ queue.mjs             join_queue / leave_queue
 │  ├─ chat.mjs              send_message / leave_room
+│  ├─ room-time.mjs         get_room_time 요청과 콜백 응답
 │  └─ disconnect.mjs        방 종료 후 사용자 제거
 ├─ services/
 │  ├─ matching.mjs          유효한 대기자 두 명 선택
+│  ├─ room-time.mjs         조회·주기 전송의 공통 시간 계산
 │  └─ rooms.mjs             별명·방 생성과 공통 방 종료
 ├─ test/
 │  ├─ app.test.mjs           HTTP·연결 테스트
 │  ├─ chat.test.mjs          매칭·메시지·퇴장 통합 테스트
 │  ├─ database.test.mjs      실제 DB 저장·제약·실패·보존 테스트
+│  ├─ room-time.test.mjs     시간 조회·만료·전송 차단 테스트
+│  ├─ room-time-push.test.mjs 5초 전송·방 격리·타이머 종료 테스트
+│  ├─ heartbeat.test.mjs     ping/pong 설정과 응답 중단 시 정리 테스트
+│  ├─ config.test.mjs        시간 설정 변경의 전체 흐름 적용 테스트
 │  └─ helpers.mjs            테스트 서버·클라이언트 도우미
 ├─ API.md                    팀원 전달용 API 명세
 ├─ DB.md                     DB 설계와 실행 안내
@@ -65,6 +74,16 @@ node server/index.mjs
 ```
 
 기본 포트는 3000이며 환경변수로 바꿀 수 있다.
+
+채팅방 유지 시간은 초 단위 환경변수 ROOM_DURATION_SECONDS로 바꾼다. 예를 들어 300초(5분)로 실행하려면 다음과 같이 지정한다.
+
+```bash
+ROOM_DURATION_SECONDS=300 node server/index.mjs
+```
+
+server/.env를 사용하는 경우 `ROOM_DURATION_SECONDS=300`을 적고 `node --env-file=server/.env server/index.mjs`로 실행한다. 코드의 기본값은 config.mjs의 DEFAULT_ROOM_DURATION_SECONDS 한 곳에서 변경한다. 적용하려면 서버를 재시작해야 하며 진행 중인 방의 시간을 동적으로 연장하지 않는다. 재시작하면 현재 연결과 방은 종료된다.
+
+유효한 값은 1~2147483 사이의 정수(초)이다. 이 설정은 시간 조회·주기 전송·메시지 만료 검사·자동 종료에 모두 적용되며, 시간 전송과 연결 확인의 5초 간격에는 영향을 주지 않는다.
 
 서버 실행 시 기본 DB인 `server/data/campfire.sqlite`를 자동으로 생성한다. DB만 먼저 생성하려면 `node server/db/init.mjs`를 실행한다. DB 경로는 `DB_PATH`로 변경한다.
 
@@ -110,6 +129,8 @@ node --watch server/index.mjs
 4. **방 종료**: leave_room과 disconnect가 closeRoom을 함께 사용한다. 방 삭제와 상태 초기화, Socket.IO 방 탈퇴 후 남은 상대에게 partner_left를 보낸다. 두 번 호출되어도 중복 알림이 발생하지 않는다.
 5. **DB 저장**: 방과 두 참여자를 한 트랜잭션으로 저장하고 유효한 메시지마다 한 행을 저장한다. 퇴장·연결 해제 시 종료 시각을 갱신한다. 실패는 코드만 로그에 남기며 채팅을 중단하지 않는다.
 6. **재매칭**: 방이 닫히면 연결된 두 사용자는 서버에서 IDLE이 된다. 프론트의 새 상대 찾기는 다시 join_queue를 보낸다. 기존 방과 메시지는 DB에 보존하지만 새 방으로 재전송하지 않는다.
+7. **시간 조회와 만료**: 방 생성 시 startedAt + roomDurationMs로 expiresAt을 고정하고 타이머를 등록한다. roomDurationMs는 ROOM_DURATION_SECONDS를 밀리초로 변환한 값이며 미지정 시 config.mjs의 기본값을 사용한다. get_room_time은 현재 방의 시각을 콜백으로 반환한다. 만료 시 두 사용자에게 room_expired를 보내고 종료한다. 메시지 처리에서도 시간을 검사하므로 타이머 지연 중에도 만료 후 전달을 막는다. 퇴장 시 타이머를 취소한다.
+8. **주기 전송과 연결 확인**: matched 직후와 이후 5초마다 room_time을 해당 방에 보낸다. Socket.IO 자체 heartbeat도 5초 ping, 5초 pong 대기 시간으로 설정했다. pong 응답이 없으면 기존 disconnect 처리를 수행한다. 시간 이벤트의 별도 ack는 필요 없다.
 
 취소보다 매칭이 먼저 처리되면 leave_queue는 채팅방을 닫지 않는다. 현재 프론트는 취소된 화면에서 matched를 받으면 leave_room을 보내도록 되어 있다. 이 두 경로를 통합 테스트한다.
 
@@ -121,10 +142,13 @@ node --watch server/index.mjs
 | 클라이언트 → 서버 | leave_queue | 없음 |
 | 클라이언트 → 서버 | send_message | `{ text }` |
 | 클라이언트 → 서버 | leave_room | 없음 |
+| 클라이언트 → 서버 | get_room_time | 응답 콜백만 전달 (API.md 참고) |
 | 서버 → 클라이언트 | waiting | 없음 |
 | 서버 → 클라이언트 | matched | `{ myNickname, partnerNickname }` |
+| 서버 → 클라이언트 | room_time | `{ startedAt, expiresAt, serverNow, remainingMs }` |
 | 서버 → 클라이언트 | new_message | `{ sender: "me" 또는 "partner", text, sentAt }` |
 | 서버 → 클라이언트 | partner_left | 없음 |
+| 서버 → 클라이언트 | room_expired | 없음 |
 
 같은 방의 두 별명은 달라야 한다. 메시지의 앞뒤 공백을 제거하고 빈 문자열과 500자 초과 입력은 거절한다. 보낸 사람에게도 new_message를 보내야 한다. sentAt은 서버가 만든 밀리초 단위 숫자이다. 메시지 내용을 서버 로그에 남기지 않는다.
 
@@ -136,7 +160,9 @@ node --watch server/index.mjs
 node --test server/test/*.test.mjs
 ```
 
-28개 통합 테스트로 HTTP·연결, 매칭·메시지·방 격리·퇴장에 더해 DB 저장·해시·외래키·트랜잭션·파일 보존·저장 실패 처리를 확인했다. 테스트는 독립된 메모리 SQLite 또는 임시 파일을 사용해 운영 DB와 섞이지 않는다. 실제 Socket.IO 클라이언트를 사용하고 테스트마다 빈 포트를 할당한다. 잘못된 이벤트가 전달되지 않았는지 검사할 때는 임의의 sleep 대신 테스트 전용 수신 표식을 사용한다.
+46개 테스트로 HTTP·연결, 매칭·메시지·방 격리·퇴장, DB 저장·제약·파일 보존·실패 처리, 시간 조회·만료, 5초 전송·타이머 정리와 heartbeat, 환경변수 유지 시간 적용·잘못된 설정 거절을 확인했다. 테스트는 독립된 메모리 SQLite 또는 임시 파일을 사용해 운영 DB와 섞이지 않는다. 잘못된 이벤트가 전달되지 않았는지 검사할 때는 임의의 sleep 대신 테스트 전용 수신 표식을 사용한다.
+
+시간 테스트는 서버 생성 옵션 now, roomDurationMs, roomTimeIntervalMs로 시간을 제어한다. 일반 테스트는 외부 환경변수의 영향을 받지 않도록 유지 시간을 고정하고, 별도 설정 테스트는 실제 환경변수로 300초를 적용한다. 기본 5초 재전송은 실제 5초를 기다려 확인한다. heartbeat는 핸드셰이크의 5000ms 설정을 검사하고 별도 테스트에서 짧은 간격으로 실제 pong 중단과 정리를 검증한다. 일반 실행의 유지 시간 기본값은 120초, 시간 전송·ping 간격·pong 제한은 각각 5초이다.
 
 | 상황 | 확인할 내용 |
 |---|---|
@@ -151,3 +177,5 @@ node --test server/test/*.test.mjs
 | `[db] ... failed` | DB 경로·권한·파일 잠금을 확인한다. 채팅은 계속되지만 실패한 기록은 저장되지 않는다. |
 
 실제 브라우저 연동과 배포는 아직 검증하지 않았다. 이 서버는 프론트 정적 파일을 제공하지 않으므로 개발 중에는 Vite를 함께 실행한다. 재시작 시 실시간 연결과 활성 방은 초기화되지만 DB 기록은 남는다. Ctrl+C 또는 SIGTERM으로 정상 종료하면 활성 방의 종료 시각을 저장하고 DB를 닫는다.
+
+프론트의 room_time과 room_expired 수신 화면은 C의 연동이 필요하다. 기존 matched의 데이터 형식은 유지했으며 예시와 TypeScript 추가 타입은 API.md에 있다. 서버는 5초마다 시간을 보내며, 프론트에서 get_room_time을 주기적으로 요청할 필요는 없다.

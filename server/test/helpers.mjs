@@ -1,9 +1,9 @@
 import { once } from "node:events";
 import { io as createClient } from "socket.io-client";
-import { createChatServer } from "../app.mjs";
+import { createChatServer, ROOM_DURATION_MS } from "../app.mjs";
 
 export async function startServer(t, options = {}) {
-  const app = createChatServer({ databasePath: ":memory:", ...options });
+  const app = createChatServer({ databasePath: ":memory:", roomDurationMs: ROOM_DURATION_MS, ...options });
   t.after(() => new Promise((resolve) => app.io.close(resolve)));
   app.httpServer.listen(0, "127.0.0.1");
   await once(app.httpServer, "listening");
