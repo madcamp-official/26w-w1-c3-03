@@ -13,6 +13,7 @@ const io = new Server(PORT);
 io.on("connection", (socket) => {
   let state = "idle"; // "idle" | "waiting" | "chatting"
   let timers = [];
+  let matchIndex = 0;
 
   const later = (fn, delay) => timers.push(setTimeout(fn, delay));
 
@@ -30,8 +31,8 @@ io.on("connection", (socket) => {
     later(() => {
       state = "chatting";
       socket.emit("matched", {
-        myNickname: "졸린 수달",
-        partnerNickname: "느긋한 고래",
+        myNickname: "치즈",
+        partnerNickname: ["까망", "모카", "두부"][matchIndex++ % 3],
       });
     }, MATCH_DELAY);
   });
