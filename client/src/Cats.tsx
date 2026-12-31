@@ -1,0 +1,146 @@
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+
+// Figma의 조합 번호 순서. 눈을 바꿀 때 기존 동공만 주변 털색으로 덮는다.
+const coats = [
+  ["턱시도와 버터", "#46464C"],
+  ["치즈와 크림", "#FFBE59"],
+  ["고등어와 삼색이", "#B7C3CA"],
+  ["모카와 소금", "#B9977D"],
+  ["살구와 보리", "#FFD3B2"],
+  ["얼룩이와 먹물", "#373740", "#FFFDF6"],
+  ["눈송이와 서리", "#FFFEFA"],
+  ["단풍과 밤톨", "#FFFAEC"],
+  ["호두와 연유", "#AA8A78"],
+  ["밀크티와 후추", "#F4D69E"],
+  ["구름과 비", "#FFFEF8"],
+  ["토피와 쿠키", "#C68958"],
+];
+
+export function randomPair(previous = -1) {
+  if (previous < 0) return Math.floor(Math.random() * coats.length);
+  return (previous + 1 + Math.floor(Math.random() * (coats.length - 1))) % coats.length;
+}
+
+const Cats = createContext(0);
+
+export function CatProvider({ pair, children }: { pair: number; children: ReactNode }) {
+  return <Cats.Provider value={pair}>{children}</Cats.Provider>;
+}
+
+export function CatArt({ className = "", describe = false, expression }: { className?: string; describe?: boolean; expression?: number }) {
+  const pair = useContext(Cats);
+  const eyes = expression ?? 0;
+  const [name, left, right = left] = coats[pair];
+  return <span className={"cat-art " + className} data-pair={pair + 1}>
+    <img className="coat" src={`/cats/sets/pair-${pair + 1}.svg`} alt={describe ? "실전화로 이야기하는 " + name : ""} />
+    <span className={eyes === 0 ? "auto-eyes" : undefined}>
+      <span className="pupil left" style={{ background: left }} />
+      <span className="pupil right" style={{ background: right }} />
+    </span>
+    {eyes !== 0 && <span className="eyes">
+      <img className={"expression eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />
+      {pair === 5 && <img className={"expression second eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />}
+    </span>}
+  </span>;
+}
+
+function bounce(button: HTMLButtonElement) {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  button.animate([
+    { transform: "translateY(0)" },
+    { transform: "translateY(-3%) scale(.98)", offset: .35 },
+    { transform: "translateY(0)" },
+  ], { duration: 340, easing: "ease-out" });
+}
+
+const leftReactions = [
+  { icon: "spark", eyes: 3 }, { icon: "surprise", eyes: 6 },
+  { icon: "sleep", eyes: 5 }, { icon: "flower", eyes: 2 },
+] as const;
+const rightReactions = ["heart", "notes", "fish", "question"] as const;
+
+function useCatReaction<T>(choices: readonly T[]) {
+  const previous = useRef(-1);
+  const [reaction, setReaction] = useState<T | null>(null);
+  useEffect(() => {
+    if (reaction === null) return;
+    const timer = window.setTimeout(() => setReaction(null), 900);
+    return () => window.clearTimeout(timer);
+  }, [reaction]);
+
+  function play() {
+    const last = previous.current;
+    const draw = Math.floor(Math.random() * (choices.length - (last < 0 ? 0 : 1)));
+    const index = last >= 0 && draw >= last ? draw + 1 : draw;
+    previous.current = index;
+    setReaction(choices[index]);
+  }
+  return [reaction, play] as const;
+}
+
+const doodles = {
+  spark: <>
+    <path d="M17 2 Q18 18 32 19 Q19 21 16 37 Q14 22 2 20 Q15 17 17 2Z" fill="#ffbc50" />
+    <path d="M33 2 L35 7 39 8 35 10 33 16 31 10 26 8 31 6Z" fill="#28231e" />
+  </>,
+  surprise: <path d="M9 6 L17 4 18 24 14 25Z M16 31 a3 3 0 1 0 6 -1 a3 3 0 1 0 -6 1 M25 6 L33 8 27 24 23 23Z" fill="#ff825c" />,
+  sleep: <path d="M3 22 L17 20 6 35 21 33 M22 7 L35 5 24 17 37 15" strokeWidth="3.5" />,
+  flower: <>
+    <path d="M13 13 C9 -1 29 -1 27 13 C41 6 43 27 29 25 C37 40 17 42 19 29 C9 42 -1 25 11 23 C-4 20 4 6 13 13Z" fill="#ffa5b4" />
+    <circle cx="20" cy="20" r="5" fill="#ffcf57" />
+  </>,
+  heart: <path d="M20 35 C16 32 1 21 4 11 Q9 0 20 12 C31 -3 44 12 33 23 Q28 30 20 35Z" fill="#ff806c" />,
+  notes: <g fill="#7ab9ee">
+    <path d="M13 29 L13 9 33 4 33 24 M13 15 L33 10 33 4 13 9Z" />
+    <ellipse cx="8" cy="30" rx="6" ry="5" /><ellipse cx="28" cy="25" rx="6" ry="5" />
+  </g>,
+  fish: <>
+    <path d="M2 20 Q13 4 28 17 L37 11 36 29 28 23 Q13 36 2 20Z" fill="#85d7cc" />
+    <path d="M10 19h1 M17 14Q22 20 17 26" />
+  </>,
+  question: <path d="M11 12 C11 1 33 2 28 14 Q27 17 21 20 L20 24 M20 32v1" strokeWidth="5" />,
+};
+
+function Doodle({ icon, side }: { icon: keyof typeof doodles; side: "left" | "right" | "solo" }) {
+  return <svg className={`doodle ${side} ${icon}`} viewBox="0 0 40 40" aria-hidden="true"
+    fill="none" stroke="#28231e" strokeWidth="2.3" strokeLinejoin="round" strokeLinecap="round">
+    {doodles[icon]}
+  </svg>;
+}
+
+export function CatPair({ className = "", onPlay }: { className?: string; onPlay?: () => void }) {
+  const pair = useContext(Cats);
+  const [left, greet] = useCatReaction(leftReactions);
+  const [right, listen] = useCatReaction(rightReactions);
+
+  return <div className={"pair " + className}>
+    <CatArt expression={left?.eyes} describe />
+    {left && <Doodle key={left.icon} icon={left.icon} side="left" />}
+    {right && <span key={right} aria-hidden="true">
+      <img className={`cat-ears ${right}`} src={`/cats/sets/pair-${pair + 1}.svg`} alt="" />
+      <Doodle icon={right} side="right" />
+    </span>}
+    <button type="button" aria-label="왼쪽 고양이와 놀기" onClick={() => { greet(); onPlay?.(); }} />
+    <button type="button" aria-label="오른쪽 고양이와 놀기" onClick={() => { listen(); onPlay?.(); }} />
+  </div>;
+}
+
+const soloReactions = [
+  ...leftReactions,
+  { icon: "heart", eyes: 11 }, { icon: "notes", eyes: 1 },
+  { icon: "fish", eyes: 10 }, { icon: "question", eyes: 7 },
+] as const;
+
+export function Cat({ avatar = false, portrait = false }: { avatar?: boolean; portrait?: boolean }) {
+  const [reaction, play] = useCatReaction(soloReactions);
+  const variant = avatar ? "avatar" : portrait ? "portrait" : "caller";
+  return <button type="button" className={variant + " playful"}
+    aria-label={avatar ? "프로필 고양이와 놀기" : "대기 중인 고양이와 놀기"}
+    onClick={event => {
+      bounce(event.currentTarget);
+      play();
+    }}>
+    <span className="cat-crop"><CatArt expression={reaction?.eyes} /></span>
+    {reaction && <Doodle key={reaction.icon} icon={reaction.icon} side="solo" />}
+  </button>;
+}
