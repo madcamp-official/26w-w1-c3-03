@@ -261,7 +261,7 @@ erDiagram
 
 ### 실행 방법
 
-Node.js 22.12 이상이 필요하다.
+Node.js 22.13 이상이 필요하다.
 
 ```bash
 # 의존성 설치
@@ -279,6 +279,7 @@ npm run dev
 | `npm run dev:client` | 화면만 실행. 3000번 포트에서 실행 중인 서버에 연결 |
 | `npm run dev:mock` | 가짜 서버만 실행 |
 | `npm run build` | 타입 검사 후 `client/dist`에 빌드 |
+| `npm start` | 실제 서버 실행. 빌드된 화면도 함께 제공하므로 먼저 `npm run build`를 실행한다. |
 
 ### 주요 구현 내용
 

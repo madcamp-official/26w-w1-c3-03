@@ -2,13 +2,14 @@
   "name": "campfire",
   "private": true,
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.13.0"
   },
   "scripts": {
     "dev": "concurrently -k -n client,mock \"npm run dev:client\" \"npm run dev:mock\"",
     "dev:client": "vite client",
     "dev:mock": "node mock-server/index.mjs",
-    "build": "tsc -p client && vite build client"
+    "build": "tsc -p client && vite build client",
+    "start": "node server/index.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
