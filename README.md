@@ -101,15 +101,15 @@
 
 - 틱택토와 오목은 초대한 사람이 X 또는 흑돌로 먼저 둔다.
 - 게임이 진행되는 동안 채팅 시간이 멈추고, 게임이 끝나면 남은 시간부터 다시 흐른다. 초대를 기다리는 시간과 결과를 보는 시간은 채팅 시간에서 줄어든다.
-- 게임 중에도 채팅할 수 있다. 게임판을 접고 채팅으로 돌아가도 게임은 계속된다.
+- 게임판 아래 채팅창에서 바로 메시지를 주고받을 수 있고, 채팅창을 펼칠 수도 있다. 게임판을 접고 채팅으로 돌아가도 게임은 계속된다.
 - 게임 결과는 대화창에 카드로 남고, DB에는 저장하지 않는다.
 
 ### 부가 기능
 
 | 기능 | 설명 |
 |---|---|
-| 냥이 도감 | 서로 한마디씩 주고받으면 상대의 고양이가 등록된다. 처음 만난 날과 만난 횟수를 볼 수 있다. 이 브라우저에만 저장된다. |
-| 메뉴 룰렛 | 전체 36개, 점심 18개, 저녁 18개, 술 18종 중에서 고른다. 술은 종류마다 안주 5개를 겹치지 않게 추천한다. |
+| 냥이 도감 | 서로 한마디씩 주고받으면 상대의 고양이가 등록된다. 처음 만난 날과 만난 횟수를 볼 수 있다. 로그인하지 않으면 브라우저에, 로그인하면 계정에 저장된다. 로그인할 때 브라우저의 도감을 계정에 합치고, 로그아웃하면 브라우저의 도감을 비운다. |
+| 메뉴 룰렛 | 전체 36개, 점심 18개, 저녁 18개, 술 18종 중에서 고른다. 한 번 나온 메뉴는 종류별로 모두 나올 때까지 빠진다. 룰렛 화면을 나가면 뽑은 기록은 초기화된다. 술은 종류마다 안주 5개를 겹치지 않게 추천한다. |
 | 맛집 룰렛 | 학식과 태울관, 카이마루 푸드코트, 교내 간편식, 어은동, 궁동에서 각각 식당 6곳을 돌린다. 식당 정보 링크와 대화 질문도 보여 준다. |
 | 고양이 반응 | 고양이를 누르면 표정과 그림이 바뀐다. |
 | 회원가입·로그인 | 선택 사항이다. 로그인해도 채팅은 익명이며, 채팅 기록은 계정과 연결되지 않는다. |
@@ -198,6 +198,8 @@ erDiagram
     accounts ||--o{ sessions : "로그인"
     accounts ||--o| administrators : "권한"
     accounts ||--o| account_activity : "이력"
+    accounts ||--o{ cat_album : "수집"
+    accounts ||--o{ album_imports : "도감 합치기"
 
     rooms {
         INTEGER id PK
@@ -234,6 +236,17 @@ erDiagram
         TEXT username PK, FK
         INTEGER registered_at
         INTEGER last_login
+    }
+    cat_album {
+        TEXT username PK, FK
+        INTEGER cat PK
+        INTEGER first_met
+        INTEGER encounters
+        INTEGER unread
+    }
+    album_imports {
+        TEXT digest PK
+        TEXT username FK
     }
     admin_events {
         INTEGER id PK
@@ -302,6 +315,23 @@ erDiagram
 | `username` | TEXT | PK, FK → `accounts.username` | 회원 아이디 |
 | `registered_at` | INTEGER | NULL 가능 | 가입한 시각. 이 테이블이 생기기 전에 가입했다면 비어 있다. |
 | `last_login` | INTEGER | NULL 가능 | 마지막으로 로그인한 시각 |
+
+**cat_album** — 회원이 모은 고양이. `username`과 `cat`을 묶어 기본 키로 쓴다.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| `username` | TEXT | PK, FK → `accounts.username`, NOT NULL | 회원 아이디 |
+| `cat` | INTEGER | PK, NOT NULL | 고양이 번호(0~11) |
+| `first_met` | INTEGER | NOT NULL | 처음 만난 시각 |
+| `encounters` | INTEGER | NOT NULL, 1 이상 | 만난 횟수 |
+| `unread` | INTEGER | NOT NULL | 아직 카드를 열어 보지 않았으면 1 |
+
+**album_imports** — 계정에 합친 브라우저 도감의 기록. 같은 도감을 두 번 더하지 않도록 한다.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| `digest` | TEXT | PK | 아이디와 도감 내용으로 만든 SHA-256 해시 |
+| `username` | TEXT | FK → `accounts.username`, NOT NULL | 회원 아이디 |
 
 **admin_events** — 관리 작업 기록
 
@@ -381,6 +411,7 @@ POST 요청은 `Content-Type: application/json`으로 보낸다.
 | POST | `/api/auth/login` | 로그인. 세션 쿠키를 발급한다. | `{ username, password }` | 200 `{ username }` | 없음 |
 | GET | `/api/auth/me` | 로그인 상태 확인 | 없음 | 200 `{ username, isAdmin? }` | 선택 |
 | POST | `/api/auth/logout` | 로그아웃 | 없음 | 200 `{ username: null }` | 선택 |
+| POST | `/api/auth/album` | 도감을 불러오거나 기록한다. | `{ owner, action, guest?, cat? }` | 200 `{ entries }` | 회원 |
 | GET | `/api/auth/admin` | 관리자 페이지 | 없음 | 200 HTML | 관리자 |
 | GET | `/api/auth/admin/dashboard` | 현황과 통계, 회원, 작업 기록 조회 | `?view=overview`, `members`, `security` | 200 공통 현황 + `view`별 데이터 | 관리자 |
 | GET | `/api/auth/admin/stats` | 접속 현황과 회원 목록 요약 | `?page=1&q=검색어` | 200 `{ online, waiting, rooms, total, count, page, pages, members }` | 관리자 |
@@ -389,6 +420,7 @@ POST 요청은 `Content-Type: application/json`으로 보낸다.
 
 - 아이디는 영문, 숫자, 밑줄(`_`) 4~20자이고 대소문자를 구분하지 않는다. 가입할 때 비밀번호는 8~20자다. 더 긴 비밀번호를 쓰는 기존 회원과 관리자를 위해 로그인은 128자까지 받는다.
 - 로그인하지 않은 상태에서 `/api/auth/me`를 부르면 `username`이 `null`이다. `isAdmin`은 관리자에게만 있다.
+- `album`의 `owner`는 로그인한 아이디다. `action`이 `load`면 브라우저의 도감 `guest`를 계정에 합친 뒤 불러온다. `meet`은 만난 고양이를, `read`는 확인한 카드를 `cat` 번호로 기록한다.
 - 관리자 POST 요청에는 `X-Flow-Admin: 1` 헤더도 필요하다. 관리자가 바꾸는 새 비밀번호는 12~128자다.
 - `dashboard`의 조회 기간, 필터, 정렬 값은 [server/API.md](server/API.md#관리자-페이지)에 있다.
 
@@ -396,11 +428,11 @@ POST 요청은 `Content-Type: application/json`으로 보낸다.
 
 | 상태 코드 | 상황 |
 |---|---|
-| 400 | 아이디, 비밀번호 또는 조회 조건이 올바르지 않음 |
-| 401 | 아이디나 비밀번호가 틀림, 또는 관리자 기능을 로그인 없이 요청함 |
+| 400 | 아이디, 비밀번호, 도감 정보 또는 조회 조건이 올바르지 않음 |
+| 401 | 아이디나 비밀번호가 틀림, 또는 도감이나 관리자 기능을 로그인 없이 요청함 |
 | 403 | 관리자가 아님, `X-Flow-Admin` 헤더가 없음, 또는 로그인을 해제할 수 없는 대상임 |
 | 404, 405, 415 | 없는 경로, 잘못된 요청 방식, JSON이 아닌 요청 |
-| 409 | 이미 사용 중인 아이디 |
+| 409 | 이미 사용 중인 아이디, 또는 `owner`가 로그인한 아이디와 다름 |
 | 429 | 같은 IP에서 1분에 30번 넘게 가입, 로그인, 관리자 비밀번호 변경을 시도함, 또는 동시에 처리 중인 요청이 많음 |
 | 503 | DB 오류 등으로 계정 기능을 쓸 수 없음 |
 
@@ -423,6 +455,8 @@ POST 요청은 `Content-Type: application/json`으로 보낸다.
 
 Node 서버 하나가 빌드된 화면, 계정 API, Socket.IO를 같은 포트에서 제공한다. 대기열과 진행 중인 방은 서버 메모리에 있어서 서버를 재시작하면 사라진다.
 
+DB를 DynamoDB로 옮기는 방안은 설계 단계이며 아직 연동하지 않았다. 설계는 [server/DYNAMODB.md](server/DYNAMODB.md)에 있다.
+
 ### 폴더 구조
 
 ```
@@ -432,6 +466,7 @@ Node 서버 하나가 빌드된 화면, 계정 API, Socket.IO를 같은 포트�
 │  └─ src/
 │     ├─ App.tsx           상태에 맞는 화면 표시
 │     ├─ useChat.ts        소켓 이벤트를 화면 상태로 변환
+│     ├─ useAlbum.ts       로그인 상태와 도감 저장
 │     ├─ Cats.tsx          고양이 그림과 반응
 │     └─ screens/          홈, 대기, 대화, 게임, 도감, 룰렛, 계정 화면
 ├─ server/                 실제 서버
@@ -442,6 +477,7 @@ Node 서버 하나가 빌드된 화면, 계정 API, Socket.IO를 같은 포트�
 │  ├─ game.mjs             틱택토와 오목, 게임 진행
 │  ├─ balance.mjs          텔레파시 게임
 │  ├─ auth.mjs             회원가입과 로그인
+│  ├─ album.mjs            계정별 도감 저장
 │  ├─ admin.mjs            관리자 통계와 회원 관리
 │  └─ catalog.json         채팅 시간, 고양이, 추천 인사와 주제
 ├─ mock-server/            혼자 개발할 때 쓰는 가짜 서버
