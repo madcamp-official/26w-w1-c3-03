@@ -8,7 +8,9 @@ import { Cat, CatPair } from "../Cats";
 import catalog from "../../../server/catalog.json";
 import type { useChat } from "../useChat";
 
-const { greetings, topics } = catalog;
+const { greetings, topics, reactions: reactionList } = catalog;
+const REACTION_COOLDOWN = 1000;
+const isEmoji = (text: string) => !/[가-힣]/.test(text);
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
 const CHAT_SECONDS = catalog.chatSeconds;
 
@@ -64,6 +66,21 @@ function ChatHeader({ timer, partnerNickname, onExit, gaming }: {
   </header>;
 }
 
+function ReactionBubble({ chat, sender }: { chat: ReturnType<typeof useChat>; sender: "me" | "partner" }) {
+  const reaction = chat.reactions.find(r => r.sender === sender);
+  // 새 버전이 배포되는 동안에는 목록에 없는 번호가 올 수 있다.
+  const text = reaction && reactionList[reaction.index];
+  if (!text) return null;
+  return <p key={reaction.id} className={"reaction from-" + sender + (isEmoji(text) ? " emoji" : "")}>{text}</p>;
+}
+
+function ReactionPicker({ onPick }: { onPick: (index: number) => void }) {
+  return <div id="reaction-picker" className="reaction-picker" role="group" aria-label="빠른 반응">
+    {reactionList.map((text, i) => <button key={text} type="button"
+      className={isEmoji(text) ? "emoji" : undefined} onClick={() => onPick(i)}>{text}</button>)}
+  </div>;
+}
+
 export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>; onLeave: ChatScreenProps["onLeave"] }) {
   const { messages, myNickname, partnerNickname, typing, changeTopic, send: onSend } = chat;
   const lastSignal = useRef(0);
@@ -84,6 +101,38 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const gameNotice = !gaming && (game.phase === "invite" || game.phase === "play");
   const incoming = game.phase === "invite" && game.mine === 2;
   const swipe = useRef(0);
+  // 게임판은 수를 둘 때마다 새로 만들어지므로 반응 상태는 여기에 둔다.
+  const canReact = inlineChat && !expanded;
+  const [picking, setPicking] = useState(false);
+  const [cooling, setCooling] = useState(false);
+  const pickerOpen = picking && canReact;
+
+  function react(index: number) {
+    setPicking(false);
+    setCooling(true);
+    chat.react(index);
+  }
+
+  useEffect(() => {
+    if (!cooling) return;
+    const timer = window.setTimeout(() => setCooling(false), REACTION_COOLDOWN);
+    return () => window.clearTimeout(timer);
+  }, [cooling]);
+
+  useEffect(() => {
+    if (!picking) return;
+    if (!canReact) return setPicking(false);
+    const onPointer = (e: PointerEvent) => {
+      if (!(e.target as Element).closest(".reaction-picker, .reaction-open")) setPicking(false);
+    };
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPicking(false); };
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [picking, canReact]);
 
   function returnToBoard() {
     input.current?.blur();
@@ -108,7 +157,8 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useScreenBack(() => {
-    if (expanded) returnToBoard();
+    if (pickerOpen) setPicking(false);
+    else if (expanded) returnToBoard();
     else if (gaming) closePanel();
     else if (dialog.current?.open) dialog.current.close();
     else if (dialog.current) dialog.current.showModal();
@@ -258,6 +308,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat ? game.kind : undefined}>
     <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} gaming={gaming}
       onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
+    <div className="reaction-anchor" aria-live="polite"><ReactionBubble chat={chat} sender="partner" /></div>
     {gaming && <>
       <GamePanel key={game.revision} chat={chat} close={closePanel} startMenu={menu === game.revision} />
       <button className="chat-handle" aria-expanded={expanded}
@@ -329,7 +380,14 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     </div>}
     {!gaming && first && typing && <small className="initial-typing" role="status">{partnerNickname}님이 입력 중이에요</small>}
     {unread && (!gaming || expanded) && <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button>}
+    <div className="reaction-anchor">
+      <ReactionBubble chat={chat} sender="me" />
+      {pickerOpen && <ReactionPicker onPick={react} />}
+    </div>
     <form onSubmit={submit}>
+      {canReact && <button type="button" className="game-open reaction-open" disabled={cooling}
+        aria-expanded={pickerOpen} aria-controls={pickerOpen ? "reaction-picker" : undefined}
+        onMouseDown={e => e.preventDefault()} onClick={() => setPicking(!pickerOpen)}>반응</button>}
       {!gaming && !gameNotice && <button type="button" className="game-open" onClick={() => { setMenu(game.revision); setGaming(true); }}>게임</button>}
       <textarea ref={input} onFocus={() => { if (gaming && !inlineChat) expand(true); }} rows={1} enterKeyHint="send" aria-label="메시지" placeholder="메시지를 적어 주세요" value={text}
         onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
