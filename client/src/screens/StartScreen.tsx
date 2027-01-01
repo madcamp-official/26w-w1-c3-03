@@ -132,13 +132,13 @@ export function Result({again, partner, onAgain, onDismiss, duration, discovery,
   const sent = again?.state === "sent";
   const received = again?.state === "received";
   const note = !again ? detail : again.state === "closed" ? "다시 대화할 수 없어요."
-    : !active ? "다시 대화할 시간이 지났어요."
-    : sent ? partner + "님의 답을 기다리고 있어요."
-    : received ? partner + "님이 한 번 더 대화하고 싶어 해요."
-    : "둘 다 원하면 새 채팅방에서 2분 더 이야기해요.";
+    : !active ? "다시 대화할 시간이 지났어요." : null;
   return <main className={"page result" + (waiting ? " prolonged" : "") + (active ? " again" : "")}>
     <Masthead />
-    <section role="status"><h1>{title}</h1><p>{duration && <>{duration} 동안 함께했어요.<br /></>}{note}</p></section>
+    <section role="status">
+      <h1>{received && active ? "한 번 더 이야기할까요?" : title}</h1>
+      <p>{duration && <>{duration} 동안 함께했어요.{note && <br />}</>}{note}</p>
+    </section>
     <div>
       {(finished || duration) ? <Farewell /> :
         <Cat variant="portrait" label={waiting ? "대기 중인 고양이와 놀기" : "고양이와 놀기"} />}
@@ -147,14 +147,30 @@ export function Result({again, partner, onAgain, onDismiss, duration, discovery,
       </button> : active ? null : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>몰입 냥이<InlineDots />?</> : "몰입 냥이…?"}</p>}
     </div>
     {active ? <>
-      <button className={"primary again-button" + (sent ? " pending" : "")}
-        onClick={sent ? onDismiss : onAgain}>
-        {sent ? "요청 취소" : received ? "수락하고 2분 더 대화하기" : partner + "님과 한 번 더"}
-        <span>{seconds}초</span>
-      </button>
+      <section className="again-offer" aria-labelledby="again-title">
+        <header>
+          <h2 id="again-title" role="status">{received ? partner + "님의 2분 대화 요청"
+            : sent ? partner + "님의 답을 기다려요" : partner + "님과 2분 더 대화할까요?"}</h2>
+          <span role="timer" aria-label="응답 남은 시간">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+            </svg>{seconds}초
+          </span>
+        </header>
+        <div className="again-actions">
+          {received && <button className="again-secondary" onClick={onDismiss}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+            거절
+          </button>}
+          {sent ? <button className="again-secondary" onClick={onDismiss}>요청 취소</button> :
+            <button className="again-primary" onClick={onAgain}>
+              {received && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>}
+              {received ? "수락" : "한 번 더 요청하기"}
+            </button>}
+        </div>
+      </section>
       <nav aria-label="다른 선택">
         <button onClick={onStart}>새 상대 찾기</button>
-        {received && <button onClick={onDismiss}>거절</button>}
         <button onClick={onHome}>홈으로</button>
       </nav>
     </> : <>
