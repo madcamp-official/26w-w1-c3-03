@@ -63,14 +63,14 @@ export function AccountScreen({ home }: { home: () => void }) {
       <label htmlFor="password">비밀번호</label>
       <div className="password-field">
         <input id="password" autoComplete={signup ? "new-password" : "current-password"} type={visible ? "text" : "password"} required
-          minLength={8} maxLength={128} readOnly={pending} placeholder={signup ? "8~128자로 입력해 주세요" : "비밀번호를 입력해 주세요"} />
+          minLength={8} maxLength={signup ? 20 : 128} readOnly={pending} placeholder={signup ? "8~20자로 입력해 주세요" : "비밀번호를 입력해 주세요"} />
         <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)}>
           {visible ? "숨기기" : "보기"}
         </button>
       </div>
       {signup && <>
         <label htmlFor="confirm">비밀번호 확인</label>
-        <input id="confirm" autoComplete="new-password" readOnly={pending} type={visible ? "text" : "password"} required placeholder="한 번 더 입력해 주세요" />
+        <input id="confirm" minLength={8} maxLength={20} autoComplete="new-password" readOnly={pending} type={visible ? "text" : "password"} required placeholder="한 번 더 입력해 주세요" />
       </>}
       <p role="status" className={signup && notice ? "account-notice" : ""}>
         {notice || (signup ? "아이디는 영문, 숫자, 밑줄(_) 4~20자로 입력해 주세요." : "아이디는 대소문자를 구분하지 않아요.")}

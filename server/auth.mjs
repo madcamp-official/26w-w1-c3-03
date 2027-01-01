@@ -71,8 +71,10 @@ export function withAuth(db, fallback, getActivity) {
       if (typeof username !== "string" || !/^[a-zA-Z0-9_]{4,20}$/.test(username)) {
         return fail(400, "아이디는 영문, 숫자, 밑줄(_) 4~20자로 입력해 주세요.");
       }
-      if (typeof password !== "string" || password.length < 8 || password.length > 128) {
-        return fail(400, "비밀번호는 8~128자로 입력해 주세요.");
+      // 기존 계정은 가입 당시의 긴 비밀번호로 계속 로그인할 수 있다.
+      const maxLength = action === "signup" ? 20 : 128;
+      if (typeof password !== "string" || password.length < 8 || password.length > maxLength) {
+        return fail(400, `비밀번호는 8~${maxLength}자로 입력해 주세요.`);
       }
 
       if (Date.now() >= resetAt) {

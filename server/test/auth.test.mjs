@@ -2,6 +2,19 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startServer } from "./helpers.mjs";
 
+test("회원가입 비밀번호는 8~20자만 허용한다", async t => {
+  const { url } = await startServer(t);
+  for (const length of [7, 8, 20, 21]) {
+    const response = await fetch(url + "/api/auth/signup", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ username: "cat_" + length, password: "x".repeat(length) }),
+    });
+    const valid = length === 8 || length === 20;
+    assert.equal(response.status, valid ? 201 : 400);
+    if (!valid) assert.equal((await response.json()).error, "비밀번호는 8~20자로 입력해 주세요.");
+  }
+});
+
 test("username signup, login and session lifecycle", async t => {
   const { url, store } = await startServer(t);
   const credentials = { username: "Cat_12", password: "test-password" };
