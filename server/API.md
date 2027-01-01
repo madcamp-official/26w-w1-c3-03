@@ -14,6 +14,14 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 | POST /api/auth/login | 200, 아이디 반환 및 7일간 유효한 HttpOnly 세션 쿠키 발급 |
 | GET /api/auth/me | 200, `{"username":"cat_12"}` 또는 비로그인 시 `{"username":null}` |
 | POST /api/auth/logout | 200, 세션과 쿠키 삭제 |
+| POST /api/auth/album | 로그인 세션과 owner가 일치할 때 도감을 동기화하고 entries를 반환 |
+
+도감은 로그인 전에는 브라우저의 `catline.album.v1`, 로그인 후에는 계정별 SQLite에 저장한다.
+`action: "load"`는 도감 순서대로 정렬한 guest 배열을 받는다. 각 칸은 null 또는
+`{ first, count, unread }`다. 같은 기록의 재전송은 한 번만 합산한다.
+중복된 고양이는 최초 만남 중 이른 날짜와 계정의 기존 읽음 상태를 유지한다.
+`action: "meet"` 또는 `"read"`는 0부터 시작하는 cat 번호 한 개를 받는다.
+로그아웃하면 브라우저의 도감과 화면 상태를 초기화하며 계정 기록은 보존한다.
 
 오류는 `{"error":"안내 문구"}` 형식이다. 입력 오류는 400, 인증 실패는 401, 아이디 중복은 409, 요청 제한은 429다.
 

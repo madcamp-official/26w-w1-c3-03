@@ -1,55 +1,11 @@
 import { useScreenBack } from "../useScreenBack";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import type { useAlbum } from "../useAlbum";
 import { Cat, CatPair, CatProvider, ReceiverArt } from "../Cats";
 import "./album.css";
 
 import catalog from "../../../server/catalog.json";
 const { cats } = catalog;
-
-type Entry = { first: number; count: number; unread: boolean };
-type Album = Array<Entry | null>;
-const key = "catline.album.v1";
-
-function loadAlbum(): Album {
-  try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return cats.map((_, i) => {
-      const entry = saved?.[i];
-      return Number.isFinite(entry?.first) && Number.isInteger(entry.count) && entry.count > 0
-        ? entry : null;
-    });
-  } catch {
-    return cats.map(() => null);
-  }
-}
-
-export function useAlbum(matched: boolean, pair: number) {
-  const [entries, setEntries] = useState(loadAlbum);
-  const recorded = useRef(false);
-  useEffect(() => {
-    if (!matched) {
-      recorded.current = false;
-      return;
-    }
-    if (recorded.current) return;
-    recorded.current = true;
-    const first = Date.now();
-    setEntries(previous => previous.map((entry, i) => {
-      if (i !== pair) return entry;
-      return entry ? { ...entry, count: entry.count + 1 } : { first, count: 1, unread: true };
-    }));
-  }, [matched, pair]);
-
-  useEffect(() => {
-    try { localStorage.setItem(key, JSON.stringify(entries)); }
-    catch { /* 저장소가 차단된 브라우저에서는 현재 탭에서만 유지한다. */ }
-  }, [entries]);
-
-  function markRead(index: number) {
-    setEntries(prev => prev.map((e, i) => i === index && e?.unread ? { ...e, unread: false } : e));
-  }
-  return { entries, markRead, count: entries.filter(Boolean).length, fresh: entries.findIndex(e => e?.unread) };
-}
 
 type Collection = ReturnType<typeof useAlbum>;
 
@@ -113,6 +69,6 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
       </div>}
     </div>
     <button className="primary" onClick={entry ? back : !detail && fresh >= 0 ? () => show(fresh) : start}>{action}</button>
-    <small>도감은 이 브라우저에만 저장돼요.</small>
+    <small>{album.error || (album.username ? "도감은 내 계정에 저장돼요." : "로그인하면 이 도감을 계정에 합쳐요.")}</small>
   </main>;
 }

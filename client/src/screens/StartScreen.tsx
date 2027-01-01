@@ -1,9 +1,10 @@
 import { useScreenBack } from "../useScreenBack";
 import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
-import { AlbumButton, AlbumScreen, type useAlbum } from "./AlbumScreen";
+import type { useAlbum } from "../useAlbum";
+import { AlbumButton, AlbumScreen } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 function InlineDots() {
   return <span className="inline-dots" aria-hidden="true"><i /><i /><i /></span>;
@@ -23,27 +24,10 @@ type StartScreenProps = {
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
   const [screen, setScreen] = useState<"home" | "album" | "account" | "lunch">("home");
   const [dismissed, setDismissed] = useState(false);
-  const [username, setUsername] = useState<string | null>(null);
-  const [isAdmin, setAdmin] = useState(false);
+  const { username, isAdmin, error: accountError, busy } = album;
   const logoutDialog = useRef<HTMLDialogElement>(null);
   const [confirmingLogout, setConfirmingLogout] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [accountError, setAccountError] = useState("");
-  useEffect(() => {
-    if (screen !== "home") return;
-    const controller = new AbortController();
-    fetch("/api/auth/me", { signal: controller.signal })
-      .then(response => response.json())
-      .then(data => {
-        setUsername(data.username ?? null);
-        setAdmin(data.isAdmin === true);
-        setAccountError(data.error ?? "");
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setAccountError("로그인 상태를 확인할 수 없어요.");
-      });
-    return () => controller.abort();
-  }, [screen]);
   function openAccount() {
     if (!username) return setScreen("account");
     logoutDialog.current?.showModal();
@@ -56,15 +40,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     if (loggingOut || !username) return;
     setLoggingOut(true);
     try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST", headers: { "Content-Type": "application/json" },
-      });
-      if (!response.ok) throw new Error();
-      setUsername(null);
-      setAdmin(false);
-      setAccountError("");
-    } catch {
-      setAccountError("로그아웃하지 못했어요. 다시 시도해 주세요.");
+      await album.logout();
     } finally {
       setLoggingOut(false);
       logoutDialog.current?.close();
@@ -85,23 +61,23 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       onStart={onStart} onHome={() => setDismissed(true)} joining={joining} />;
   }
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
-  if (screen === "account") return <AccountScreen home={() => setScreen("home")} />;
+  if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
     start={() => { setScreen("home"); onStart(); }} />;
   return <main className="page home">
     <header className="mast"><b>flow cat</b>
-      <button className="account-open" disabled={joining} aria-haspopup={username ? "dialog" : undefined} onClick={openAccount}>{username ? "로그아웃" : "로그인"}</button>
-      <AlbumButton album={album} disabled={joining} open={() => setScreen("album")} />
+      <button className="account-open" disabled={joining || busy} aria-haspopup={username ? "dialog" : undefined} onClick={openAccount}>{username ? "로그아웃" : "로그인"}</button>
+      <AlbumButton album={album} disabled={joining || busy} open={() => setScreen("album")} />
     </header>
     <div className="logo"><h1>몰입 냥이</h1><p className="pen">{showHint ? "나를 눌러 봐! ↘" : "저쪽엔 누가 있을까?"}</p></div>
     <CatPair onPlay={played} />
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
-      <button className="lunch-open" disabled={joining} onClick={() => setScreen("lunch")}>
+      <button className="lunch-open" disabled={joining || busy} onClick={() => setScreen("lunch")}>
         <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 뭐 먹지? 룰렛<span aria-hidden="true">›</span>
       </button>
     </div>
-    <button className="primary" onClick={onStart} disabled={joining}>
+    <button className="primary" onClick={onStart} disabled={joining || busy}>
       {joining ? <>연결 중<InlineDots /></> : "랜덤으로 연결하기　→"}
     </button>
     <small role="status">{notice || accountError || (isAdmin

@@ -6,6 +6,20 @@ CREATE TABLE IF NOT EXISTS accounts (
   password_hash BLOB NOT NULL
 ) STRICT;
 
+CREATE TABLE IF NOT EXISTS cat_album (
+  username TEXT NOT NULL COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE,
+  cat INTEGER NOT NULL,
+  first_met INTEGER NOT NULL,
+  encounters INTEGER NOT NULL CHECK (encounters > 0),
+  unread INTEGER NOT NULL,
+  PRIMARY KEY (username, cat)
+) STRICT;
+
+CREATE TABLE IF NOT EXISTS album_imports (
+  digest TEXT PRIMARY KEY,
+  username TEXT NOT NULL COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS administrators (
   username TEXT PRIMARY KEY COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE
 ) STRICT;

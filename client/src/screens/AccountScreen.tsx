@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Cat } from "../Cats";
 import "./account.css";
 
-export function AccountScreen({ home }: { home: () => void }) {
+export function AccountScreen({ home, onLogin }: { home: () => void; onLogin: () => Promise<void> }) {
   const [signup, setSignup] = useState(false);
   const [visible, setVisible] = useState(false);
   const [notice, setNotice] = useState("");
@@ -38,7 +38,10 @@ export function AccountScreen({ home }: { home: () => void }) {
       });
       const data = await response.json();
       if (!response.ok) return setNotice(data.error);
-      if (!signup) return home();
+      if (!signup) {
+        await onLogin();
+        return home();
+      }
       setSignup(false);
       setVisible(false);
       setNotice("가입이 완료됐어요. 로그인해 주세요.");

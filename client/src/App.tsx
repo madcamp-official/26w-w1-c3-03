@@ -1,5 +1,6 @@
 import catalog from "../../server/catalog.json";
-import { AlbumScreen, useAlbum } from "./screens/AlbumScreen";
+import { useAlbum } from "./useAlbum";
+import { AlbumScreen } from "./screens/AlbumScreen";
 import { CatProvider, randomPair } from "./Cats";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChatScreen } from "./screens/ChatScreen";

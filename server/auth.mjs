@@ -1,6 +1,7 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { serveAdmin, updateAdmin } from "./admin.mjs";
+import { syncAlbum } from "./album.mjs";
 
 const derive = promisify(scrypt);
 const hash = token => createHash("sha256").update(token).digest("hex");
@@ -38,7 +39,7 @@ export function withAuth(db, fallback, getActivity) {
     const fail = (status, error) => send(status, { error });
     const write = ["admin/revoke", "admin/password"].includes(action);
     const admin = write || ["admin", "admin/stats", "admin/dashboard"].includes(action);
-    if (!admin && !["signup", "login", "me", "logout"].includes(action)) return fail(404, "잘못된 경로예요.");
+    if (!admin && !["signup", "login", "me", "logout", "album"].includes(action)) return fail(404, "잘못된 경로예요.");
     if (req.method !== ((admin && !write) || action === "me" ? "GET" : "POST")) return fail(405, "잘못된 요청 방식이에요.");
     if (req.method === "POST" && !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) {
       return fail(415, "JSON 요청이 필요해요.");
@@ -52,18 +53,25 @@ export function withAuth(db, fallback, getActivity) {
 
     try {
       if (!db) throw new Error("Database unavailable");
-      if (action === "me" || admin) {
+      if (action === "me" || action === "album" || admin) {
         if (write && (req.headers["x-flow-admin"] !== "1" ||
             (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin"))) {
           return fail(403, "관리자 페이지에서 요청해 주세요.");
         }
-        const body = write ? await readCredentials(req) : null;
+        const body = write || action === "album" ? await readCredentials(req) : null;
         const getSession = () => token && db.prepare(`
           SELECT s.username, a.username IS NOT NULL AS is_admin
           FROM sessions s LEFT JOIN administrators a ON a.username = s.username
           WHERE s.token_hash = ? AND s.expires_at > ?`)
           .get(hash(token), Date.now());
         const session = getSession();
+        if (action === "album") {
+          if (!session) return fail(401, "로그인이 필요해요.");
+          if (body?.owner !== session.username) return fail(409, "로그인 계정이 변경됐어요.");
+          const entries = syncAlbum(db, session.username, body);
+          if (!entries) return fail(400, "도감 정보를 확인해 주세요.");
+          return send(200, { entries });
+        }
         if (!admin) return send(200, { username: session?.username ?? null, ...(session?.is_admin && { isAdmin: true }) });
         if (!session) return fail(401, "로그인이 필요해요.");
         if (!session.is_admin) return fail(403, "관리자만 접근할 수 있어요.");
