@@ -122,16 +122,29 @@ const menus = {
   ],
 };
 
-function shuffle(items: Choice[]) {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+// 식당 위치와 음식 분류는 제외하고 같은 음식은 한 칸만 사용한다.
+const excluded = new Set(["서측 학생식당", "동측 학생식당", "북측 카페테리아", "한식", "중식", "돈카츠"]);
+const allMeals = [...menus.점심, ...menus.저녁,
+  choice("김밥", "", "", "sushi", "김밥에 꼭 넣고 싶은 재료는?"),
+  choice("냉면", "", "", "noodles", "물냉면이 좋아요, 비빔냉면이 좋아요?"),
+  choice("닭갈비", "", "", "pork", "닭갈비에 떡이랑 고구마 중 뭘 더 넣을까요?"),
+  choice("떡볶이", "", "", "stew", "떡볶이에 곁들일 분식 하나만 고른다면?"),
+  choice("라멘", "", "", "noodles", "라멘에 어떤 토핑을 추가해요?"),
+  choice("볶음밥", "", "", "bowl", "볶음밥에 달걀은 반숙 vs 완숙?"),
+  choice("마라탕", "", "", "stew", "마라탕에 꼭 넣는 재료가 있어요?"),
+  choice("치킨", "", "", "pork", "프라이드랑 양념 중 어떤 쪽이에요?"),
+  choice("순두부찌개", "", "", "stew", "순두부찌개에 달걀을 풀어 먹나요?"),
+  choice("포케", "", "", "bowl", "포케에 연어랑 참치 중 뭘 올릴까요?"),
+];
+const names = new Set(allMeals.map(item => item.name));
+for (const { choices } of places) {
+  for (const { meal, icon, question } of choices) {
+    if (excluded.has(meal) || names.has(meal)) continue;
+    allMeals.push(choice(meal, "", "", icon, question));
+    names.add(meal);
   }
-  return copy;
 }
 
 export function menuChoices(category: Category) {
-  if (category !== "전체") return menus[category];
-  return shuffle(Object.values(menus).flatMap(items => shuffle(items).slice(0, 2)));
+  return category === "전체" ? allMeals : menus[category];
 }

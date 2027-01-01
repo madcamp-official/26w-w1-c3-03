@@ -1,6 +1,6 @@
-import { places, categories, menuChoices } from "./screens/lunchData";
+import { places, menuChoices } from "./screens/lunchData";
 
-const choices = [...places.flatMap(group => group.choices), ...categories.filter(c => c !== "전체").flatMap(menuChoices)];
+const choices = [...places.flatMap(group => group.choices), ...menuChoices("전체"), ...menuChoices("술")];
 
 // 메뉴 룰렛에서 글꼴별로 보이는 글자. 한글 글꼴은 수백 조각으로 나뉘어 있어 쓰는 글자의 조각만 받는다.
 // 문구가 바뀌어 여기에 없는 글자가 생겨도, 그 조각만 화면을 열 때 받게 될 뿐 오류는 나지 않는다.

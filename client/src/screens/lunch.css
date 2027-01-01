@@ -140,3 +140,20 @@
 @media (prefers-reduced-motion: reduce) {
   .rotor.stopping { transition: none; }
 }
+
+.wheel.many { width: min(100%, 44cqh); margin-block: 5cqh 2cqh; }
+.many .pin { width: 8%; left: 46%; top: -6%; }
+.many .hub { inset: 30%; overflow: hidden; }
+.menu-disc {
+  position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--ink);
+  display: grid; place-items: center;
+}
+.menu-disc span {
+  grid-area: 1 / 1; white-space: nowrap; font: 4.1cqw/1 Jua, sans-serif;
+  letter-spacing: -.04em;
+}
+.menu-disc .chosen { color: white; background: var(--ink); padding: 1px 3px; border-radius: 6px; }
+.wheel-panel .active-meal { font: 24px/44px Jua, sans-serif; }
+@container (height < 680px) {
+  .wheel.many { width: min(100%, max(242px, 40cqh)); margin-block: 24px 10px; }
+}
