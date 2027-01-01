@@ -64,6 +64,7 @@ export type BalanceGame = {
 };
 
 export type ClientToServerEvents = {
+  set_title: (id: string | null) => void;
   game_action: (request: GameAction & { revision: number }) => void;
   reaction: (index: number) => void;
   change_topic: (request: { revision: number }) => void;
@@ -75,6 +76,7 @@ export type ClientToServerEvents = {
 };
 
 export type ServerToClientEvents = {
+  partner_title: (title: string | null) => void;
   game_state: (game: Game, remainingMs: number) => void;
   reaction: (reaction: Reaction) => void;
   topic_changed: (topic: Topic) => void;

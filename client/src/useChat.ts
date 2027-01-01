@@ -154,6 +154,11 @@ export function useChat() {
       changeStatus("chatting");
     }
 
+    function onPartnerTitle(title: string | null) {
+      if (statusRef.current !== "chatting") return;
+      setMatch(previous => ({ ...previous, partnerTitle: title ?? undefined }));
+    }
+
     function onNewMessage(message: Message) {
       if (statusRef.current !== "chatting") return;
       if (message.sender === "partner") onTyping(false);
@@ -218,6 +223,7 @@ export function useChat() {
     socket.on("connect_error", retryQueue);
     socket.on("disconnect", onDisconnect);
     socket.on("waiting", onWaiting);
+    socket.on("partner_title", onPartnerTitle);
     socket.on("matched", onMatched);
     socket.on("new_message", onNewMessage);
     socket.on("room_expired", onExpired);
@@ -240,6 +246,7 @@ export function useChat() {
       socket.off("connect_error", retryQueue);
       socket.off("disconnect", onDisconnect);
       socket.off("waiting", onWaiting);
+      socket.off("partner_title", onPartnerTitle);
       socket.off("matched", onMatched);
       socket.off("new_message", onNewMessage);
       socket.off("room_expired", onExpired);
@@ -259,6 +266,14 @@ export function useChat() {
     if (socket.connected) requestQueue();
     else socket.connect(); // 연결되면 onConnect에서 join_queue를 보낸다.
   }
+
+  const updateTitle = useCallback((title?: string) => {
+    if (preference.current.title === title) return;
+    preference.current.title = title;
+    if (socket.connected && (joiningRef.current || statusRef.current === "waiting" || statusRef.current === "chatting")) {
+      socket.emit("set_title", title ?? null);
+    }
+  }, []);
 
   function cancel() {
     if (statusRef.current !== "waiting" && !joiningRef.current) return;
@@ -322,6 +337,7 @@ export function useChat() {
     },
     changeTopic: () => socket.emit("change_topic", { revision: topic.revision }),
     signalTyping: (active: boolean) => socket.volatile.emit("typing", active),
+    updateTitle,
     start,
     cancel,
     send,

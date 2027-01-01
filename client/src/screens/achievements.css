@@ -7,7 +7,7 @@
 .home .mast .album-link strong { padding: 4px 6px; font-size: 12px; }
 .home-actions, .home-links { width: 100%; }
 .home-links { display: flex; justify-content: center; gap: 8px; }
-.home-links button { flex: auto; justify-content: center; min-height: 50px; }
+.home-links button { flex: 1 0 auto; justify-content: center; min-height: 50px; white-space: nowrap; }
 .home-links .lunch-open { width: auto; gap: 7px; padding-inline: 9px 12px; font-size: clamp(13px, 4cqw, 16px); }
 .achieve-open {
   display: grid; grid-template-columns: auto auto; align-items: center; align-content: center;
@@ -42,7 +42,18 @@ dialog.achievement-dialog { padding: 0; height: min(100cqh - 68px, 94dvh); max-h
 @container (height < 235px) {
   .chat-achievements { display: none; }
 }
+@container (width < 390px) {
+  .home-links { gap: 6px; }
+  .home-links .lunch-open, .home-links .achieve-open {
+    font-size: clamp(13px, 3.9cqw, 15px);
+    padding-inline: 8px;
+    column-gap: 4px;
+  }
+  .home-links .lunch-open img, .achieve-open svg { width: 23px; }
+  .achieve-open b { font-size: 12px; }
+}
 @container (width < 355px) {
+  .home-links .lunch-open span { display: none; }
   .home .mast .album-link img { display: none; }
 }
 .page.achievements {
