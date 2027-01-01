@@ -16,7 +16,7 @@ cats = json.loads((root / "server/catalog.json").read_text(encoding="utf-8"))["c
 names = "".join(cat[0] for cat in cats)
 display = {
     "bagel-fat-one": names + "몰입 냥이 누구게" + "".join(re.findall(r'choice\("([^"]+)"', copy)),
-    "gaegu": names + "틱택토 오목" + "".join(cat[1] for cat in cats)
+    "gaegu": names + "틱택토 오목 텔레파시 게임" + "".join(cat[1] for cat in cats)
              + "".join(line for line in copy.splitlines() if 'className="pen"' in line),
 }
 credits = []
@@ -38,4 +38,5 @@ for name, weight in [("jua", "400"), ("gaegu", "700"), ("bagel-fat-one", "400"),
     print(name, len(font.getBestCmap()), "glyphs")
 
 notice = "\n".join(credits) + "\n" + license_text.partition("\n")[2]
-(root / "client/public/font-licenses.txt").write_text(chr(10).join(line.rstrip() for line in notice.splitlines()) + chr(10), encoding="utf-8")
+notice = "\n".join(line.rstrip() for line in notice.splitlines()) + "\n"
+(root / "client/public/font-licenses.txt").write_text(notice, encoding="utf-8")
