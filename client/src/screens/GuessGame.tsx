@@ -1,36 +1,69 @@
 import { useEffect, useState } from "react";
 import { CatArt } from "../Cats";
-import type { GameAction, Guess, GuessGame as GuessGameState } from "../types";
+import rules from "../../../server/games/rules.json";
+import type { GameAction, Guess, GuessGame as GuessGameState, GuessKind } from "../types";
 
-const DIGITS = 3;
 // 서버는 0.7초 안에 다시 보낸 추측을 무시한다.
 const COOLDOWN = 1000;
+const colors = ["회색", "노랑", "초록"];
+const labels = {
+  baseball: {
+    keys: "123456789", submit: "던지기", count: "번 던졌어요.", entry: "입력한 숫자 ",
+    hint: "자리까지 맞으면 S, 숫자만 맞으면 B예요.", empty: "아직 기록이 없어요.",
+    invalid: "", repeated: "이미 던진 숫자예요.",
+  },
+  word: {
+    keys: "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ", submit: "확인", count: "번 도전했어요.", entry: "입력한 자모 ",
+    hint: "ㄲ은 ㄱㄱ, ㅐ는 ㅏㅣ로 나눠 눌러요.", empty: "초록은 자리까지, 노랑은 글자만 맞아요.",
+    invalid: "글자로 만들 수 없는 조합이에요.", repeated: "이미 낸 답이에요.",
+  },
+};
+const formats = { baseball: new RegExp(rules.baseball.pattern), word: new RegExp(rules.word.pattern) };
 
-function markLabel([strikes, balls]: number[]) {
-  if (strikes === DIGITS) return "정답!";
+function strikeLabel([strikes, balls]: number[]) {
+  if (strikes === rules.baseball.length) return "정답!";
   return [strikes && strikes + "S", balls && balls + "B"].filter(Boolean).join(" ") || "아웃";
 }
 
-function Records({ guesses, title }: { guesses: Guess[]; title: string }) {
+// 자모마다 지금까지 알아낸 가장 좋은 결과
+function knownMarks(guesses: Guess[]) {
+  const known = new Map<string, number>();
+  for (const { text, marks } of guesses) {
+    [...text].forEach((jamo, i) => known.set(jamo, Math.max(marks[i], known.get(jamo) ?? 0)));
+  }
+  return known;
+}
+
+function Tiles({ text, marks }: Guess) {
+  return <span className="jamo-row" role="img" aria-label={[...text].map((jamo, i) => jamo + " " + colors[marks[i]]).join(", ")}>
+    {[...text].map((jamo, i) => <i key={i} data-mark={marks[i]}>{jamo}</i>)}
+  </span>;
+}
+
+function Records({ guesses, title, kind, empty }: { guesses: Guess[]; title: string; kind: GuessKind; empty: string }) {
   return <div className="guess-records">
     <b>{title}</b>
     {guesses.length ? <ol aria-label={title + " 기록"}>
       {/* 방금 한 추측이 바로 보이도록 최신 기록을 위에 둔다. */}
       {guesses.map(({ text, marks }, i) => <li key={i}>
-        <small>{i + 1}</small><strong>{text}</strong><span data-strikes={marks[0]}>{markLabel(marks)}</span>
+        <small>{i + 1}</small>{kind === "word" ? <Tiles text={text} marks={marks} />
+          : <><strong>{text}</strong><span data-strikes={marks[0]}>{strikeLabel(marks)}</span></>}
       </li>).reverse()}
-    </ol> : <small>아직 기록이 없어요.</small>}
+    </ol> : <small>{empty}</small>}
   </div>;
 }
 
-export function GuessGame({ game, play, partnerNickname, archived, menu }: {
-  game: GuessGameState & { mine: 1 | 2 }; play: (action: GameAction) => void;
+export function GuessGame({ name, game, play, partnerNickname, archived, menu }: {
+  name: string; game: GuessGameState & { mine: 1 | 2 }; play: (action: GameAction) => void;
   partnerNickname: string; archived?: boolean; menu: () => void;
 }) {
   const [entry, setEntry] = useState("");
   const [cooling, setCooling] = useState(false);
   const [resigning, resign] = useState(false);
-  const { guesses, partnerCount } = game;
+  const { kind, guesses, partnerCount } = game;
+  const word = kind === "word";
+  const { length } = rules[kind];
+  const copy = labels[kind];
   const last = guesses.at(-1)?.text;
 
   // 서버가 받은 추측만 지운다. 전송이 늦어 거부되면 입력이 남아 다시 보낼 수 있다.
@@ -45,51 +78,61 @@ export function GuessGame({ game, play, partnerNickname, archived, menu }: {
 
   if (game.phase === "over") {
     const won = game.winner === game.mine;
-    return <section className="game-panel guess-game">
+    return <section className={"game-panel guess-game " + kind}>
       <div className="game-title">
         <span className="result-face"><CatArt expression={won ? 3 : game.winner ? 5 : 2} /></span>
-        <p className="pen">숫자야구　/　결과</p>
+        <p className="pen">{name}　/　결과</p>
         <h2 role="status">{!game.winner ? "비겼다냥!" : won ? "내가 이겼다냥!" : "아쉽게 졌다냥!"}</h2>
       </div>
       <p>{game.reason === "timeout" ? "시간 안에 아무도 못 맞혔어요."
         : game.reason === "resign" ? (won ? "상대가 기권했어요." : "기권으로 끝났어요.")
         : (won ? "내가" : "상대가") + " 먼저 맞혔어요!"}</p>
       <div className="guess-entry" role="img" aria-label={"정답 " + game.answer}>
-        {[...game.answer ?? ""].map((digit, i) => <span key={i} className="filled">{digit}</span>)}
+        {[...game.answer ?? ""].map((letter, i) => <span key={i} className="filled">{letter}</span>)}
       </div>
       <div className="guess-both">
-        <Records guesses={guesses} title="나" />
-        <Records guesses={game.partnerGuesses ?? []} title={partnerNickname} />
+        <Records kind={kind} guesses={guesses} title="나" empty="아직 기록이 없어요." />
+        <Records kind={kind} guesses={game.partnerGuesses ?? []} title={partnerNickname} empty="아직 기록이 없어요." />
       </div>
       {!archived && <div className="game-actions">
         <button onClick={menu}>게임 선택</button>
-        <button onClick={() => play({ action: "invite", kind: game.kind })}>한 판 더</button>
+        <button onClick={() => play({ action: "invite", kind })}>한 판 더</button>
       </div>}
     </section>;
   }
 
-  const full = entry.length === DIGITS;
+  const full = entry.length === length;
+  const invalid = full && !formats[kind].test(entry);
   const repeated = full && guesses.some(({ text }) => text === entry);
   const hint = resigning ? "기권하면 이번 판은 패배로 끝나요."
-    : repeated ? "이미 던진 숫자예요."
-    : partnerCount ? partnerNickname + "님은 " + partnerCount + "번 던졌어요."
-    : "자리까지 맞으면 S, 숫자만 맞으면 B예요.";
+    : invalid ? copy.invalid
+    : repeated ? copy.repeated
+    : partnerCount ? partnerNickname + "님은 " + partnerCount + copy.count
+    : copy.hint;
+  const ready = full && !invalid && !repeated && !cooling;
+  const known = word ? knownMarks(guesses) : undefined;
+  // 숫자야구는 같은 숫자를 두 번 쓸 수 없다.
+  const blocked = (key: string, value = entry) => value.length >= length || (!word && value.includes(key));
   function submit() {
-    if (!full || repeated || cooling) return;
+    if (!ready) return;
     setCooling(true);
     play({ action: "guess", text: entry });
   }
 
-  return <section className="game-panel guess-game">
-    <div className="game-title"><p className="pen">숫자야구</p><h2>먼저 맞혀라냥!</h2></div>
+  return <section className={"game-panel guess-game " + kind}>
+    <div className="game-title"><p className="pen">{name}</p><h2>먼저 맞혀라냥!</h2></div>
     <p role="status">{hint}</p>
-    <Records guesses={guesses} title="내 기록" />
-    <div className="guess-entry" role="img" aria-label={"입력한 숫자 " + (entry || "없음")}>
-      {Array.from({ length: DIGITS }, (_, i) => <span key={i} className={entry[i] ? "filled" : ""}>{entry[i]}</span>)}
+    <Records kind={kind} guesses={guesses} title="내 기록" empty={copy.empty} />
+    <div className="guess-entry" role="img" aria-label={copy.entry + (entry || "없음")}>
+      {Array.from({ length }, (_, i) => <span key={i} className={entry[i] ? "filled" : ""}>{entry[i]}</span>)}
     </div>
-    <div className="guess-keys" role="group" aria-label="숫자 자판">
-      {[..."123456789"].map(digit => <button key={digit} disabled={full || entry.includes(digit)}
-        onClick={() => setEntry(current => current.length < DIGITS && !current.includes(digit) ? current + digit : current)}>{digit}</button>)}
+    <div className="guess-keys" role="group" aria-label={word ? "자모 자판" : "숫자 자판"}>
+      {[...copy.keys].map(key => {
+        const mark = known?.get(key);
+        return <button key={key} disabled={blocked(key)} data-mark={mark}
+          aria-label={mark === undefined ? undefined : key + " " + colors[mark]}
+          onClick={() => setEntry(current => blocked(key, current) ? current : current + key)}>{key}</button>;
+      })}
       <button aria-label="지우기" disabled={!entry} onClick={() => setEntry(current => current.slice(0, -1))}>⌫</button>
     </div>
     <button className="guess-resume" onPointerDown={event => event.preventDefault()}
@@ -100,7 +143,7 @@ export function GuessGame({ game, play, partnerNickname, archived, menu }: {
         <button onClick={() => play({ action: "resign" })}>기권하기</button>
       </> : <>
         <button onClick={() => resign(true)}>기권</button>
-        <button disabled={!full || repeated || cooling} onClick={submit}>{full || !cooling ? "던지기" : "잠시만요"}</button>
+        <button disabled={!ready} onClick={submit}>{full || !cooling ? copy.submit : "잠시만요"}</button>
       </>}
     </div>
   </section>;

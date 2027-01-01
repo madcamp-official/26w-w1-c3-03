@@ -37,7 +37,7 @@ export type MatchInfo = {
 // 이벤트 이름이나 형식을 바꾸려면 세 명이 먼저 합의한다. (CLAUDE.md의 이벤트 명세)
 export type BoardKind = "tic" | "gomoku";
 // 배포 전에 열어 둔 화면이 모르는 게임. 서버에 지원 목록으로 보낸다.
-export const newGames = ["baseball"] as const;
+export const newGames = ["baseball", "word"] as const;
 export type NewGameKind = typeof newGames[number];
 export type GameKind = BoardKind | "balance" | "wheel" | NewGameKind;
 export type GameAction = { action: "invite"; kind: GameKind }
@@ -59,11 +59,12 @@ export type Game = { revision: number } & (
     SharedWheelGame | BalanceGame | GuessGame
   )
 );
-// marks는 [스트라이크, 볼]이다.
+// 숫자야구의 marks는 [스트라이크, 볼], 단어 맞추기는 칸마다 2(초록), 1(노랑), 0(회색)이다.
+export type GuessKind = "baseball" | "word";
 export type Guess = { text: string; marks: number[] };
 // 정답과 상대의 기록은 끝난 뒤에만 온다. match는 한 판 동안 바뀌지 않는다.
 export type GuessGame = {
-  phase: "play" | "over"; kind: "baseball"; match: number;
+  phase: "play" | "over"; kind: GuessKind; match: number;
   guesses: Guess[]; partnerCount: number;
   turnRemainingMs?: number; turnEndsAt?: number;
   answer?: string; partnerGuesses?: Guess[];

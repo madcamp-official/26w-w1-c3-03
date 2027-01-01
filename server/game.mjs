@@ -2,9 +2,10 @@ import { createBalance } from "./balance.mjs";
 import { createBaseball } from "./games/baseball.mjs";
 import { createBoard } from "./games/board.mjs";
 import { createWheel } from "./games/wheel.mjs";
+import { createWord } from "./games/word.mjs";
 
 // 배포 전에 열어 둔 화면이 모르는 게임. 두 사람의 화면이 모두 지원할 때만 초대할 수 있다.
-const newGames = new Map([["baseball", createBaseball]]);
+const newGames = new Map([["baseball", createBaseball], ["word", createWord]]);
 
 // 클라이언트가 보낸 목록에서 두 사람이 함께 할 수 있는 새 게임만 고른다.
 export function sharedGames(...lists) {

@@ -8,6 +8,8 @@ import { assignClientIdentity } from "../server/identity.mjs";
 import { createChatStore } from "../server/db/store.mjs";
 import { createGameSession } from "../server/gameSession.mjs";
 import { sharedGames } from "../server/game.mjs";
+import { toJamo } from "../server/games/jamo.mjs";
+import { words } from "../server/games/words.mjs";
 
 import catalog from "../server/catalog.json" with { type: "json" };
 import { createConversation, names } from "../server/conversation.mjs";
@@ -99,20 +101,21 @@ io.on("connection", (socket) => {
     return true;
   }
 
-  // 가짜 상대는 한 판이 끝날 때까지 아무 숫자나 던진다.
-  function guessBaseball(match) {
+  // 가짜 상대는 한 판이 끝날 때까지 아무 답이나 낸다.
+  function keepGuessing(match) {
     later(() => {
       const view = game.view(1);
       if (view.phase !== "play" || view.match !== match) return;
-      const text = [..."123456789"].sort(() => Math.random() - .5).slice(0, 3).join("");
+      const text = view.kind === "word" ? toJamo(words[Math.floor(Math.random() * words.length)])
+        : [..."123456789"].sort(() => Math.random() - .5).slice(0, 3).join("");
       play(1, { revision: view.revision, action: "guess", text });
-      guessBaseball(match);
+      keepGuessing(match);
     }, GUESS_DELAY);
   }
 
   socket.on("game_action", request => {
     if (!play(0, request)) return;
-    const { kind, phase, turn, revision, board, myPick } = game.view(1);
+    const { kind, phase, turn, revision, board, myPick, match } = game.view(1);
     if (kind === "wheel" && phase === "play") {
       later(() => play(1, { revision, action: "submitMenus", items: ["돈가스", "김밥", "초밥"] }), REPLY_DELAY);
       return;
@@ -125,13 +128,13 @@ io.on("connection", (socket) => {
       }, REPLY_DELAY);
       return;
     }
-    if (kind === "baseball" && phase === "play") return;
+    if (match !== undefined && phase === "play") return;
     if (phase !== "invite" && !(phase === "play" && turn === 2)) return;
     later(() => {
       const at = board?.findIndex(cell => !cell);
       play(1, { revision, action: phase === "invite" ? "accept" : "move", at });
-      const { match } = game.view(1);
-      if (phase === "invite" && kind === "baseball" && match) guessBaseball(match);
+      const started = game.view(1).match;
+      if (phase === "invite" && started !== undefined) keepGuessing(started);
     }, REPLY_DELAY);
   });
 

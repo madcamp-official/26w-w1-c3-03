@@ -171,7 +171,7 @@ function draw(data) {
     return;
   }
   const games = Object.values(data.games).reduce((sum,n) => sum + n, 0);
-  for (const id of ["tic","gomoku","balance","baseball"]) put(id, (data.games[id] ?? 0) + "개");
+  for (const id of ["tic","gomoku","balance","baseball","word"]) put(id, (data.games[id] ?? 0) + "개");
   put("talking", data.rooms - games + "개");
   put("mode", data.draining ? "매칭 보류" : "매칭 가능");
   put("uptime", duration(data.uptime * 1000));
@@ -186,7 +186,7 @@ function clearPrivate() {
   el("noErrors").hidden = true;
   latest = null;
   for (const id of ["users","events","history","daily","hours","actor","dayDetail","hourDetail","peak","period","runtime","count","page","warning","waitTime","roomTime","sessions","mode","dates"]) put(id,"");
-  for (const id of ["online","waiting","rooms","total","todayRooms","todayMessages","todayPeople","todaySignups","uptime","talking","tic","gomoku","balance","baseball"]) put(id,"–");
+  for (const id of ["online","waiting","rooms","total","todayRooms","todayMessages","todayPeople","todaySignups","uptime","talking","tic","gomoku","balance","baseball","word"]) put(id,"–");
   for (const id of ["export","prev","next"]) el(id).disabled = true;
   for (const id of ["warning","empty","noEvents","notice"]) el(id).hidden = true;
 }
