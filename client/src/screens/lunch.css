@@ -84,9 +84,6 @@
 .hub .chef img { width: 79%; margin: auto; }
 .pin { position: absolute; width: 11.2%; top: -8%; left: 44.4%; }
 .wheel-panel strong { font-size: 18px; line-height: 44px; }
-.wheel-dots { height: 44px; display: flex; align-items: center; gap: 4px; }
-.wheel-dots i { background: #dadbcb; width: 9px; height: 9px; border-radius: 50%; }
-.wheel-dots .active { background: var(--ink); }
 .lunch .stop-wheel { background: #ffbd7d; border: 2px solid; color: var(--ink); }
 .more-lunch { min-height: 48px; width: 216px; }
 .lunch.lunch-result { grid-template-rows: auto minmax(min-content,1fr) var(--action) var(--foot); }

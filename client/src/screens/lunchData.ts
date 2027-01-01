@@ -188,3 +188,19 @@ const menus = {
 export function menuChoices(category: Category) {
   return menus[category];
 }
+
+export type DrawHistory = Partial<Record<Category, Choice[]>>;
+
+export function remainingChoices(category: Category, history: DrawHistory) {
+  const pool = menuChoices(category);
+  const drawn = history[category] ?? [];
+  // 새 회차 첫 추첨에만 직전 당첨을 제외하고 그 다음부터 다시 포함한다.
+  const excluded = drawn.length === pool.length ? drawn.slice(-1) : drawn;
+  return pool.filter(item => !excluded.includes(item));
+}
+
+export function recordDraw(history: DrawHistory, category: Category, winner: Choice): DrawHistory {
+  const drawn = history[category] ?? [];
+  const next = drawn.length === menuChoices(category).length ? [winner] : [...drawn, winner];
+  return { ...history, [category]: next };
+}
