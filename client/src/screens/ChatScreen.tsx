@@ -1,7 +1,7 @@
-import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
 import { Masthead } from "./StartScreen";
-import { Cat, CatArt, CatPair } from "../Cats";
+import { Cat, CatPair, ReceiverArt } from "../Cats";
 
 const greetings = ["여보냥? 잘 들려요?", "몰캠 생활 어때요?", "지금 잠깐 쉬는 중이에요?"];
 const topics = [
@@ -14,7 +14,7 @@ type Topic = { round: number; choice: number; start: number };
 
 const CHAT_SECONDS = 120;
 
-function ChatTimer() {
+function ChatHeader({ partnerNickname, onExit }: { partnerNickname: string; onExit: () => void }) {
   const [seconds, setSeconds] = useState(CHAT_SECONDS);
 
   useEffect(() => {
@@ -40,10 +40,23 @@ function ChatTimer() {
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
-  return <div className="chat-timer" role="timer" aria-label="남은 시간">
-    <small>남은 시간</small>
-    <strong>{clock}</strong>
-  </div>;
+  const phase = seconds === 0 ? "elapsed" : seconds <= 10 ? "urgent" : seconds <= 30 ? "soon" : "normal";
+  const showThirty = seconds <= 30 && seconds > 27;
+  const showTen = seconds <= 10 && seconds > 7;
+  const alert = showThirty || showTen;
+  const label = seconds === 0 ? "2분 경과" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
+  return <header className="top">
+    <Cat avatar alert={alert} />
+    <div className="partner-info">
+      <h1 className={partnerNickname.length > 6 ? "long-name" : undefined}>{partnerNickname}</h1>
+      <span><img src="/cats/dot.svg" alt="" />연결됨</span>
+    </div>
+    <div className="chat-timer" data-phase={phase}>
+      <small role="status">{label}</small>
+      <strong role="timer" aria-label="남은 시간">{clock}</strong>
+    </div>
+    <button className="exit" onClick={onExit}>나가기</button>
+  </header>;
 }
 
 export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLeave }: Pick<ChatScreenProps, "messages" | "myNickname" | "partnerNickname" | "onSend" | "onLeave">) {
@@ -70,11 +83,49 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
   const first = !messages.length;
   const last = messages.at(-1);
 
+  const chatPage = useRef<HTMLElement>(null);
+  const pairOrigin = useRef<DOMRect | null>(null);
+  const enterChat = useCallback(() => {
+    // 대기 → 매칭 애니메이션 중에 눌러도 현재 보이는 크기부터 이어 간다.
+    pairOrigin.current = document.querySelector(".matched .match .cat-art")?.getBoundingClientRect() ?? null;
+    setIntro(false);
+  }, []);
+
+  useLayoutEffect(() => {
+    const page = chatPage.current;
+    const from = pairOrigin.current;
+    pairOrigin.current = null;
+    if (!page || !from?.width || !first || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const pair = page.querySelector(".hello");
+    const to = pair?.getBoundingClientRect();
+    if (!pair || !to?.width) return;
+
+    const ease = "cubic-bezier(.22,.72,.22,1)";
+    const move = pair.animate([
+      { transformOrigin: "top left", transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})` },
+      { transformOrigin: "top left", transform: "none" },
+    ], { duration: 560, easing: ease });
+    const background = page.animate(
+      [{ backgroundColor: "var(--green)" }, { backgroundColor: "var(--paper)" }],
+      { duration: 420, easing: ease }
+    );
+    const details = Array.from(page.querySelectorAll(".top, .topic, .greetings > :not(.hello), form"),
+      node => node.animate([
+        { opacity: 0, transform: "translateY(6px)" },
+        { opacity: 1, transform: "none" },
+      ], { duration: 260, delay: node.matches(".top, .topic") ? 0 : 180, easing: ease, fill: "backwards" }));
+    return () => {
+      move.cancel();
+      background.cancel();
+      details.forEach(animation => animation.cancel());
+    };
+  }, [intro, first]);
+
   useEffect(() => {
-    if (!intro) return;
-    const timer = window.setTimeout(() => setIntro(false), 2000);
+    if (!intro || !first) return;
+    const timer = window.setTimeout(enterChat, 2000);
     return () => window.clearTimeout(timer);
-  }, [intro, introTaps]);
+  }, [intro, introTaps, first, enterChat]);
 
   function jumpToLatest() {
     const el = log.current;
@@ -141,22 +192,14 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
     <Masthead />
     <section><h1>실이 이어졌어요!</h1><p>{partnerNickname}님과 단둘이 이야기할 수 있어요.</p></section>
     <div><CatPair className="match" onPlay={() => setIntroTaps(n => n + 1)} />
-      <div className="names"><span>{partnerNickname}</span><span>{myNickname} (나)</span></div>
+      <div className="names"><span>{myNickname} (나)</span><span>{partnerNickname}</span></div>
     </div>
-    <button className="primary" onClick={() => setIntro(false)}>대화 시작하기</button>
+    <button className="primary" onClick={enterChat}>대화 시작하기</button>
     <small>잠시 후 자동으로 채팅방으로 이동해요.</small>
   </main>;
 
-  return <main className="chat">
-    <header className="top">
-      <Cat avatar />
-      <div className="partner-info">
-        <h1 className={partnerNickname.length > 6 ? "long-name" : undefined}>{partnerNickname}</h1>
-        <span><img src="/cats/dot.svg" alt="" />연결됨</span>
-      </div>
-      <ChatTimer />
-      <button className="exit" onClick={() => dialog.current?.showModal()}>나가기</button>
-    </header>
+  return <main className="chat" ref={chatPage}>
+    <ChatHeader partnerNickname={partnerNickname} onExit={() => dialog.current?.showModal()} />
 
     {question && !ready && <section className="topic" aria-live="polite">
       <img src="/cats/paw.svg" alt="" />
@@ -192,7 +235,7 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
         </Fragment>;
       })}
       {last?.sender === "me" && <div className="replying" role="status">
-        <span className="avatar"><CatArt /></span>
+        <span className="avatar"><ReceiverArt /></span>
         <span className="reply-dots" aria-hidden="true"><i /><i /><i /></span>
         <span>답장을 기다리고 있어요</span>
       </div>}

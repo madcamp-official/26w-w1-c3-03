@@ -120,8 +120,8 @@ export function CatPair({ className = "", onPlay }: { className?: string; onPlay
       <img className={`cat-ears ${right}`} src={`/cats/sets/pair-${pair + 1}.svg`} alt="" />
       <Doodle icon={right} side="right" />
     </span>}
-    <button type="button" aria-label="왼쪽 고양이와 놀기" onClick={() => { greet(); onPlay?.(); }} />
-    <button type="button" aria-label="오른쪽 고양이와 놀기" onClick={() => { listen(); onPlay?.(); }} />
+    <button type="button" aria-label="왼쪽 고양이와 놀기 · 나" onClick={() => { greet(); onPlay?.(); }} />
+    <button type="button" aria-label="오른쪽 고양이와 놀기 · 상대방" onClick={() => { listen(); onPlay?.(); }} />
   </div>;
 }
 
@@ -131,16 +131,29 @@ const soloReactions = [
   { icon: "fish", eyes: 10 }, { icon: "question", eyes: 7 },
 ] as const;
 
-export function Cat({ avatar = false, portrait = false }: { avatar?: boolean; portrait?: boolean }) {
+// 실전화 그림의 왼쪽은 나, 오른쪽은 상대방이다.
+export function ReceiverArt({ reaction }: { reaction?: keyof typeof doodles }) {
+  const pair = useContext(Cats);
+  const src = `/cats/sets/pair-${pair + 1}.svg`;
+  return <span className="cat-art receiver" data-pair={pair + 1}>
+    <img className="coat" src={src} alt="" />
+    {reaction && <img key={reaction} className={`cat-ears ${reaction}`} src={src} alt="" />}
+  </span>;
+}
+
+export function Cat({ avatar = false, portrait = false, alert = false }: { avatar?: boolean; portrait?: boolean; alert?: boolean }) {
   const [reaction, play] = useCatReaction(soloReactions);
+  const effect = reaction ?? (alert ? leftReactions[1] : null);
   const variant = avatar ? "avatar" : portrait ? "portrait" : "caller";
   return <button type="button" className={variant + " playful"}
-    aria-label={avatar ? "프로필 고양이와 놀기" : "대기 중인 고양이와 놀기"}
+    aria-label={avatar ? "상대방 고양이와 놀기" : "대기 중인 고양이와 놀기"}
     onClick={event => {
       bounce(event.currentTarget);
       play();
     }}>
-    <span className="cat-crop"><CatArt expression={reaction?.eyes} /></span>
-    {reaction && <Doodle key={reaction.icon} icon={reaction.icon} side="solo" />}
+    <span className="cat-crop">
+      {avatar ? <ReceiverArt reaction={effect?.icon} /> : <CatArt expression={effect?.eyes} />}
+    </span>
+    {effect && <Doodle key={effect.icon} icon={effect.icon} side="solo" />}
   </button>;
 }

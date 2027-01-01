@@ -1,5 +1,5 @@
 import { CatProvider, randomPair } from "./Cats";
-import { useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ChatScreen } from "./screens/ChatScreen";
 import { StartScreen, Result } from "./screens/StartScreen";
 import { WaitingScreen } from "./screens/WaitingScreen";
@@ -41,9 +41,55 @@ export function App() {
   </CatProvider>;
 }
 
+// 대기 화면에서 보이던 그림의 위치와 잘린 영역을 연결 성공 화면의 첫 프레임으로 사용한다.
+function useMatchTransition(status: ReturnType<typeof useChat>["status"]) {
+  const previous = useRef<{ art: DOMRect; crop: DOMRect } | null>(null);
+  useLayoutEffect(() => {
+    if (status === "waiting") {
+      const crop = document.querySelector(".waiting .caller .cat-crop");
+      const art = crop?.querySelector(".cat-art");
+      if (!crop || !art) return;
+      const measure = () => {
+        previous.current = art.isConnected
+          ? { art: art.getBoundingClientRect(), crop: crop.getBoundingClientRect() }
+          : null;
+      };
+      measure();
+      const observer = new ResizeObserver(measure);
+      observer.observe(crop);
+      window.addEventListener("scroll", measure, true);
+      return () => {
+        observer.disconnect();
+        window.removeEventListener("scroll", measure, true);
+      };
+    }
+
+    const from = previous.current;
+    previous.current = null;
+    if (status !== "chatting" || !from || !from.art.width ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const pair = document.querySelector(".matched .match .cat-art");
+    if (!pair) return;
+    const to = pair.getBoundingClientRect();
+    const { art, crop } = from;
+    const scale = art.width / to.width;
+    // 오른쪽과 아래쪽의 경계를 그라데이션으로 열어 실과 발이 부드럽게 나타나게 한다.
+    const mask = "linear-gradient(to right, black 86%, transparent 100%), linear-gradient(to bottom, black 86%, transparent 100%)";
+    const width = (crop.right - art.left) / scale;
+    const height = (crop.bottom - art.top) / scale;
+    const motion = pair.animate([
+      { transform: `translate(${art.left - to.left}px, ${art.top - to.top}px) scale(${scale})`,
+        maskImage: mask, maskSize: `${width}px 100%, 100% ${height}px` },
+      { transform: "translate(0, 0) scale(1)", maskImage: mask, maskSize: "117% 100%, 100% 117%" },
+    ], { duration: 640, easing: "cubic-bezier(.33, 0, .16, 1)" });
+    return () => motion.cancel();
+  }, [status]);
+}
+
 function ChatFlow({ onNewPair }: { onNewPair: () => void }) {
   useVisibleViewport();
   const chat = useChat();
+  useMatchTransition(chat.status);
   const [finished, setFinished] = useState(false);
 
   function rematch() {
