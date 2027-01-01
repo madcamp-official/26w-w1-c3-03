@@ -10,6 +10,13 @@ CREATE TABLE IF NOT EXISTS client_errors (
   line INTEGER NOT NULL,
   column_no INTEGER NOT NULL
 ) STRICT;
+CREATE TABLE IF NOT EXISTS album_error_details (
+  error_id INTEGER PRIMARY KEY REFERENCES client_errors(id) ON DELETE CASCADE,
+  operation TEXT NOT NULL,
+  status INTEGER NOT NULL,
+  reason TEXT NOT NULL,
+  retries INTEGER NOT NULL
+) STRICT;
 CREATE INDEX IF NOT EXISTS client_errors_time ON client_errors(created_at);
 CREATE TRIGGER IF NOT EXISTS trim_client_errors AFTER INSERT ON client_errors
 BEGIN
@@ -46,6 +53,14 @@ CREATE TABLE IF NOT EXISTS cat_album (
   unread INTEGER NOT NULL,
   PRIMARY KEY (username, cat)
 ) STRICT;
+
+CREATE TABLE IF NOT EXISTS album_encounters (
+  username TEXT NOT NULL COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE,
+  request_id TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (username, request_id)
+) STRICT, WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS album_encounters_time ON album_encounters(created_at);
 
 CREATE TABLE IF NOT EXISTS album_imports (
   digest TEXT PRIMARY KEY,

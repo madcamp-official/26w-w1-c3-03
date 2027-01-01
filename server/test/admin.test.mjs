@@ -72,6 +72,14 @@ test("관리자 전용 페이지, 권한 변경, 검색 및 실시간 통계", {
   assert.equal(reports.errors[0].browser, "Chrome 123");
   assert.equal(reports.errors[0].retry,1);
   assert.doesNotMatch(JSON.stringify(reports), /private|secret/);
+  const album = {operation:"meet", status:503, retries:3, reason:"http"};
+  assert.equal((await submit({...incident, album})).status, 400);
+  assert.equal((await submit({...incident, kind:"album", album:{...album, owner:"private"}})).status, 400);
+  assert.equal((await submit({...incident, kind:"album", album:{...album, status:999}})).status, 400);
+  assert.equal((await submit({...incident, kind:"album", album})).status, 204);
+  const [detail, legacy] = (await (await get(errors)).json()).errors;
+  for (const [key, value] of Object.entries(album)) assert.equal(detail[key], value);
+  assert.equal(legacy.operation, null);
   new Function(html.match(/<script>([\s\S]+)<\/script>/)[1]);
   const insert = db.prepare("INSERT INTO accounts VALUES (?, randomblob(16), randomblob(32))");
   for (let i = 0; i < 22; i++) insert.run("user_" + i);

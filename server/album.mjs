@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import catalog from "./catalog.json" with { type: "json" };
 
-export function syncAlbum(db, username, { action, cat, guest }) {
+export function syncAlbum(db, username, { action, cat, guest, requestId }) {
   const size = catalog.cats.length;
   const add = db.prepare(`
     INSERT INTO cat_album (username, cat, first_met, encounters, unread) VALUES (?, ?, ?, ?, ?)
@@ -34,8 +34,24 @@ export function syncAlbum(db, username, { action, cat, guest }) {
     }
   } else {
     if (!Number.isInteger(cat) || cat < 0 || cat >= size) return null;
-    if (action === "meet") add.run(username, cat, Date.now(), 1, 1);
-    else if (action === "read") {
+    if (action === "meet" && requestId !== undefined) {
+      if (typeof requestId !== "string" || !/^[0-9a-f]{32}$/.test(requestId)) return null;
+      const now = Date.now();
+      db.exec("BEGIN IMMEDIATE");
+      try {
+        db.prepare("DELETE FROM album_encounters WHERE created_at < ?").run(now - 7 * 86400000);
+        const first = db.prepare("INSERT INTO album_encounters VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+          .run(username, requestId, now);
+        if (first.changes) add.run(username, cat, now, 1, 1);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    } else if (action === "meet") {
+      // Older clients send one request without retrying.
+      add.run(username, cat, Date.now(), 1, 1);
+    } else if (action === "read") {
       db.prepare("UPDATE cat_album SET unread = 0 WHERE username = ? AND cat = ?").run(username, cat);
     } else return null;
   }

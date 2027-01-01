@@ -207,11 +207,11 @@ td,th{padding:10px}
     <div class="flex"><h2>브라우저 오류</h2><small>최근 7일 중 최신 100건 · 한국 시간</small></div>
     <p class="detail" id="errorCounts"></p>
     <div class="tablebox"><table>
-      <thead><tr><th>수신 시각</th><th>오류 유형</th><th>브라우저</th><th>번들 버전</th><th>줄 · 열</th><th>발생 시점</th></tr></thead>
+      <thead><tr><th>수신 시각</th><th>오류 유형</th><th>작업 · 응답 · 재시도</th><th>브라우저</th><th>번들 버전</th><th>줄 · 열</th><th>발생 시점</th></tr></thead>
       <tbody id="errorRows"></tbody>
     </table></div>
     <p id="noErrors" hidden>최근 7일 동안 수신한 오류가 없습니다.</p>
-    <p style="margin-top:14px">브라우저에서 전송한 진단 정보입니다. 네트워크가 끊겨 전송되지 않은 오류는 포함되지 않습니다. 동일 화면에서 같은 유형은 한 번만 기록합니다.</p>
+    <p style="margin-top:14px">브라우저에서 전송한 진단 정보입니다. 네트워크가 끊겨 전송되지 않은 오류는 포함되지 않습니다. 도감 오류는 작업과 응답별로, 나머지는 유형별로 화면당 한 번 기록합니다.</p>
   </section>
   <div class="grid" id="security" hidden>
     <section><div class="flex"><h2>내 관리자 계정</h2><button class="dark" id="change">비밀번호 변경</button></div>

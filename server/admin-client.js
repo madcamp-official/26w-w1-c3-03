@@ -153,9 +153,13 @@ function draw(data) {
       achievement:"업적 저장", account:"계정 요청", queue:"매칭 등록 지연" };
     const counts = data.errorCounts.map(({kind,n}) => names[kind] + " " + number(n) + "건");
     put("errorCounts", "최근 24시간 · " + (counts.join(" · ") || "0건"));
+    const operations = {load:"조회", meet:"만남 저장", read:"읽음 처리"};
+    const reasons = {network:"연결 실패", timeout:"시간 초과", http:"요청 실패", response:"응답 형식 오류"};
+    const detail = e => e.operation ? [operations[e.operation], reasons[e.reason],
+      e.status ? "HTTP " + e.status : "응답 없음", "재시도 " + e.retries + "회"].join(" · ") : "—";
     el("errorRows").replaceChildren(...data.errors.map(e => row(
       kst(e.created_at) + ":" + String(new Date(e.created_at).getSeconds()).padStart(2,"0"),
-      names[e.kind], e.browser, e.build ?? "—", e.line ? e.line + " · " + e.column_no : "—",
+      names[e.kind], detail(e), e.browser, e.build ?? "—", e.line ? e.line + " · " + e.column_no : "—",
       e.retry ? "자동 재시도 후" : "첫 시도")));
     el("noErrors").hidden = data.errors.length > 0;
     return;

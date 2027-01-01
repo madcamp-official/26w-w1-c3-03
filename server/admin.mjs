@@ -115,8 +115,9 @@ export function serveAdmin({ db, req, res, action, send, getActivity, actor, hea
       Object.assign(data, health.snapshot(req));
       break;
     case "errors":
-      data.errors = db.prepare(`SELECT created_at, kind, retry, build, browser, line, column_no
-        FROM client_errors WHERE created_at >= ? ORDER BY id DESC LIMIT 100`).all(now - 7 * day);
+      data.errors = db.prepare(`SELECT created_at, kind, retry, build, browser, line, column_no,
+          operation, status, reason, retries
+        FROM client_errors LEFT JOIN album_error_details ON error_id = id WHERE created_at >= ? ORDER BY id DESC LIMIT 100`).all(now - 7 * day);
       data.errorCounts = db.prepare(`SELECT kind, count(*) n FROM client_errors
         WHERE created_at >= ? GROUP BY kind ORDER BY n DESC`).all(now - day);
       break;

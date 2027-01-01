@@ -1,3 +1,4 @@
+import type { AlbumFailure } from "./request";
 import { StrictMode, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -5,7 +6,7 @@ import { preloadAfterHome } from "./preload";
 
 declare global {
   interface Window {
-    flowBoot?: { mounted(): void; fatal(): void; report(kind: "session" | "album" | "achievement" | "account" | "queue"): void };
+    flowBoot?: { mounted(): void; fatal(): void; report(kind: "session" | "album" | "achievement" | "account" | "queue", event?: undefined, album?: AlbumFailure): void };
   }
 }
 

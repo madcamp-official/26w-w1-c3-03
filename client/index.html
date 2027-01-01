@@ -8,9 +8,10 @@
         var ready = false, failed = false, sent = {};
         var retried = /(?:^|[?&])flow_retry=1(?:&|$)/.test(location.search);
         var timer = setTimeout(function () { fail("timeout"); }, 20000);
-        function report(kind, event) {
-          if (sent[kind]) return;
-          sent[kind] = true;
+        function report(kind, event, album) {
+          var key = album ? [kind, album.operation, album.status, album.reason].join("-") : kind;
+          if (sent[key]) return;
+          sent[key] = true;
           try {
             var entry = document.querySelector('script[type="module"][src*="/assets/index-"]');
             var version = entry && entry.src.match(/index-([A-Za-z0-9_-]{8})\.js/);
@@ -18,7 +19,7 @@
             fetch("/api/client-errors", {
               method: "POST", credentials: "omit", keepalive: true, referrerPolicy: "no-referrer",
               headers: {"Content-Type":"application/json"},
-              body: JSON.stringify({kind:kind, retry:retried, build:version ? version[1] : null,
+              body: JSON.stringify({kind:kind, album:album, retry:retried, build:version ? version[1] : null,
                 line:same ? event.lineno : 0, column:same ? event.colno : 0})
             }).catch(function () {});
           } catch (_) {}

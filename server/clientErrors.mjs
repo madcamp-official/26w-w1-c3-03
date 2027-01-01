@@ -1,5 +1,5 @@
 const types = new Set(["script", "style", "startup", "timeout", "runtime", "render", "promise", "session", "album", "achievement", "account", "queue"]);
-const fields = new Set(["kind", "retry", "build", "line", "column"]);
+const fields = new Set(["kind", "retry", "build", "line", "column", "album"]);
 const position = value => Number.isInteger(value) && value >= 0 && value <= 10000000;
 
 function browserFamily(agent) {
@@ -43,10 +43,19 @@ export function createErrorCollector(db, record = () => {}) {
         typeof value.retry !== "boolean" || !position(value.line) || !position(value.column) ||
         !(value.build === null || (typeof value.build === "string" && /^[A-Za-z0-9_-]{8}$/.test(value.build)))) return end(400);
 
+    const detail = value.album;
+    if (detail !== undefined && (value.kind !== "album" || !detail ||
+        Object.keys(detail).some(key => !["operation","status","reason","retries"].includes(key)) ||
+        !["load","meet","read"].includes(detail.operation) ||
+        !["network","timeout","http","response"].includes(detail.reason) ||
+        !Number.isInteger(detail.status) || !(detail.status === 0 || detail.status >= 100 && detail.status <= 599) ||
+        !Number.isInteger(detail.retries) || detail.retries < 0 || detail.retries > 3)) return end(400);
     try {
-      db.prepare(`INSERT INTO client_errors(created_at,kind,retry,build,browser,line,column_no)
+      const result = db.prepare(`INSERT INTO client_errors(created_at,kind,retry,build,browser,line,column_no)
         VALUES(?,?,?,?,?,?,?)`).run(Date.now(), value.kind, Number(value.retry), value.build,
           browserFamily(req.headers["user-agent"] ?? ""), value.line, value.column);
+      if (detail) db.prepare("INSERT INTO album_error_details VALUES (?, ?, ?, ?, ?)")
+        .run(result.lastInsertRowid, detail.operation, detail.status, detail.reason, detail.retries);
       return end(204);
     } catch (error) {
       record("db", "client_errors", error);

@@ -24,12 +24,19 @@ function clearGuest() {
   try { localStorage.removeItem(key); } catch { /* Storage may be disabled. */ }
 }
 
+function sessionChanged(error: unknown) {
+  return error instanceof Error && "status" in error && (error.status === 401 || error.status === 409);
+}
+
 async function requestAlbum(owner: string, change: { action: "load"; guest: Album } |
   { action: "meet" | "read"; cat: number }): Promise<Album> {
+  const requestId = change.action === "meet"
+    ? Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("")
+    : undefined;
   const { data } = await requestJson("/api/auth/album", "album", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ owner, ...change }), keepalive: true,
-  });
+    body: JSON.stringify({ owner, ...change, requestId }), keepalive: true,
+  }, change.action);
   return data.entries;
 }
 
@@ -43,29 +50,56 @@ export function useAlbum(matched: boolean, pair: number) {
   const [error, setError] = useState("");
   const recorded = useRef(false);
   const revision = useRef(0);
+  const edits = useRef(0);
+  const owner = useRef<string | null>(null);
   const pending = useRef(Promise.resolve());
   const channel = useRef<BroadcastChannel | null>(null);
   const guest = useRef(entries);
 
+  const forgetAccount = useCallback(() => {
+    owner.current = null;
+    ++edits.current;
+    setUsername(null);
+    setAdmin(false);
+    setEntries(empty());
+  }, []);
+
   const refresh = useCallback(async () => {
+    // Only a newer refresh or logout can take ownership of the loading indicator.
     const current = ++revision.current;
     setBusy(true);
     try {
       await pending.current;
-      const { data: session } = await requestJson("/api/auth/me", "session");
-      if (current !== revision.current) return;
-      setUsername(session.username);
-      setAdmin(session.isAdmin === true);
-      if (session.username) {
-        void sync(session.username);
-        const saved = await requestAlbum(session.username, { action: "load", guest: guest.current });
+      for (let check = 0; check < 2; check++) {
         if (current !== revision.current) return;
-        guest.current = empty();
-        clearGuest();
-        setEntries(saved);
-      } else {
-        void sync(null);
-        setEntries(guest.current);
+        const { data: session } = await requestJson("/api/auth/me", "session");
+        if (current !== revision.current) return;
+        if (owner.current !== session.username) forgetAccount();
+        owner.current = session.username;
+        setUsername(session.username);
+        setAdmin(session.isAdmin === true);
+        void sync(session.username);
+        if (!session.username) {
+          setEntries(guest.current);
+          break;
+        }
+        // A read receipt may have been queued while /me was in flight.
+        const beforeLoad = edits.current;
+        await pending.current;
+        if (current !== revision.current) return;
+        try {
+          const saved = await requestAlbum(session.username, { action: "load", guest: guest.current });
+          if (current !== revision.current) return;
+          guest.current = empty();
+          clearGuest();
+          if (beforeLoad === edits.current) setEntries(saved);
+          break;
+        } catch (error) {
+          if (current !== revision.current) return;
+          if (!sessionChanged(error)) throw error;
+          forgetAccount();
+          if (check > 0) throw error;
+        }
       }
       setError("");
     } catch {
@@ -73,7 +107,7 @@ export function useAlbum(matched: boolean, pair: number) {
     } finally {
       if (current === revision.current) setBusy(false);
     }
-  }, [sync]);
+  }, [sync, forgetAccount]);
 
   useEffect(() => {
     void refresh();
@@ -81,6 +115,7 @@ export function useAlbum(matched: boolean, pair: number) {
     try { bus = new BroadcastChannel("catline.session"); } catch { /* 제한된 브라우저는 탭 복귀 시 동기화 */ }
     channel.current = bus;
     function reload() {
+      forgetAccount();
       guest.current = loadGuest();
       setEntries(guest.current);
       void refresh();
@@ -108,7 +143,7 @@ export function useAlbum(matched: boolean, pair: number) {
       window.removeEventListener("pageshow", restore);
       window.removeEventListener("storage", storage);
     };
-  }, [refresh]);
+  }, [refresh, forgetAccount]);
 
   async function login() {
     await refresh();
@@ -116,6 +151,7 @@ export function useAlbum(matched: boolean, pair: number) {
   }
 
   async function logout() {
+    ++revision.current;
     setBusy(true);
     try {
       await Promise.all([pending.current, flush()]);
@@ -124,12 +160,11 @@ export function useAlbum(matched: boolean, pair: number) {
       });
       if (!response.ok) throw new Error();
       ++revision.current;
+      forgetAccount();
       reset();
       clearGuest();
       guest.current = empty();
       setEntries(guest.current);
-      setUsername(null);
-      setAdmin(false);
       setError("");
       channel.current?.postMessage("logout");
     } catch {
@@ -151,11 +186,21 @@ export function useAlbum(matched: boolean, pair: number) {
       return;
     }
     // Serialize encounters and read receipts so a slow response cannot undo a later edit.
-    const current = ++revision.current;
+    const current = ++edits.current;
     pending.current = pending.current.then(async () => {
+      if (owner.current !== username) return;
       const saved = await requestAlbum(username, { action, cat });
-      if (current === revision.current) setEntries(saved);
-    }).catch(() => setError("도감 변경을 저장하지 못했어요. 연결을 확인해 주세요."));
+      if (current === edits.current && owner.current === username) setEntries(saved);
+    }).catch(error => {
+      if (owner.current !== username) return;
+      if (sessionChanged(error)) {
+        forgetAccount();
+        // Do not await a refresh inside the write queue: it waits for this queue to settle.
+        void refresh();
+      } else {
+        setError("도감 변경을 저장하지 못했어요. 연결을 확인해 주세요.");
+      }
+    });
   }
 
   useEffect(() => {
