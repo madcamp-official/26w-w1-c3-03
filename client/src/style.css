@@ -204,27 +204,25 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 }
 .avatar .receiver { position: absolute; width: 280%; top: -62%; left: -154%; }
 
-.top .partner-info { min-width: 0; flex: 1 0 auto; max-width: calc(100% - 241px); }
+.top .partner-info { min-width: 0; flex: 1; }
 .top h1 { font: 18px Jua,sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.chat-timer { flex: 0 1 98px; min-width: 70px; text-align: center; }
 .top h1.long-name { font-size: 16px; white-space: normal; word-break: keep-all; }
-.chat-timer small { display: block; width: 70px; color: var(--muted); font: 500 11px/16px "Noto Sans KR Variable",sans-serif; }
-.chat-timer strong { display: block; width: 70px; font: 400 18px/23px Jua,sans-serif; letter-spacing: 1px; }
-.chat-timer small { white-space: nowrap; }
-.chat-timer[data-phase="soon"] strong { color: #984008; }
-.chat-timer[data-phase="urgent"] strong { color: #a12619; background: #fff4dd; border-radius: 16px; }
-.chat-timer[data-phase="elapsed"] strong { color: var(--muted); }
-@media (prefers-reduced-motion: no-preference) {
-  .chat-timer[data-phase="urgent"] strong { animation: countdown-beat 1s ease-out infinite; }
-  @keyframes countdown-beat { 15% { transform: scale(1.08); } 40% { transform: scale(1); } }
+.chat-timer {
+  display: grid; flex: none; grid-template-columns: 26px 50px; grid-template-rows: 15px 19px;
+  align-content: center; align-items: center; gap: 0 6px; height: 44px; padding: 0 9px;
+  border-radius: 15px; background: #fffef5c9; color: #31482a; text-align: center;
+  box-shadow: inset 0 0 0 1px #31482a29;
 }
+.chat-timer svg { grid-row: 1 / 3; width: 100%; }
+.chat-timer small { font: 700 11px/15px "Noto Sans KR Variable",sans-serif; white-space: nowrap; }
+.chat-timer strong { font: 700 18px/19px Fredoka, Jua, sans-serif; font-variant-numeric: tabular-nums; }
+.chat-timer[data-phase="soon"] { color: #88430d; background: #fff3cd; }
+.chat-timer[data-phase="urgent"] { color: #9b261d; background: #ffe3d6; box-shadow: inset 0 0 0 1px #c75945; }
+.chat-timer:is([data-phase="paused"],[data-phase="elapsed"]) { color: var(--muted); }
 @container (width < 380px) {
   .top { gap: 7px; padding-inline: 10px; }
   .top h1 { font-size: 17px; }
-  .top .partner-info { flex: 1; max-width: none; }
-  .chat-timer { flex: none; min-width: 0; }
-  .chat-timer small { width: 58px; font-size: 10px; }
-  .chat-timer strong { width: 58px; font-size: 17px; }
+  .chat-timer { grid-template-columns: 22px 48px; column-gap: 4px; padding-inline: 6px; }
   .top .exit { width: 66px; font-size: 14px; }
 }
 .top > div > span { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
@@ -364,6 +362,8 @@ dialog .plain { margin-top: 20px; }
   .top { height: 46px; padding-inline: 10px; gap: 8px; }
   .top h1 { font-size: 17px; }
   .top > div > span, .chat-timer small { display: none; }
+  .chat-timer { height: 34px; grid-template-columns: 20px 48px; grid-template-rows: 1fr; padding-inline: 6px; }
+  .chat-timer svg { grid-row: 1; }
   .avatar { width: 36px; height: 36px; }
   .top .avatar .cat-crop { inset: 2px; }
   .exit::before { inset: 2px 4px; }
@@ -381,8 +381,9 @@ dialog .plain { margin-top: 20px; }
   .chat:has(.topic, .next) .top > :not(.exit, .chat-timer) { display: none; }
   .chat:has(.topic, .next) .top { justify-content: flex-end; gap: 4px; }
   .chat:has(.topic, .next) .exit { margin-left: 0; }
-  .chat-timer { flex: none; min-width: 0; }
-  .chat-timer strong { width: 46px; font-size: 16px; letter-spacing: 0; }
+  .chat-timer { display: block; padding: 0 4px; height: auto; }
+  .chat-timer svg { display: none; }
+  .chat-timer strong { display: block; width: 46px; font-size: 16px; line-height: 28px; }
   .chat:has(.next) .topic { display: none; }
   .chat :is(.topic, .next) {
     grid-area: 1 / 1 / 2 / -1;

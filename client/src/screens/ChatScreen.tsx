@@ -14,18 +14,21 @@ const isEmoji = (text: string) => !/[ㄱ-ㅎ가-힣]/.test(text);
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
 const CHAT_SECONDS = catalog.chatSeconds;
 
-function ChatHeader({ timer, partnerNickname, partnerTitle, onExit, gaming }: {
+function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming }: {
+  game: ReturnType<typeof useChat>["game"];
   timer: ReturnType<typeof useChat>["clock"]; partnerNickname: string; partnerTitle?: string; onExit: () => void; gaming: boolean;
 }) {
   const [seconds, setSeconds] = useState(CHAT_SECONDS);
-  const paused = !timer.runningSince;
+  const board = game.phase === "play" && "board" in game ? game : undefined;
+  const turnEnd = board?.turnEndsAt;
+  const paused = !timer.runningSince && !turnEnd;
 
   useLayoutEffect(() => {
     if (paused) {
       setSeconds(Math.ceil(timer.remainingMs / 1000));
       return;
     }
-    const end = timer.runningSince + timer.remainingMs;
+    const end = turnEnd ?? timer.runningSince + timer.remainingMs;
     let timeout: number;
     // 탭이 숨겨져 타이머가 늦게 실행돼도 실제 경과 시간으로 보정한다.
     function update() {
@@ -43,15 +46,19 @@ function ChatHeader({ timer, partnerNickname, partnerTitle, onExit, gaming }: {
       window.clearTimeout(timeout);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [timer, paused]);
+  }, [timer, paused, turnEnd]);
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
-  const phase = paused ? "paused" : seconds === 0 ? "elapsed" : seconds <= 10 ? "urgent" : seconds <= 30 ? "soon" : "normal";
+  const phase = turnEnd ? (seconds <= 3 ? "urgent" : "turn")
+    : paused ? "paused" : seconds === 0 ? "elapsed" : seconds <= 10 ? "urgent" : seconds <= 30 ? "soon" : "normal";
+  const limit = board && turnEnd ? catalog.turnSeconds[board.kind] : CHAT_SECONDS;
+  const fraction = Math.min(1, seconds / limit);
   const showThirty = seconds <= 30 && seconds > 27;
   const showTen = seconds <= 10 && seconds > 7;
-  const alert = !paused && (showThirty || showTen);
-  const label = paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
+  const alert = !turnEnd && !paused && (showThirty || showTen);
+  const label = turnEnd && board ? (board.turn === board.mine ? "내 차례" : "상대 차례")
+    : paused ? "일시정지" : seconds === 0 ? "대화 종료" : "남은 시간";
   return <header className="top">
     <Cat variant="avatar" alert={alert} />
     <div className="partner-info">
@@ -59,8 +66,14 @@ function ChatHeader({ timer, partnerNickname, partnerTitle, onExit, gaming }: {
       <span><img src="/cats/dot.svg" alt="" />{partnerTitle || "연결됨"}</span>
     </div>
     <div className="chat-timer" data-phase={phase}>
+      <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3">
+        <circle cx="16" cy="16" r="13" opacity=".16" />
+        <circle cx="16" cy="16" r="13" pathLength="100" strokeDasharray="100"
+          strokeDashoffset={100 * (1 - fraction)} transform="rotate(-90 16 16)" />
+        <path d={paused ? "M13 12v8m6-8v8" : "M16 9v7l5 3"} strokeWidth="2.5" strokeLinecap="round" />
+      </svg>
       <small role="status">{label}</small>
-      <strong role="timer" aria-label="남은 시간">{clock}</strong>
+      <strong role="timer" aria-label={turnEnd ? label + " 남은 시간" : "남은 시간"}>{turnEnd ? seconds + "초" : clock}</strong>
     </div>
     <button className="exit" onClick={onExit}>{gaming ? "채팅방" : "나가기"}</button>
   </header>;
@@ -181,6 +194,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   useLayoutEffect(() => {
     if (game.phase !== "over") return;
     const label = game.kind === "balance" ? "일치율 " + score(game)
+      : game.reason === "timeout" ? (game.winner === game.mine ? "시간승" : "시간패")
       : !game.winner ? "무승부" : game.winner === game.mine ? "승리!" : "패배";
     setResults(prev => prev.at(-1)?.game.revision === game.revision ? prev :
       [...prev, { game, kind: game.kind, index: messages.length, label }]);
@@ -323,7 +337,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   </main>;
 
   return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat ? game.kind : undefined}>
-    <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} partnerTitle={chat.partnerTitle} gaming={gaming}
+    <ChatHeader game={chat.game} timer={chat.clock} partnerNickname={partnerNickname} partnerTitle={chat.partnerTitle} gaming={gaming}
       onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
     {(gaming || game.phase === "play") &&
       <GamePanel key={game.revision} chat={chat} close={closePanel} startMenu={menu === game.revision} />}

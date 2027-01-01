@@ -1,3 +1,4 @@
+import catalog from "./catalog.json" with { type: "json" };
 import { createGame } from "./game.mjs";
 
 const INVITE_PAUSE = 10000;
@@ -10,9 +11,29 @@ export function createGameSession(clock, emit) {
   let timer;
   let inviteUntil = 0;
   let review;
+  let turnUntil = 0;
+
+  function expireTurn() {
+    if (!turnUntil) return;
+    const remaining = turnUntil - Date.now();
+    if (remaining > 0) {
+      timer = setTimeout(expireTurn, remaining);
+      return;
+    }
+    clearTimeout(timer);
+    turnUntil = 0;
+    if (game.timeout()) publish(Date.now());
+  }
+
+  function startTurn(kind) {
+    const duration = catalog.turnSeconds[kind] * 1000;
+    turnUntil = Date.now() + duration;
+    timer = setTimeout(expireTurn, duration);
+  }
 
   function view(player) {
     const state = game.view(player);
+    if (turnUntil) state.turnRemainingMs = Math.max(0, turnUntil - Date.now());
     if (state.phase === "invite") state.invitePaused = !!inviteUntil;
     if (review) {
       state.ready = review.ready[player];
@@ -54,6 +75,11 @@ export function createGameSession(clock, emit) {
   function update(player, request) {
     const now = Date.now();
     if (now >= clock.expiresAt) return false;
+    // 이벤트 루프가 바빠 만료 콜백보다 요청이 먼저 도착해도 마감은 같다.
+    if (turnUntil && now >= turnUntil) {
+      expireTurn();
+      return false;
+    }
     if (request?.action === "next") {
       if (!review || request.revision !== review.revision || review.ready[player]) return false;
       review.ready[player] = true;
@@ -68,7 +94,10 @@ export function createGameSession(clock, emit) {
       inviteUntil = 0;
       review = undefined;
       const state = game.view(player);
-      if (state.phase === "invite") {
+      turnUntil = 0;
+      if (state.phase === "play" && state.board) {
+        startTurn(state.kind);
+      } else if (state.phase === "invite") {
         inviteUntil = now + INVITE_PAUSE;
         timer = setTimeout(resumeInvite, INVITE_PAUSE);
       } else if (state.phase === "play" && state.kind === "balance" && state.partnerPick !== null) {
@@ -80,5 +109,5 @@ export function createGameSession(clock, emit) {
     return true;
   }
 
-  return { view, update, stop: () => clearTimeout(timer) };
+  return { view, update, stop: () => { clearTimeout(timer); turnUntil = 0; } };
 }

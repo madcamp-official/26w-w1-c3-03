@@ -1,3 +1,4 @@
+import catalog from "../../../server/catalog.json";
 import { useEffect, useState, useRef } from "react";
 import { CatPair, CatArt } from "../Cats";
 import type { BalanceGame, Game, GameKind } from "../types";
@@ -7,8 +8,8 @@ import "./game.css";
 export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임" };
 const choices: GameKind[] = ["tic", "gomoku", "balance"];
 export const taglines = {
-  tic: "셋이 나란히 모였다냥!",
-  gomoku: "다섯 개를 이으면 이긴다냥!",
+  tic: `한 수에 ${catalog.turnSeconds.tic}초 · 시간 초과 시 패배`,
+  gomoku: `한 수에 ${catalog.turnSeconds.gomoku}초 · 시간 초과 시 패배`,
   balance: "우리 마음이 통할까냥?",
 };
 const marks = ["", "X", "O"];
@@ -176,7 +177,9 @@ export function GamePanel({ chat, close, startMenu, archived }: Props) {
   const mark = (tic ? marks : stones)[mine];
   const title = over ? !game.winner ? "비겼다냥!" : game.winner === mine ? "내가 이겼다냥!" : "아쉽게 졌다냥!"
     : turn ? tic ? "내 차례다냥!" : "어디에 둘까냥?" : "상대 차례다냥!";
-  const hint = over ? game.reason === "resign" ? "기권으로 끝났어요." : game.winner ? (game.winner === mine ? "내가" : "상대가") + (tic ? " 먼저 세 칸을 이었어요!" : " 다섯 돌을 이었어요!") : "빈자리가 없어요."
+  const hint = over && game.reason === "timeout"
+    ? (game.winner === mine ? "상대의 시간이 다 됐어요." : "제한 시간이 다 됐어요.")
+    : over ? game.reason === "resign" ? "기권으로 끝났어요." : game.winner ? (game.winner === mine ? "내가" : "상대가") + (tic ? " 먼저 세 칸을 이었어요!" : " 다섯 돌을 이었어요!") : "빈자리가 없어요."
     : opening && turn && at === undefined ? "첫 흑돌은 중앙에 놓아요."
     : hasForbidden && at === undefined ? "빨간 X는 흑의 금수예요."
     : !turn ? partnerNickname + "의 수를 기다려요." : !tic ? (at === undefined ? "같은 자리를 두 번 눌러요." : "두 번 톡 눌러요.")

@@ -44,7 +44,8 @@ export type Game = { revision: number } & (
   { mine: 1 | 2 } & (
     { phase: "invite"; kind: GameKind; invitePaused?: boolean } |
     { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;
-      winner?: number; line?: number[]; reason?: "resign" } |
+      turnRemainingMs?: number; turnEndsAt?: number;
+      winner?: number; line?: number[]; reason?: "resign" | "timeout" } |
     BalanceGame
   )
 );

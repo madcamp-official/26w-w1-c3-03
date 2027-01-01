@@ -72,7 +72,14 @@ export function createGame() {
     const { host, ...game } = state.picks ? balance.view(state, player) : state;
     return host === undefined ? game : { ...game, mine: player === host ? 1 : 2 };
   }
-  return { update, view };
+  // 서버 시계만 호출한다. 클라이언트의 game_action으로는 시간패를 선언할 수 없다.
+  function timeout() {
+    if (state.phase !== "play" || !state.board) return false;
+    state = { ...state, phase: "over", winner: 3 - state.turn, reason: "timeout", revision: state.revision + 1 };
+    delete state.forbidden;
+    return true;
+  }
+  return { update, view, timeout };
 }
 
 function ticLine(board, at) {
