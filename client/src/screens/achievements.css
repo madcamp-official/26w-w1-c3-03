@@ -18,7 +18,6 @@
 .achievement-meter { height: 6px; border-radius: 8px; background: #fff8df; overflow: hidden; }
 .achievement-meter i { display: block; background: var(--ink); height: 100%; border-radius: inherit; }
 .chat-achievements small { font: 14px/1.15 Jua,sans-serif; }
-.achieve-open b, .chat-achievements b { font: 700 14px Fredoka,sans-serif; }
 .chat-achievements {
   flex: none; display: flex; align-items: center; justify-content: center; gap: 6px;
   min-height: 38px; font-size: 13px; border-radius: 0; background: #fff3cc;
@@ -50,7 +49,6 @@ dialog.achievement-dialog { padding: 0; height: min(100cqh - 68px, 94dvh); max-h
     column-gap: 4px;
   }
   .home-links .lunch-open img, .achieve-open svg { width: 23px; }
-  .achieve-open b { font-size: 12px; }
 }
 @container (width < 355px) {
   .home-links .lunch-open span { display: none; }
