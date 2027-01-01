@@ -3,7 +3,7 @@ import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
 import { AlbumButton, AlbumScreen, type useAlbum } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 function InlineDots() {
   return <span className="inline-dots" aria-hidden="true"><i /><i /><i /></span>;
@@ -25,6 +25,9 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   const [dismissed, setDismissed] = useState(false);
   const [username, setUsername] = useState<string | null>(null);
   const [isAdmin, setAdmin] = useState(false);
+  const logoutDialog = useRef<HTMLDialogElement>(null);
+  const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const [accountError, setAccountError] = useState("");
   useEffect(() => {
     if (screen !== "home") return;
@@ -41,8 +44,17 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       });
     return () => controller.abort();
   }, [screen]);
-  async function openAccount() {
+  function openAccount() {
     if (!username) return setScreen("account");
+    logoutDialog.current?.showModal();
+    setConfirmingLogout(true);
+  }
+  function cancelLogout() {
+    if (!loggingOut) logoutDialog.current?.close();
+  }
+  async function logout() {
+    if (loggingOut || !username) return;
+    setLoggingOut(true);
     try {
       const response = await fetch("/api/auth/logout", {
         method: "POST", headers: { "Content-Type": "application/json" },
@@ -53,9 +65,14 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       setAccountError("");
     } catch {
       setAccountError("로그아웃하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setLoggingOut(false);
+      logoutDialog.current?.close();
     }
   }
-  useScreenBack(screen === "home" && (!notice || dismissed) ? null : undefined);
+  useScreenBack(screen === "home" && (!notice || dismissed)
+    ? confirmingLogout ? cancelLogout : null
+    : undefined);
   const [showHint, setHint] = useState(() => {
     try { return !localStorage.getItem("catline.played"); } catch { return true; }
   });
@@ -73,7 +90,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     start={() => { setScreen("home"); onStart(); }} />;
   return <main className="page home">
     <header className="mast"><b>flow cat</b>
-      <button className="account-open" disabled={joining} onClick={openAccount}>{username ? "로그아웃" : "로그인"}</button>
+      <button className="account-open" disabled={joining} aria-haspopup={username ? "dialog" : undefined} onClick={openAccount}>{username ? "로그아웃" : "로그인"}</button>
       <AlbumButton album={album} disabled={joining} open={() => setScreen("album")} />
     </header>
     <div className="logo"><h1>몰입 냥이</h1><p className="pen">{showHint ? "나를 눌러 봐! ↘" : "저쪽엔 누가 있을까?"}</p></div>
@@ -90,6 +107,14 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <small role="status">{notice || accountError || (isAdmin
       ? <a style={{ color: "inherit", fontWeight: 700 }} href="/api/auth/admin">{username}님 · 관리자 페이지 →</a>
       : username ? `${username}님 · 대화는 서버에 저장돼요.` : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
+    <dialog ref={logoutDialog} aria-labelledby="logout-title" aria-describedby="logout-description"
+      onCancel={event => { if (loggingOut) event.preventDefault(); }}
+      onClose={() => setConfirmingLogout(false)}>
+      <h2 id="logout-title">로그아웃할까요?</h2>
+      <p id="logout-description">{username}님 계정에서 로그아웃해요.<br />익명 채팅은 계속 이용할 수 있어요.</p>
+      <button className="primary" disabled={loggingOut} onClick={cancelLogout}>취소</button>
+      <button className="plain" disabled={loggingOut} onClick={logout}>{loggingOut ? "처리 중…" : "로그아웃"}</button>
+    </dialog>
   </main>;
 }
 

@@ -74,7 +74,7 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 .logo .pen { transform: rotate(4deg); margin-top: .8cqh; }
 .home, .waiting { padding-inline: 0; }
 .home .pair { max-width: min(95cqw, 42cqh); }
-.home > :not(.pair), .waiting > :not(.ring) { max-width: calc(100% - 44px); }
+.home > :not(.pair, dialog), .waiting > :not(.ring) { max-width: calc(100% - 44px); }
 .waiting h1 { margin-left: 22px; }
 .pair button, .playful { -webkit-tap-highlight-color: transparent; }
 .pair { position: relative; flex: none; width: min(95cqw,43.84cqh); }
@@ -291,6 +291,7 @@ textarea {
 .chat form button { background: var(--green); width: 75px; height: 47px; }
 .chat form button:disabled { background: #eceee7; color: #767a6d; }
 dialog { height: min(377px, 92dvh); color: var(--ink); width: min(390px,100%); max-width: none; margin: auto auto max(0px,calc((100dvh - 844px)/2)); padding: 50px 22px 24px; background: var(--paper); border: 0; border-radius: 32px 32px 17px 17px; text-align: center; }
+#logout-description { overflow-wrap: anywhere; word-break: keep-all; }
 dialog::backdrop { background: #17191470; }
 dialog h2 { font-size: 28px; }
 dialog p { margin: 24px auto 29px; line-height: 1.7; }
