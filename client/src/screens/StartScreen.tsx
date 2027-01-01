@@ -2,6 +2,7 @@ import titles from "../../../server/titles.json";
 import { useSecondsLeft } from "./useSecondsLeft";
 import type { Again } from "../types";
 import { useScreenBack } from "../useScreenBack";
+import { closeSheet, go } from "../motion";
 import { preloadLunch } from "../preload";
 import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
@@ -27,19 +28,20 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, setScreen] = useState<"home" | "album" | "account" | "lunch" | "achievements">("home");
+  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "achievements">("home");
+  const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
   const logoutDialog = useRef<HTMLDialogElement>(null);
-  const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const [confirmingLogout, setConfirmingLogout] = useState(""); // 창이 닫히는 동안에도 보여 줄 아이디
   const [loggingOut, setLoggingOut] = useState(false);
   function openAccount() {
     if (!username) return setScreen("account");
     logoutDialog.current?.showModal();
-    setConfirmingLogout(true);
+    setConfirmingLogout(username);
   }
   function cancelLogout() {
-    if (!loggingOut) logoutDialog.current?.close();
+    if (!loggingOut) closeSheet(logoutDialog.current);
   }
   async function logout() {
     if (loggingOut || !username) return;
@@ -48,7 +50,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       await album.logout();
     } finally {
       setLoggingOut(false);
-      logoutDialog.current?.close();
+      closeSheet(logoutDialog.current);
     }
   }
   useScreenBack(screen === "home" && (!notice || dismissed)
@@ -63,13 +65,13 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   }
   if (notice && !dismissed) {
     return <Result title="연결이 끊겼어요" detail={notice} action="다시 연결하기"
-      onStart={onStart} onHome={() => setDismissed(true)} joining={joining} />;
+      onStart={onStart} onHome={() => go("back", () => setDismissed(true))} joining={joining} />;
   }
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
   if (screen === "achievements") return <AchievementScreen album={album} home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
-    start={() => { setScreen("home"); onStart(); }} />;
+    start={() => go("forward", () => { changeScreen("home"); onStart(); })} />;
   return <main className="page home">
     <header className="mast">
       <div className="home-identity">
@@ -97,10 +99,10 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       ? <a style={{ color: "inherit", fontWeight: 700 }} href="/api/auth/admin">{username}님 · 관리자 페이지 →</a>
       : username ? "대화는 서버에 저장돼요." : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
     <dialog ref={logoutDialog} aria-labelledby="logout-title" aria-describedby="logout-description"
-      onCancel={event => { if (loggingOut) event.preventDefault(); }}
-      onClose={() => setConfirmingLogout(false)}>
+      onCancel={event => { event.preventDefault(); cancelLogout(); }}
+      onClose={() => setConfirmingLogout("")}>
       <h2 id="logout-title">로그아웃할까요?</h2>
-      <p id="logout-description">{username}님 계정에서 로그아웃해요.<br />익명 채팅은 계속 이용할 수 있어요.</p>
+      <p id="logout-description">{confirmingLogout}님 계정에서 로그아웃해요.<br />익명 채팅은 계속 이용할 수 있어요.</p>
       <button className="primary" disabled={loggingOut} onClick={cancelLogout}>취소</button>
       <button className="plain" disabled={loggingOut} onClick={logout}>{loggingOut ? "처리 중…" : "로그아웃"}</button>
     </dialog>

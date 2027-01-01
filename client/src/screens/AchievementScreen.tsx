@@ -88,7 +88,13 @@ export function AchievementButton({ album, open, disabled, chat = false }: {
 export function AchievementScreen({ album, home, chat = false }: { album: Album; home: () => void; chat?: boolean }) {
   useScreenBack(chat ? undefined : home);
   const { counts, error, track, options, equipped, equip, challenges } = album.achievements;
-  const [tab, setTab] = useState<typeof tabs[number]>("기본");
+  const [tab, changeTab] = useState<typeof tabs[number]>("기본");
+  const [slide, setSlide] = useState<"forward" | "back">();
+  function setTab(next: typeof tab) {
+    if (next === tab) return;
+    setSlide(tabs.indexOf(next) > tabs.indexOf(tab) ? "forward" : "back");
+    changeTab(next);
+  }
   const touched = useRef(new Set<Goal>());
   const hidden = tab === "히든";
   const discoveries = options.filter(item => item.id in secrets);
@@ -101,7 +107,7 @@ export function AchievementScreen({ album, home, chat = false }: { album: Album;
     칭호: [options.filter(item => item.earned).length, options.length],
   };
   const Page = chat ? "section" : "main";
-  return <Page className="page achievements">
+  return <Page className="page achievements" data-slide={slide}>
     <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : "홈으로"}</button>
       {chat ? <span>대화 시간은 계속 흘러요</span> : <b>flow cat</b>}</header>
     <div className="achievement-heading"><h1>나의 업적</h1>
