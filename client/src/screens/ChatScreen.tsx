@@ -278,7 +278,8 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   const first = !messages.length && !results.length;
   useLayoutEffect(() => {
     if (game.phase !== "over") return;
-    const label = game.kind === "balance" ? "일치율 " + score(game)
+    const label = game.kind === "wheel" ? game.items[game.index!]
+      : game.kind === "balance" ? "일치율 " + score(game)
       : game.reason === "timeout" ? (game.winner === game.mine ? "시간승" : "시간패")
       : !game.winner ? "무승부" : game.winner === game.mine ? "승리!" : "패배";
     setResults(prev => prev.at(-1)?.game.revision === game.revision ? prev :

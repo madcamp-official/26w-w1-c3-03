@@ -362,3 +362,28 @@
   .reaction-picker { left: 6px; right: 6px; gap: 3px; padding: 5px; }
   .reaction-picker button { padding-inline: 2px; font-size: 12px; min-height: 36px; }
 }
+
+.game-choices button:nth-child(4) { background:#bfdef7; }
+.game-preview.food-preview { display:flex; justify-content:center; }
+.food-preview img { width:90%; }
+@container (height < 820px) { .game-panel.lobby:has(.game-choices) .pair { display:none; } }
+.game-choices:has(> :nth-child(4)) { gap:clamp(5px,1cqh,10px); }
+.game-choices:has(> :nth-child(4)) .game-preview { width:clamp(38px,7.4cqh,60px); }
+.game-choices:has(> :nth-child(4)) b { font-size:clamp(18px,3cqh,23px); line-height:1.2; }
+.game-choices:has(> :nth-child(4)) button { padding-block:clamp(4px,calc(3cqh - 14px),10px); }
+.food-game > .menu-picker { flex:1 1 auto; }
+.food-game > h2 { font-size:clamp(19px,3.3cqh,26px); overflow-wrap:anywhere; }
+.food-game > strong, .food-game .selection-note { overflow-wrap:anywhere; max-width:100%; }
+.food-game > .chef { width:min(32cqw,18cqh); }
+.food-game .shared-disc { width:min(78cqw,calc(100cqh - 380px),300px); min-width:138px; margin:14px auto 2px; }
+.shared-disc .menu-disc { background:conic-gradient(from -30deg,#ffbd7d 60deg,#ffe68c 60deg 120deg,#deefac 120deg 180deg,#bfdef7 180deg 240deg,#ffb6a9 240deg 300deg,#ded6fa 300deg); }
+.shared-disc .menu-disc span { width:27cqw; white-space:normal; overflow-wrap:anywhere; font-size:5cqw; line-height:1.12; }
+.shared-disc .menu-disc.rolling { animation:shared-spin 3.2s cubic-bezier(.16,.69,.2,1) both; }
+@keyframes shared-spin { from { transform:rotate(0); } }
+@media (prefers-reduced-motion:reduce) { .shared-disc .menu-disc.rolling { animation:none; transform:none !important; } }
+@container (height < 600px) {
+  .game-panel.lobby:has(.game-choices) .pen { display:none; }
+  .game-panel.lobby:has(.game-choices) small { font-size:12px; }
+  .food-game .shared-disc { width:min(76cqw,calc(100cqh - 370px)); }
+  .food-game { gap:5px; }
+}

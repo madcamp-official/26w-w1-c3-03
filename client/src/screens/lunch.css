@@ -50,7 +50,7 @@
 .places em { white-space: nowrap; }
 .wheel-panel { display: grid; justify-items: center; padding-block: 8px; }
 .menu-tabs {
-  width: 100%; display: grid; grid-template-columns: repeat(4, 1fr);
+  width: 100%; display: grid; grid-template-columns: repeat(5, 1fr);
   gap: 4px; padding: 4px; margin-top: clamp(8px, 1.8cqh, 16px);
   background: #efefe2; border-radius: 28px;
 }
@@ -202,3 +202,10 @@
 @container (height < 680px) {
   .wheel.many { width: min(100%, max(242px, 40cqh)); margin-block: 24px 10px; }
 }
+
+.page.lunch-custom { grid-template-rows: auto minmax(250px,1fr) var(--action) var(--foot); }
+.lunch .custom-meals { display:flex; flex-direction:column; gap:10px; height:100%; min-height:0; padding-block:12px; }
+.lunch .custom-meals p:not(.pen) { margin:0; font-size:14px; color:var(--muted); }
+.lunch-custom .primary:disabled { opacity:.55; }
+@container (height < 560px) { .custom-meals > :is(h1,p) { display:none; } }
+.lunch .meal h1, .lunch .active-meal { overflow-wrap:anywhere; }

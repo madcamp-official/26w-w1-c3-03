@@ -98,6 +98,10 @@ io.on("connection", (socket) => {
   socket.on("game_action", request => {
     if (!play(0, request)) return;
     const { kind, phase, turn, revision, board, myPick } = game.view(1);
+    if (kind === "wheel" && phase === "play") {
+      later(() => play(1, { revision, action: "submitMenus", items: ["돈가스", "김밥", "초밥"] }), REPLY_DELAY);
+      return;
+    }
     if (kind === "balance" && phase === "play") {
       if (myPick === null) later(() => {
         if (play(1, { revision, action: "pick", at: Math.round(Math.random()) })) {

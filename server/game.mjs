@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { forbiddenMoves, gomokuWin } from "./renju.mjs";
 import { createBalance } from "./balance.mjs";
 
@@ -13,7 +14,7 @@ export function createGame() {
     switch (request.action) {
       case "invite":
         if (phase !== "idle" && phase !== "over") return false;
-        if (!["tic", "gomoku", "balance"].includes(request.kind)) return false;
+        if (!["tic", "gomoku", "balance", "wheel"].includes(request.kind)) return false;
         state = { phase: "invite", kind: request.kind, host: player, revision: next };
         break;
       case "cancel":
@@ -22,14 +23,39 @@ export function createGame() {
         break;
       case "accept":
         if (phase !== "invite" || player === host) return false;
+        if (kind === "wheel") {
+          state = { ...state, phase: "play", menus: [null, null], revision: next };
+          break;
+        }
         if (kind === "balance") {
           state = { ...state, ...balance.start(), phase: "play", revision: next };
           break;
         }
         state = { ...state, phase: "play", turn: 1, board: Array(kind === "tic" ? 9 : 225).fill(0), revision: next };
         break;
+      case "submitMenus": {
+        if (phase !== "play" || kind !== "wheel" || state.menus[player]) return false;
+        const items = request.items;
+        if (!Array.isArray(items) || items.length !== 3 || !items.every(item =>
+          typeof item === "string" && item.length <= 12 && !/[\p{Cc}\p{Cf}]/u.test(item))) return false;
+        const names = items.map(item => item.normalize("NFC").trim().replace(/\s+/g, " "));
+        if (names.includes("") || new Set(names.map(name => name.toLowerCase())).size !== 3) return false;
+        // Keep the revision until both submissions arrive, even on simultaneous clicks.
+        state.menus[player] = names;
+        if (state.menus.every(Boolean)) state.revision = next;
+        break;
+      }
+      case "spin":
+        if (phase !== "play" || kind !== "wheel" || !state.menus.every(Boolean) || state.index != null) return false;
+        state = { ...state, index: randomInt(6), revision: next };
+        break;
       case "resign":
         if (phase !== "play") return false;
+        if (kind === "wheel") {
+          if (state.index != null) return false;
+          state = { phase: "idle", revision: next };
+          break;
+        }
         if (kind === "balance") {
           state = { ...state, phase: "over", revision: next }; // 승패 없이 그만둔다.
           break;
@@ -48,7 +74,7 @@ export function createGame() {
       }
       case "move": {
         const at = request.at;
-        if (phase !== "play" || kind === "balance" || turn !== (player === host ? 1 : 2)
+        if (phase !== "play" || !board || turn !== (player === host ? 1 : 2)
           || !Number.isInteger(at) || board[at] !== 0) return false;
         if (kind === "gomoku" && ((state.last === undefined && at !== 112) || state.forbidden?.[at])) return false;
         board[at] = turn;
@@ -68,7 +94,18 @@ export function createGame() {
     return true;
   }
 
+  function finishSpin() {
+    if (state.phase !== "play" || state.kind !== "wheel" || state.index == null) return false;
+    state = { ...state, phase: "over", revision: state.revision + 1 };
+    return true;
+  }
+
   function view(player) {
+    if (state.menus) {
+      const { menus, host, ...game } = state;
+      return { ...game, mine: player === host ? 1 : 2, mineReady: !!menus[player],
+        partnerReady: !!menus[1 - player], items: menus.every(Boolean) ? menus.flat() : [] };
+    }
     const { host, ...game } = state.picks ? balance.view(state, player) : state;
     return host === undefined ? game : { ...game, mine: player === host ? 1 : 2 };
   }
@@ -79,7 +116,7 @@ export function createGame() {
     delete state.forbidden;
     return true;
   }
-  return { update, view, timeout };
+  return { update, view, timeout, finishSpin };
 }
 
 function ticLine(board, at) {

@@ -35,10 +35,15 @@ export type MatchInfo = {
 
 // 이벤트 이름이나 형식을 바꾸려면 세 명이 먼저 합의한다. (CLAUDE.md의 이벤트 명세)
 export type BoardKind = "tic" | "gomoku";
-export type GameKind = BoardKind | "balance";
+export type GameKind = BoardKind | "balance" | "wheel";
 export type GameAction = { action: "invite"; kind: GameKind }
   | { action: "move" | "pick"; at: number }
+  | { action: "submitMenus"; items: string[] }
+  | { action: "spin" }
   | { action: "accept" | "cancel" | "resign" | "next" };
+export type SharedWheelGame = {
+  phase: "play" | "over"; kind: "wheel"; items: string[]; index?: number; mineReady: boolean; partnerReady: boolean;
+};
 export type Game = { revision: number } & (
   { phase: "idle"; reason?: "cancel" | "decline" } |
   { mine: 1 | 2 } & (
@@ -46,7 +51,7 @@ export type Game = { revision: number } & (
     { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;
       turnRemainingMs?: number; turnEndsAt?: number;
       winner?: number; line?: number[]; reason?: "resign" | "timeout" } |
-    BalanceGame
+    SharedWheelGame | BalanceGame
   )
 );
 // partnerPick은 둘 다 고르기 전까지 null이다.

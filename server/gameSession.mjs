@@ -98,7 +98,11 @@ export function createGameSession(clock, emit) {
       review = undefined;
       const state = game.view(player);
       turnUntil = 0;
-      if (state.phase === "play" && state.board) {
+      if (request.action === "spin") {
+        timer = setTimeout(() => {
+          if (game.finishSpin()) publish(Date.now());
+        }, 3400);
+      } else if (state.phase === "play" && state.board) {
         startTurn(state.kind);
       } else if (state.phase === "invite") {
         inviteUntil = now + INVITE_PAUSE;

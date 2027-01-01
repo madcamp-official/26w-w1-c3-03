@@ -70,6 +70,7 @@ export function App() {
     const id = chat.startedAt + ":" + game.revision;
     if (lastResult.current === id) return;
     lastResult.current = id;
+    if (game.kind === "wheel") return;
     if (game.kind === "balance") {
       if (game.matches === game.rounds) track("perfect");
       return;

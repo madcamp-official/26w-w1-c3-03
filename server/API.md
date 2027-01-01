@@ -73,7 +73,9 @@ POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·
 
 | action | 동작 |
 |---|---|
-| `invite` | 대기 또는 결과 화면에서 `kind`를 `tic`, `gomoku`, `balance` 중 하나로 지정해 초대 |
+| `submitMenus` | 공동 룰렛에서 서로 다른 메뉴 3개를 `items` 문자열 배열로 확정 |
+| `spin` | 양쪽 메뉴가 확정되면 한 사람이 공동 추첨 시작 |
+| `invite` | 대기 또는 결과 화면에서 `kind`를 `tic`, `gomoku`, `balance`, `wheel` 중 하나로 지정해 초대 |
 | `accept` | 초대받은 사람이 수락 |
 | `cancel` | 보낸 사람은 취소, 받은 사람은 거절 |
 | `move` | `at`에 왼쪽 위부터 행 우선으로 센 0 기반 위치 전달 |
@@ -81,7 +83,9 @@ POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·
 | `pick` | 텔레파시 게임에서 `at`에 0 또는 1 전달. 한 문제에 한 번만 고를 수 있다 |
 | `next` | 텔레파시 게임에서 둘 다 고른 뒤 다음 문제로 이동. 마지막 문제면 종료 |
 
-서버는 텔레파시 선택과 준비를 제외한 상태 전환마다 버전을 1 올리고 두 참가자에게 각자의 `game_state`를 보낸다. `phase`는 `idle`, `invite`, `play`, `over` 순으로 진행한다. `mine`, `turn`, `board`, `winner`에서 1은 X 또는 흑돌, 2는 O 또는 백돌이다. 0은 빈칸 또는 무승부다. `last`는 마지막 위치, `line`은 승리한 위치 목록이다. 오래된 버전, 차례 위반, 중복 착수는 무시한다. 게임은 채팅방과 함께 만료되며 별도로 저장하지 않는다.
+서버는 텔레파시 선택과 준비, 공동 룰렛의 첫 제출을 제외한 상태 전환마다 버전을 1 올리고 두 참가자에게 각자의 `game_state`를 보낸다. `phase`는 `idle`, `invite`, `play`, `over` 순으로 진행한다. `mine`, `turn`, `board`, `winner`에서 1은 X 또는 흑돌, 2는 O 또는 백돌이다. 0은 빈칸 또는 무승부다. `last`는 마지막 위치, `line`은 승리한 위치 목록이다. 오래된 버전, 차례 위반, 중복 착수는 무시한다. 게임은 채팅방과 함께 만료되며 별도로 저장하지 않는다.
+
+공동 룰렛의 `kind`는 `wheel`이다. 각자 12자 이내의 메뉴 3개를 확정한다. 둘 다 제출할 때까지 `mineReady`와 `partnerReady`만 표시하고 `items`는 비워 둔다. 두 번째 제출 후 양쪽에 같은 순서로 여섯 칸을 공개하며 겹치는 메뉴도 각각 한 칸씩 유지한다. `spin`을 받으면 서버에서 동일 확률로 정한 `index`(0~5)를 양쪽에 전송하고 3.4초 후 `over`로 전환한다. 회전 전 `resign`은 결과 없이 대기 상태로 돌아간다.
 
 텔레파시 게임의 `kind`는 `balance`다. `play`와 `over`에는 `board` 대신 `options`, `round`, `rounds`, `answered`, `matches`, `myPick`, `partnerPicked`, `partnerPick`이 온다. 둘 다 고르기 전에는 `partnerPicked`만 알리고 `partnerPick`은 `null`이다. 둘이 동시에 골라도 모두 반영되도록 `pick`은 버전을 올리지 않는다. 문제 목록은 `server/balance.mjs`에 있다.
 
