@@ -56,5 +56,14 @@ test("연승과 같은 메뉴 기록은 중간에 끊기면 다시 세고, 연�
   for (let i = 0; i < 9; i++) assert.equal(act("clicks"), undefined);
   assert.equal(act("clicks"), "rapid");
   const items = titleList({ chats: 1, clicks: 99, wins: 9, spins: 30, secrets: ["draw"] }, false);
-  assert.deepEqual(Array.from(items.filter(item => item.earned), item => item.id), ["first", "chef", "draw"]);
+  assert.deepEqual(Array.from(items.filter(item => item.earned), item => item.id),
+    ["first", "paw", "rookie", "taster", "chef", "draw"]);
+  const catalog = JSON.parse(readFileSync(new URL("../titles.json", import.meta.url), "utf8"));
+  const complete = titleList({ chats: 20, clicks: 300, wins: 30, spins: 30 }, true);
+  assert.deepEqual(Array.from(complete, item => item.id).sort(), Object.keys(catalog).sort());
+  assert.equal(complete.filter(item => item.earned).length, 14);
+  for (const wins of [9, 10]) {
+    const list = titleList({ chats: 20, clicks: 100, wins, spins: 30 }, false);
+    assert.equal(list.find(item => item.id === "allround").earned, wins === 10);
+  }
 });
