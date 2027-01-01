@@ -1,3 +1,4 @@
+import { GameReactions, isGameReaction } from "./GameReactions";
 import { useScreenBack } from "../useScreenBack";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
@@ -312,12 +313,12 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       }}>
       {!gaming ? <div className="connected"><CatPair className="mini" />
         <span>{partnerNickname}님과 연결됐어요</span>
-      </div> : !messages.length && (!expanded || first) && !typing && <small>게임 중에도 메시지를 주고받을 수 있어요.</small>}
+      </div> : !messages.length && (!expanded || first) && !typing && <small>고양이 버튼으로 이모티콘을 보내 보세요.</small>}
       {cards(0)}
       {messages.map((message, i) => (
         <Fragment key={i}><div className={"line " + message.sender + "-line"}>
           {gaming && message.sender === "partner" && <Cat variant="avatar" />}
-          <p className={"bubble " + message.sender} aria-label={(message.sender === "me" ? myNickname : partnerNickname) + ": " + message.text}>{message.text}</p>
+          <p className={"bubble " + message.sender + (isGameReaction(message.text) ? " reaction-bubble" : "")} aria-label={(message.sender === "me" ? myNickname : partnerNickname) + ": " + message.text}>{message.text}</p>
           <time>{timeFormat.format(message.sentAt)}</time>
         </div>{cards(i+1)}</Fragment>
       ))}
@@ -330,6 +331,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     {!gaming && first && typing && <small className="initial-typing" role="status">{partnerNickname}님이 입력 중이에요</small>}
     {unread && (!gaming || expanded) && <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button>}
     <form onSubmit={submit}>
+      {gaming && <GameReactions send={onSend} />}
       {!gaming && !gameNotice && <button type="button" className="game-open" onClick={() => { setMenu(game.revision); setGaming(true); }}>게임</button>}
       <textarea ref={input} onFocus={() => { if (gaming && !inlineChat) expand(true); }} rows={1} enterKeyHint="send" aria-label="메시지" placeholder="메시지를 적어 주세요" value={text}
         onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"

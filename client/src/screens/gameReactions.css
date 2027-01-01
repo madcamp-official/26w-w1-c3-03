@@ -1,0 +1,25 @@
+.chat.gaming .game-reactions { display: flex; align-items: center; flex: none; }
+.chat.gaming .game-reactions button {
+  display: grid; place-items: center; align-content: center;
+  background: transparent; width: 100%; border-radius: 14px;
+}
+.chat.gaming .game-reactions .reaction-toggle {
+  flex: none; width: 42px; border-radius: 50%; background: #fff3d5;
+}
+.chat.gaming .reaction-toggle[aria-expanded="true"] { background: var(--green); }
+.chat.gaming .game-reactions:has(.reaction-list) { flex: 1; min-width: 0; }
+.chat.gaming .game-reactions:has(.reaction-list) ~ :is(textarea,button) { display: none; }
+.reaction-list {
+  flex: 1; display: grid; grid-template-columns: repeat(6, minmax(0,1fr));
+  min-width: 0; margin-inline: 2px;
+}
+.chat.gaming .reaction-list button {
+  white-space: nowrap; font-size: clamp(10px,3cqw,12px); line-height: 1.2; gap: 2px;
+}
+.reaction-list span { font-size: clamp(18px,6cqw,23px); line-height: 1.1; }
+.chat.gaming .reaction-list button:is(:hover,:focus-visible) { background: #f2f5df; }
+.chat.gaming .reaction-list button:active { background: var(--green); transform: scale(.92); }
+.chat.gaming form:has(.game-reactions) > button { width: 55px; }
+.chat.gaming form:has(.game-reactions) textarea { min-width: 0; }
+.chat .line .reaction-bubble { font-weight: 700; line-height: 1.45; }
+.chat .line .reaction-bubble::first-letter { font-size: 1.28em; }
