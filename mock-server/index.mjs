@@ -119,6 +119,11 @@ io.on("connection", (socket) => {
         play(1, { revision: view.revision, ...request });
         return keepGuessing(match);
       }
+      if (view.kind === "darts") {
+        // 차례가 아니면 서버 규칙이 거부한다.
+        play(1, { revision: view.revision, action: "throw", vx: Math.random() - .5, vy: 2 + Math.random() * 2 });
+        return keepGuessing(match);
+      }
       const text = view.kind === "word" ? toJamo(words[Math.floor(Math.random() * words.length)])
         : [..."123456789"].sort(() => Math.random() - .5).slice(0, 3).join("");
       play(1, { revision: view.revision, action: "guess", text });

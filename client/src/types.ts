@@ -44,7 +44,7 @@ export type MatchInfo = {
 // 이벤트 이름이나 형식을 바꾸려면 세 명이 먼저 합의한다. (CLAUDE.md의 이벤트 명세)
 export type BoardKind = "tic" | "gomoku";
 // 배포 전에 열어 둔 화면이 모르는 게임. 서버에 지원 목록으로 보낸다.
-export const newGames = ["baseball", "word", "profile"] as const;
+export const newGames = ["baseball", "word", "profile", "darts"] as const;
 export type NewGameKind = typeof newGames[number];
 export type GameKind = BoardKind | "balance" | "wheel" | NewGameKind;
 export type GameAction = { action: "invite"; kind: GameKind }
@@ -52,6 +52,7 @@ export type GameAction = { action: "invite"; kind: GameKind }
   | { action: "submitMenus"; items: string[] }
   | { action: "guess"; text: string }
   | { action: "answers"; answers: Record<ProfileItem, string> }
+  | { action: "throw"; vx: number; vy: number }
   | { action: "spin" }
   | { action: "accept" | "cancel" | "resign" };
 export type SharedWheelGame = {
@@ -65,7 +66,7 @@ export type Game = { revision: number } & (
     { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;
       turnRemainingMs?: number; turnEndsAt?: number;
       winner?: number; line?: number[]; reason?: "resign" | "timeout" } |
-    SharedWheelGame | BalanceGame | GuessGame | ProfileGame
+    SharedWheelGame | BalanceGame | GuessGame | ProfileGame | DartsGame
   )
 );
 // 숫자야구의 marks는 [스트라이크, 볼], 단어 맞추기는 칸마다 2(초록), 1(노랑), 0(회색)이다.
@@ -89,6 +90,13 @@ export type ProfileGame = {
   results: { player: 1 | 2; item: ProfileItem; text: string | null; correct: boolean }[];
   turnRemainingMs?: number; turnEndsAt?: number;
   winner?: number; reason?: "resign";
+};
+// 다트. 판의 가운데가 (0, 0), 반지름이 1이고 위쪽과 오른쪽이 양수다.
+export type DartsGame = {
+  phase: "play" | "over"; kind: "darts"; match: number; turn?: number;
+  throws: { player: 1 | 2; x: number; y: number; score: number }[];
+  turnRemainingMs?: number; turnEndsAt?: number;
+  winner?: number; reason?: "resign" | "timeout";
 };
 // partnerPick은 둘 다 고르기 전까지 null이다.
 export type BalanceGame = {

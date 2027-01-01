@@ -25,7 +25,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   const timed = game.phase === "play" && "turnRemainingMs" in game ? game : undefined;
   const board = timed && "board" in timed ? timed : undefined;
   const quiz = timed?.kind === "profile" ? timed : undefined;
-  const turnOf = board ?? (quiz?.stage === "quiz" ? quiz : undefined);
+  const turnOf = timed && "turn" in timed ? timed : undefined; // 상대 맞추기는 퀴즈 중에만 차례가 있다.
   const turnEnd = timed?.turnEndsAt;
   const paused = !timer.runningSince && !turnEnd;
 
