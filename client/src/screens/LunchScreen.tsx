@@ -1,7 +1,7 @@
 import { useScreenBack } from "../useScreenBack";
 import { Cat } from "../Cats";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { categories, colors, menuChoices, places, type Category, type Choice, type LunchGroup } from "./lunchData";
+import { categories, colors, createSnackPicker, menuChoices, places, type Category, type Choice, type LunchGroup } from "./lunchData";
 import "./lunch.css";
 
 function Art({ name }: { name: string }) {
@@ -28,6 +28,7 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }:
   const count = choices.length;
   const angle = 360 / count;
   const dense = count > 6;
+  const drinking = generic && category === "술";
   const item = choices[current];
 
   useEffect(() => {
@@ -77,7 +78,7 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }:
       <h1>{picked ? "골랐다냥!" : phase === "slowing" ? "과연 오늘은?" : spinning ? "돌아간다냥!" : "오늘 뭐 먹지?"}</h1>
       {!spinning ? <div className="menu-tabs" role="group" aria-label="룰렛 종류">
         {categories.map(c => <button key={c} aria-pressed={category === c} onClick={() => choose(c)}>{c}</button>)}
-      </div> : <p>{picked ? (dense ? "오늘의 메뉴는…" : generic ? item.name : "오늘은 여기다냥!") : phase === "slowing" ? "마지막 한 바퀴!" : "마음이 가는 순간 멈춰요."}</p>}
+      </div> : <p>{picked ? (drinking ? "오늘의 술은…" : dense ? "오늘의 메뉴는…" : generic ? item.name : "오늘은 여기다냥!") : phase === "slowing" ? "마지막 한 바퀴!" : "마음이 가는 순간 멈춰요."}</p>}
       <div className={dense ? "wheel many" : "wheel"} role="group" aria-label={(generic ? category : "맛집") + " 룰렛"}>
         <div className="wheel-clip">
         <div className="rotor" ref={rotor}>
@@ -106,7 +107,7 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }:
         <i key={c} className={i === current ? "active" : ""} />)}</div>
         : <strong>{item.name}　·　{item.meal}</strong>}
     </section>
-    {!spinning ? <button className="primary" onClick={startSpin}>{dense ? count + "개 메뉴로 돌리기" : "룰렛 돌리기"}</button> : <button className="primary stop-wheel" onClick={() => setPhase("slowing")} disabled={phase !== "running"}>
+    {!spinning ? <button className="primary" onClick={startSpin}>{drinking ? count + "종 술로 돌리기" : dense ? count + "개 메뉴로 돌리기" : "룰렛 돌리기"}</button> : <button className="primary stop-wheel" onClick={() => setPhase("slowing")} disabled={phase !== "running"}>
       {picked ? "결과 공개!" : phase === "slowing" ? "멈추는 중…" : "여기서 멈추기!"}
     </button>}
   </>;
@@ -120,6 +121,8 @@ export function LunchScreen({ home }: { home: () => void }) {
   const [category, setCategory] = useState<Category>("전체");
   const choices = group?.choices ?? menuChoices(category);
   const [index, setIndex] = useState(0);
+  const [pickSnack] = useState(createSnackPicker);
+  const [snack, setSnack] = useState("");
   const page = useRef<HTMLElement>(null);
   const item = choices[index];
   const picker = view === "picker";
@@ -141,6 +144,7 @@ export function LunchScreen({ home }: { home: () => void }) {
   }, [view]);
 
   function finish(i: number) {
+    setSnack(pickSnack(choices[i]));
     setIndex(i);
     show("result");
   }
@@ -172,14 +176,17 @@ export function LunchScreen({ home }: { home: () => void }) {
       <button className="primary" onClick={() => show("spin")}>이 6곳으로 돌리기</button>
       <small>식당을 누르면 추천 정보가 바로 열려요.</small>
     </> : result ? <>
-      <section className="meal" role="status">
-        <p className="pen">{generic ? (item.meal ? "오늘의 술은" : "오늘의 메뉴는") : "오늘은 여기다냥!"}</p>
+      <section className={item.snacks ? "meal drink-result" : "meal"} role="status">
+        <p className="pen">{generic ? (item.snacks ? "오늘의 술은" : "오늘의 메뉴는") : "오늘은 여기다냥!"}</p>
         <h1>{item.name}{generic && "!"}</h1>
         <div className="plate">
           <Art name={item.icon} /><Cat variant="chef" />
           {generic && <><Art name="spark" /><Art name="shine" /></>}
         </div>
-        {generic && item.meal && <strong className="pairing">추천 안주 · {item.meal}</strong>}
+        {item.snacks && <div className="snack-row">
+          <div><small>추천 안주</small><strong aria-live="polite">{snack}</strong></div>
+          <button onClick={() => setSnack(pickSnack(item))}>다른 안주</button>
+        </div>}
         {!generic && <><strong>{item.meal}</strong><p>{item.place}</p></>}
         <div className="meal-question"><span className="pen">이런 얘기는 어때?</span>{item.question}</div>
       </section>

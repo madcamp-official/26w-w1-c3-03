@@ -4,6 +4,7 @@ export type Choice = {
   place: string;
   icon: string;
   question: string;
+  snacks?: string[];
   link?: { label: string; url: string };
 };
 
@@ -96,14 +97,45 @@ export const places: LunchGroup[] = [
 export const categories = ["전체", "점심", "저녁", "술"] as const;
 export type Category = typeof categories[number];
 
+function drink(name: string, icon: string, question: string, snacks: string[]): Choice {
+  return { ...choice(name, "", "", icon, question), snacks };
+}
+
 const drinks = [
-  choice("맥주", "페퍼로니 피자", "", "beer", "피자 한 판에 토핑을 딱 하나만 올린다면?"),
-  choice("소주", "얼큰한 어묵탕", "", "soju", "포장마차에서 제일 먼저 찾는 메뉴는?"),
-  choice("와인", "봉골레 파스타", "", "wine", "오늘 저녁에 어울리는 음악은 뭐예요?"),
-  choice("하이볼", "새우 타코", "", "highball", "레몬이랑 자몽 중 더 좋아하는 향은?"),
-  choice("막걸리", "김치전", "", "makgeolli", "비 오는 날 생각나는 음식이 있어요?"),
-  choice("사케", "모둠 초밥", "", "sake", "초밥 한 점만 더 먹는다면 뭘 고를래요?"),
+  drink("맥주", "beer", "바삭한 안주 중 제일 좋아하는 건?", ["페퍼로니 피자", "프라이드치킨", "감자튀김", "버터구이 오징어", "소시지 구이"]),
+  drink("소주", "soju", "포장마차에서 제일 먼저 찾는 메뉴는?", ["얼큰한 어묵탕", "삼겹살", "골뱅이무침", "닭발", "바지락탕"]),
+  drink("레드와인", "wine", "저녁 식사에 어울리는 음악을 고른다면?", ["채끝 스테이크", "라구 파스타", "숙성 치즈", "양갈비 구이", "버섯 리소토"]),
+  drink("하이볼", "highball", "레몬이랑 자몽 중 더 좋아하는 향은?", ["새우 타코", "닭다리살 꼬치", "가라아게", "명란구이", "오코노미야키"]),
+  drink("막걸리", "makgeolli", "비 오는 날 생각나는 음식이 있어요?", ["김치전", "해물파전", "두부김치", "감자전", "도토리묵무침"]),
+  drink("사케", "sake", "일본 여행을 간다면 가장 먹고 싶은 건?", ["모둠 초밥", "광어 사시미", "달걀말이", "장어구이", "은대구 구이"]),
+  drink("흑맥주", "beer", "단짠 조합 중 가장 좋아하는 건?", ["바비큐 폭립", "훈제오리", "초콜릿 브라우니", "베이컨 버거", "비프 스튜"]),
+  drink("밀맥주", "beer", "날씨가 좋은 날 어디서 먹고 싶어요?", ["독일식 흰 소시지", "훈제연어 샐러드", "피시 앤 칩스", "프레첼", "허브 로스트치킨"]),
+  drink("화이트와인", "wine", "해산물 요리 중 하나를 고른다면?", ["봉골레 파스타", "레몬 버터 새우", "관자구이", "도미 카르파초", "바질 카프레제"]),
+  drink("로제와인", "wine", "피크닉에 챙겨 가고 싶은 음식은?", ["멜론 프로슈토", "무화과 브루스케타", "연어 타르타르", "복숭아 샐러드", "마르게리타 피자"]),
+  drink("위스키", "rocks", "요즘 자주 듣는 노래 한 곡은?", ["다크 초콜릿", "훈제 아몬드", "육포", "고다 치즈", "말린 무화과"]),
+  drink("진토닉", "highball", "향이 좋은 허브나 과일이 있어요?", ["오이 카나페", "레몬 올리브", "새우 칵테일", "생선 타코", "딜 크림치즈 크래커"]),
+  drink("모히토", "highball", "지금 바다로 떠난다면 어디로 갈까요?", ["나초와 과카몰리", "라임 치킨윙", "망고 살사", "코코넛 새우", "쿠바 샌드위치"]),
+  drink("매실주", "rocks", "새콤한 맛과 달콤한 맛 중 어느 쪽이에요?", ["돼지고기 생강구이", "가지튀김", "닭강정", "유자 연근샐러드", "모둠 튀김"]),
+  drink("복분자주", "wine", "가족과 먹던 음식 중 가장 생각나는 건?", ["소갈비찜", "오리 주물럭", "떡갈비", "돼지갈비 구이", "산적 꼬치"]),
+  drink("청주", "sake", "따뜻한 국물 요리 중 좋아하는 건?", ["불고기 전골", "굴전", "맑은 대구탕", "도미찜", "전복 버터구이"]),
+  drink("동동주", "makgeolli", "전통시장에 가면 꼭 사는 음식은?", ["녹두빈대떡", "보쌈", "메밀전병", "부추전", "더덕구이"]),
+  drink("고량주", "sake", "중식당에서 꼭 시키는 요리가 있나요?", ["양꼬치", "마라샹궈", "꿔바로우", "깐풍기", "유린기"]),
 ];
+
+// 룰렛을 나가기 전까지 술마다 남은 안주를 따로 기억한다.
+export function createSnackPicker() {
+  const bags = new Map<Choice, { remaining: string[]; last: string }>();
+  return (item: Choice) => {
+    if (!item.snacks?.length) return "";
+    const bag = bags.get(item) ?? { remaining: [] as string[], last: "" };
+    if (!bag.remaining.length) bag.remaining = [...item.snacks];
+    const options = bag.remaining.length > 1 ? bag.remaining.filter(s => s !== bag.last) : bag.remaining;
+    bag.last = options[Math.floor(Math.random() * options.length)];
+    bag.remaining.splice(bag.remaining.indexOf(bag.last), 1);
+    bags.set(item, bag);
+    return bag.last;
+  };
+}
 
 // 식당 위치와 음식 분류는 제외하고 같은 음식은 한 칸만 사용한다.
 const excluded = new Set(["서측 학생식당", "동측 학생식당", "북측 카페테리아", "한식", "중식", "돈카츠"]);

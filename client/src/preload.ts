@@ -5,11 +5,11 @@ const choices = [...places.flatMap(group => group.choices), ...menuChoices("전�
 // 메뉴 룰렛에서 글꼴별로 보이는 글자. 한글 글꼴은 수백 조각으로 나뉘어 있어 쓰는 글자의 조각만 받는다.
 // 문구가 바뀌어 여기에 없는 글자가 생겨도, 그 조각만 화면을 열 때 받게 될 뿐 오류는 나지 않는다.
 const fonts: [font: string, text: string][] = [
-  ["400 16px Jua", "오늘은 어디서 먹을까? 이 6곳으로 돌리기 › 오늘 뭐 먹지? 학식 · 근처 맛집 룰렛 추천 안주 룰렛 돌리기" +
+  ["400 16px Jua", "오늘은 어디서 먹을까? 이 6곳으로 돌리기 › 오늘 뭐 먹지? 학식 · 근처 맛집 룰렛 추천 안주 다른 안주 룰렛 돌리기" +
     "돌아간다냥! 과연 오늘은? 골랐다냥! 여기서 멈추기! 멈추는 중… 결과 공개! 한 번 더 돌리기 다시 돌리기" +
     "오늘의 학식 확인하기 교내 식당 정보 보기 ↗ 이규동" +
     "뭐 먹을까냥? 배고프다냥! 밥 먹고 낮잠! 맛있게 먹어! 한 입만 줘! 맛있는 시간! 생선 어때? 같이 먹을래?" +
-    places.map(group => group.title).join("") + choices.map(choice => choice.name + choice.meal).join("")],
+    places.map(group => group.title).join("") + choices.map(choice => choice.name + choice.meal + (choice.snacks?.join("") ?? "")).join("")],
   ["700 16px Gaegu", "가고 싶은 곳을 골라 봐! 오늘은 여기다냥! 오늘의 메뉴는 오늘의 술은 이런 얘기는 어때?" +
     "뭐 먹을까냥? 배고프다냥! 밥 먹고 낮잠! 맛있게 먹어! 한 입만 줘! 맛있는 시간! 생선 어때? 같이 먹을래?"],
   ['400 16px "Bagel Fat One"', "!" + choices.map(choice => choice.name).join("")],
