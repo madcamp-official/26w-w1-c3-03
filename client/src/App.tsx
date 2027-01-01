@@ -12,6 +12,7 @@ import { go } from "./motion";
 import "./style.css";
 import "./transitions.css";
 import "./motion.css";
+import "./desktop.css";
 
 // Chrome device emulation and the soft keyboard can shrink the visible
 // viewport independently of the layout viewport. Keep all screens in sync.
