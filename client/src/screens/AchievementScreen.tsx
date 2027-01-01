@@ -77,7 +77,7 @@ export function AchievementButton({ album, open, disabled, chat = false }: {
   return <button type="button" className={chat ? "chat-achievements" : "achieve-open"}
     disabled={disabled} onClick={open} aria-haspopup={chat ? "dialog" : undefined}>
     <Trophy />
-    <span>내 업적 <b>{earned}/{max}</b></span>
+    <span>내 업적 {earned}/{max}</span>
     {!chat && <span className="achievement-meter" aria-hidden="true"><i style={{width: earned / max * 100 + "%"}} /></span>}
     {chat && equipped && <small>{titles[equipped]}</small>}
     {chat && <span aria-hidden="true">›</span>}
