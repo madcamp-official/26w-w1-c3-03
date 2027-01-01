@@ -54,34 +54,25 @@ test("취소 및 수락 시 남은 초대 예약을 제거한다", t => {
   assert.equal(events.at(-1)[2], 119000);
 });
 
-test("양쪽의 준비를 구분하고 결과를 2초 이상 유지한 뒤 8초 자동 전환과 중복 진행을 막는다", t => {
-  const { act, tick, events, reveal, game, clock } = setup(t);
+test("텔레파시는 양쪽 답 공개 3초 후에만 다음 문제나 최종 결과로 넘어간다", t => {
+  const { act, tick, reveal, game, clock } = setup(t);
   act(0, "invite");
   act(1, "accept");
-  assert.equal(act(0, "next"), false);
-  reveal();
-  const revision = game.view(0).revision;
-  act(1, "next");
-  assert.equal(events.at(-1)[0].partnerReady, true);
-  assert.equal(events.at(-1)[0].ready, false);
-  assert.equal(act(1, "next"), false);
-  act(0, "next");
-  tick(1999);
-  assert.equal(game.view(0).round, 1);
-  tick(1);
-  assert.equal(game.view(0).round, 2);
-  reveal();
-  assert.equal(game.update(1, { revision, action: "next" }), false);
-  act(0, "next");
-  tick(7999);
-  assert.equal(game.view(0).round, 2);
-  tick(1);
-  for (const round of [3,4,5]) {
+  for (let round = 1; round <= 5; round++) {
     assert.equal(game.view(0).round, round);
+    assert.equal(game.view(0).advanceInMs, undefined);
     reveal();
-    tick(3000);
-    act(0, "next");
-    act(1, "next");
+    for (const player of [0, 1]) {
+      const state = game.view(player);
+      assert.equal(state.advanceInMs, 3000);
+      assert.equal(state.ready, undefined);
+      assert.equal(state.partnerReady, undefined);
+      assert.equal(act(player, "next"), false);
+    }
+    tick(2999);
+    assert.equal(game.view(0).round, round);
+    assert.equal(game.view(1).advanceInMs, 1);
+    tick(1);
   }
   assert.equal(game.view(0).phase, "over");
   assert.equal(game.view(1).review.length, 5);

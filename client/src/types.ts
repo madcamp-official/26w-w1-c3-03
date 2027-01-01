@@ -47,7 +47,7 @@ export type GameAction = { action: "invite"; kind: GameKind }
   | { action: "move" | "pick"; at: number }
   | { action: "submitMenus"; items: string[] }
   | { action: "spin" }
-  | { action: "accept" | "cancel" | "resign" | "next" };
+  | { action: "accept" | "cancel" | "resign" };
 export type SharedWheelGame = {
   phase: "play" | "over"; kind: "wheel"; items: string[]; index?: number; mineReady: boolean; partnerReady: boolean;
 };
@@ -64,7 +64,7 @@ export type Game = { revision: number } & (
 // partnerPick은 둘 다 고르기 전까지 null이다.
 export type BalanceGame = {
   phase: "play" | "over"; kind: "balance"; options: [string, string];
-  ready?: boolean; partnerReady?: boolean; advanceInMs?: number; advanceAt?: number;
+  advanceInMs?: number; advanceAt?: number;
   review?: { options: string[]; myPick: number; partnerPick: number }[];
   round: number; rounds: number; answered: number; matches: number;
   myPick: number | null; partnerPicked: boolean; partnerPick: number | null;
