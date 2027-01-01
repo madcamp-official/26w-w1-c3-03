@@ -3,8 +3,8 @@ import { io as createClient } from "socket.io-client";
 import { createChatServer } from "../app.mjs";
 
 export async function startServer(t, options = {}) {
-  const app = createChatServer({ databasePath: ":memory:", ...options });
-  t.after(() => new Promise((resolve) => app.io.close(resolve)));
+  const app = await createChatServer({ driver:"sqlite", databasePath: ":memory:", ...options });
+  t.after(() => app.close());
   app.httpServer.listen(0, "127.0.0.1");
   await once(app.httpServer, "listening");
   return { ...app, url: `http://127.0.0.1:${app.httpServer.address().port}` };

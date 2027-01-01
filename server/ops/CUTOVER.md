@@ -1,0 +1,62 @@
+# DynamoDB 운영 전환 검토
+
+현재 상태: 개발 테이블 연결과 백엔드 구현·이전 리허설까지 준비했다. 운영 데이터 이전·드라이버 변경·프로세스 재시작은 아직 실행하지 않았다. 운영 서버의 저장소는 SQLite다.
+
+## 완료한 구현
+
+- DB_DRIVER=sqlite|dynamodb 선택, 잘못된 DynamoDB 설정·스키마는 시작 단계에서 거절한다.
+- 회원·세션·권한, 도감·업적, 대화, 관리자 통계·오류 기록을 저장 모듈로 분리했다.
+- 방별 Promise 순서로 생성 → 메시지 → 종료를 처리한다. 비동기 저장 전후에 연결·소속·만료를 검사한다.
+- 저장 장애 시 유효한 방의 채팅은 계속하는 기존 정책을 유지한다. 실패를 안전한 코드로 기록한다.
+- SQLite backup API → 고정 checksum·기준 시각 → 조건부 적재 → 전체 항목 대조 → 완료 마커 순서로 이전한다.
+
+## 1. 운영 환경 조사
+
+대상 프로젝트 489501678434, 시드니 ap-southeast-2, EC2 i-0e9e7e483b100a936(firecamp) 한 대다.
+
+[inspect-production.py](./inspect-production.py)는 실행 중인 서버의 PID·Node·작업 경로·커밋, 허용한 DB 설정, DB 크기·WAL·스키마·테이블별 행 수·무결성, systemd/PM2 여부와 /healthz 상태를 확인한다. 회원·대화 내용·비밀번호 해시·세션·전체 환경변수는 출력하지 않는다. 설정 변경·프로세스 중지·백업·데이터 이전은 하지 않는다.
+
+SSM 실행 계획: AWS-RunShellScript 버전 1, InstanceIds=[i-0e9e7e483b100a936], commands에는 위 스크립트의 전체 본문을 Python heredoc으로 전달, workingDirectory=/tmp, executionTimeout=120초, TimeoutSeconds=600초, MaxConcurrency=1, MaxErrors=0. 정확한 파라미터와 명령 본문은 별도 접근 제한 검토 폴더의 ssm-inspection.json에 고정한다. 명령 승인 이후 스크립트를 바꾸면 재검토한다.
+
+SSM 스킬은 진단 명령도 root 권한의 SendCommand로 분류하므로, 이 정확한 계획의 승인 후에만 실행한다. 실제 운영 경로·서비스 관리 방식이 확인되기 전에는 추정한 stop/restart 명령을 보내지 않는다.
+
+## 2. 운영 리소스·배포 준비
+
+운영 테이블 후보는 flowcat-chat-prod, 문자열 PK/SK, PAY_PER_REQUEST, 삭제 보호, ttlExpiresAt TTL이다. PITR을 권고하며 비용과 복구 기간을 함께 확정한다. 현재 FREE 플랜이며 무료 제공이나 무과금을 보장하지 않는다. AWS Settings > Billing에서 사용량·크레딧을 확인한다.
+
+기존 flowcat-chat-dev는 직접 생성한 리소스다. 같은 이름으로 CloudFormation 생성 템플릿을 실행하지 않는다. prod는 관리 방식도 먼저 확정한다.
+
+현재 EC2 역할 flowcat-firecamp-dynamodb-dev에는 개발 테이블 ARN만 허용돼 있다. 운영 테이블을 읽고 쓸 권한은 아직 없다. 운영 ARN에 필요한 8개 DynamoDB 작업만 추가하는 정확한 IAM 변경안을 별도로 검토한다. Scan·CreateTable·DeleteTable은 앱 역할에 주지 않는다. 장기 액세스 키 대신 인스턴스 역할을 사용한다.
+
+배포 의존성은 루트 npm ci와 별도로 다음 명령이 필요하다.
+
+```bash
+npm ci --prefix server --omit=dev --no-audit --no-fund
+```
+
+공용 .github/workflows/deploy.yml에 대한 [검토용 패치](./deploy-dynamodb.patch)는 CI와 EC2의 서버 의존성 설치 두 곳만 추가한다. CLAUDE.md의 담당 범위 규칙에 따라 원본 워크플로는 수정하지 않았다. 담당자 확인 후 패치를 적용하고 테스트된 커밋을 배포한다. 프론트 요청 형식은 유지한다.
+
+## 3. 쓰기 중단·최종 백업
+
+1. 배포 중복 실행을 막고 실제 배포 커밋·환경 설정·기존 서비스 재시작 명령을 기록한다.
+2. 프록시 또는 검증된 유지보수 경로로 신규 HTTP 쓰기와 Socket.IO 접속을 막는다. 현재 .campfire-drain은 새 매칭만 막으므로 최종 백업의 쓰기 차단으로 사용하지 않는다.
+3. 기존 방을 제한 시간 동안 정리하고 실제 서비스 관리자로 앱을 중지한다. 자동 재시작이 중지를 취소하지 않는지 확인한다.
+4. 원본을 남겨 두고 제한된 경로에 SQLite backup API 스냅샷을 만든다. 파일 권한 600, 상위 폴더 700, Git 제외를 확인한다. 서비스가 멈췄고 파일 내용이 변하지 않는 상태를 유지한다.
+5. 기준 시각·checksum·행 수를 manifest에 고정한다. 세션 정책은 기본 재로그인 또는 --preserve-sessions 중 하나로 확정한다. 본 구현은 두 경로를 지원한다.
+
+## 4. 이전·검증·재개
+
+[DYNAMODB.md](../DYNAMODB.md)의 14절 명령을 실제 조사 결과의 절대 경로·기준 시각·checksum에 맞춰 고정한다. 드라이런이 허용한 16테이블·컬럼과 다르거나 무결성·비밀번호 Binary·도감·업적 검사가 실패하면 전환하지 않는다.
+
+이전 도구는 원본을 읽기 전용으로 연다. 새 테이블의 SYSTEM/MIGRATION 잠금에 checksum·기준 시각·세션 정책을 남긴다. 같은 입력은 검증 후 재개하고 다른 기존 데이터를 덮어쓰지 않는다. 모든 대상 항목 대조 후에만 SYSTEM/SCHEMA 완료 마커를 만든다. expired TTL 항목의 이미 삭제된 상태만 예외로 인정한다.
+
+검증 완료 후 DB_DRIVER=dynamodb, AWS_REGION=ap-southeast-2, DYNAMODB_TABLE_NAME=flowcat-chat-prod로 설정한다. AWS_PROFILE이나 액세스 키를 EC2 환경에 넣지 않는다. 유지보수 차단 상태에서 서비스를 시작하고 /healthz, 회원·도감·업적·관리자, 두 소켓의 메시지 격리·종료 후 보존을 확인한다. 이 단계의 테스트 쓰기도 운영 쓰기이므로 검토 대상에 포함한다.
+
+모든 확인 후 차단을 해제한다. 초기 오류·지연과 AWS 사용량을 관찰한다. 원본·백업·manifest는 승인한 기간 보존하고 대화·회원 데이터를 임의 삭제하지 않는다.
+
+## 5. 실패·복구
+
+- 쓰기 재개 전: 차단을 유지하고 기존 커밋·SQLite 설정으로 복귀해 health를 확인한다. 원본 DB를 덮어쓰지 않는다.
+- 적재 중 실패: 같은 원본 hash·기준 시각·세션 정책으로만 재개한다. 완료 마커가 없으면 DynamoDB 서버가 시작되지 않는다.
+- DynamoDB 새 쓰기 이후: 드라이버만 SQLite로 되돌리지 않는다. 다시 쓰기를 막고 신규 변경을 보존·반영하거나 DynamoDB를 복구한다. 세션 취소·비밀번호·권한 변경까지 포함한다.
+- 테스트 항목은 TEST#UUID# 네임스페이스의 본인 기록만 정리한다. 이미 생성한 개발 테이블·역할은 유지한다. 운영 리소스 삭제·비용 정리는 별도 선택 사항이다.

@@ -1,0 +1,195 @@
+import { DatabaseSync, backup } from "node:sqlite";
+import { existsSync, readFileSync, statSync, mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createHash } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
+import { accountKey, sessionKey, shard, dayOf, dayMs, ttl, directoryItem } from "./model.mjs";
+import catalog from "../../catalog.json" with { type: "json" };
+import { secretIds } from "../../achievements.mjs";
+
+export const sourceTables=["accounts","account_activity","administrators","sessions","cat_album","album_imports","album_encounters",
+  "achievement_counts","achievement_secrets","rooms","participants","messages","admin_events","client_errors","album_error_details","server_events"];
+const columns={accounts:"username salt password_hash",account_activity:"username registered_at last_login",administrators:"username",
+  sessions:"token_hash username expires_at",cat_album:"username cat first_met encounters unread",album_imports:"digest username",
+  album_encounters:"username request_id created_at",achievement_counts:"username source clicks wins spins",achievement_secrets:"username secret",
+  rooms:"id started_at ended_at",participants:"id room_id client_id_hash nickname",messages:"id room_id participant_id text sent_at",
+  admin_events:"id created_at actor action target",client_errors:"id created_at kind retry build browser line column_no",
+  album_error_details:"error_id operation status reason retries",server_events:"id created_at area operation code"};
+export async function snapshot(source,destination) {
+  source=resolve(source);destination=resolve(destination);
+  if(source===destination||existsSync(destination))throw new Error("Backup destination must be a new file");
+  if(!existsSync(source))throw new Error("SQLite source does not exist");
+  mkdirSync(dirname(destination),{recursive:true});
+  const db=new DatabaseSync(source,{readOnly:true});
+  try{await backup(db,destination);}finally{db.close();}
+  return {path:destination,sha256:createHash("sha256").update(readFileSync(destination)).digest("hex"),bytes:statSync(destination).size};
+}
+function normalize(value) {
+  if(value instanceof Uint8Array)return {binary:Buffer.from(value).toString("base64")};
+  if(value instanceof Set)return [...value].sort();
+  if(Array.isArray(value))return value.map(normalize);
+  if(value&&typeof value==="object")return Object.fromEntries(Object.keys(value).sort().filter(k=>value[k]!==undefined).map(k=>[k,normalize(value[k])]));
+  return value;
+}
+export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={}) {
+  source=resolve(source);
+  if(!existsSync(source))throw new Error("SQLite snapshot does not exist");
+  if(existsSync(source+"-wal")&&statSync(source+"-wal").size)throw new Error("Use a backup snapshot, not a live WAL database");
+  const sha256=createHash("sha256").update(readFileSync(source)).digest("hex"), id=sha256.slice(0,24);
+  const sql=new DatabaseSync(source,{readOnly:true}), rows={};
+  try {
+    if(sql.prepare("PRAGMA integrity_check").get().integrity_check!=="ok"||sql.prepare("PRAGMA foreign_key_check").all().length)throw new Error("SQLite integrity check failed");
+    const names=sql.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name).filter(x=>!x.startsWith("sqlite_"));
+    if(names.some(x=>!sourceTables.includes(x))||sourceTables.some(x=>!names.includes(x)))throw new Error("Source schema differs from supported 16-table schema");
+    for(const table of sourceTables){
+      const actual=sql.prepare('PRAGMA table_info("'+table+'")').all().map(x=>x.name).sort();
+      if(!isDeepStrictEqual(actual,columns[table].split(" ").sort()))throw new Error("Source columns differ from supported schema");
+    }
+    sql.exec("BEGIN");
+    for(const table of sourceTables)rows[table]=sql.prepare('SELECT * FROM "'+table+'"').all();
+    sql.exec("COMMIT");
+  }finally{sql.close();}
+  const integer=n=>Number.isSafeInteger(n)&&n>=0;
+  for(const a of rows.accounts)if(!(a.salt instanceof Uint8Array)||a.salt.length!==16||!(a.password_hash instanceof Uint8Array)||a.password_hash.length!==32)throw new Error("Unsupported source password hash format");
+  for(const s of rows.sessions)if(!/^[a-f0-9]{64}$/.test(s.token_hash)||!integer(s.expires_at))throw new Error("Invalid source session");
+  for(const row of rows.cat_album)if(!Number.isInteger(row.cat)||row.cat<0||row.cat>=catalog.cats.length||!integer(row.first_met)||!integer(row.encounters)||row.encounters<1||![0,1].includes(row.unread))throw new Error("Invalid source album");
+  for(const row of rows.achievement_counts)if(!/^[a-f0-9]{32}$/.test(row.source)||![row.clicks,row.wins,row.spins].every(integer))throw new Error("Invalid source achievements");
+  for(const row of rows.achievement_secrets)if(!secretIds.has(row.secret))throw new Error("Unsupported source achievement secret");
+  const items=new Map(), metrics=new Map();
+  const put=(pk,sk,item)=>{
+    const key=pk+"\0"+sk;if(items.has(key))throw new Error("Duplicate migration key");
+    items.set(key,{pk,sk,item:{...item,schemaVersion:1,migrationId:id,sourceSha256:sha256}});
+  };
+  const metric=(date,bucket,fields)=>{
+    const pk="METRIC#"+date+"#"+bucket, values=metrics.get(pk)??{};
+    for(const [key,n]of Object.entries(fields))values[key]=(values[key]??0)+n;
+    metrics.set(pk,values);
+  };
+  const profiles=new Map();
+  for(const account of rows.accounts){
+    if(!/^[a-zA-Z0-9_]{4,20}$/.test(account.username))throw new Error("Source username violates current API rules");
+    const key=accountKey(account.username);if(profiles.has(key))throw new Error("Case-insensitive account collision");
+    const activity=rows.account_activity.find(x=>x.username.toLowerCase()===account.username.toLowerCase());
+    const p={entityType:"ACCOUNT",username:account.username,salt:account.salt,passwordHash:account.password_hash,
+      isAdmin:rows.administrators.some(x=>x.username.toLowerCase()===account.username.toLowerCase()),
+      registeredAt:activity?.registered_at??null,lastLoginAt:activity?.last_login??null,authVersion:0,passwordVersion:0,sessionSetVersion:0};
+    profiles.set(key,p);put(key,"PROFILE",p);put("MEMBERS#"+shard(account.username.toLowerCase()),key,directoryItem(p));
+    if(p.registeredAt!==null)metric(dayOf(p.registeredAt),shard(account.username.toLowerCase()),{signups:1});
+  }
+  if(preserveSessions)for(const s of rows.sessions.filter(x=>x.expires_at>now)){
+    const p=profiles.get(accountKey(s.username));if(!p)throw new Error("Session has no account");
+    const value={entityType:"SESSION",accountKey:accountKey(p.username),username:p.username,expiresAt:s.expires_at,authVersion:0,ttlExpiresAt:ttl(s.expires_at)};
+    put(sessionKey(s.token_hash),"META",value);put(accountKey(p.username),sessionKey(s.token_hash),{...value,entityType:"SESSION_REF"});
+  }
+  for(const [pk,p]of profiles){
+    const same=row=>row.username.toLowerCase()===p.username.toLowerCase(), cats={};
+    for(const cat of rows.cat_album.filter(same))cats[cat.cat]={first:cat.first_met,count:cat.encounters,unread:!!cat.unread};
+    if(Object.keys(cats).length)put(pk,"ALBUM",{entityType:"ALBUM",cats,version:1});
+    for(const row of rows.album_imports.filter(same))put(pk,"IMPORT#"+row.digest,{entityType:"ALBUM_IMPORT",digest:row.digest,importedAt:null});
+    for(const row of rows.album_encounters.filter(x=>same(x)&&x.created_at+7*dayMs>now))put(pk,"MEET#"+row.request_id,
+      {entityType:"ALBUM_MEET",createdAt:row.created_at,expiresAt:row.created_at+7*dayMs,ttlExpiresAt:ttl(row.created_at+7*dayMs)});
+    const summary={entityType:"ACHIEVEMENT_TOTALS",clicks:0,wins:0,spins:0,version:1};
+    for(const row of rows.achievement_counts.filter(same)){
+      put(pk,"ACHIEVEMENT#SOURCE#"+row.source,{entityType:"ACHIEVEMENT_SOURCE",clicks:row.clicks,wins:row.wins,spins:row.spins,version:1});
+      for(const field of ["clicks","wins","spins"]){summary[field]+=row[field];if(!Number.isSafeInteger(summary[field]))throw new Error("Source achievement totals overflow");}
+    }
+    const secrets=new Set(rows.achievement_secrets.filter(same).map(x=>x.secret));if(secrets.size)summary.secrets=secrets;
+    if(summary.clicks||summary.wins||summary.spins||secrets.size)put(pk,"ACHIEVEMENT#TOTALS",summary);
+  }
+  const rooms=new Map(rows.rooms.map(r=>[r.id,r])), participants=new Map(rows.participants.map(p=>[p.id,p]));
+  const legacy=value=>"legacy#"+id+"#"+value;
+  const visitors=new Set();
+  for(const room of rows.rooms){
+    const rid=legacy(room.id),date=dayOf(room.started_at);
+    put("ROOM#"+rid,"META",{entityType:"ROOM",roomId:rid,startedAt:room.started_at,endedAt:room.ended_at,status:room.ended_at===null?"INTERRUPTED":"CLOSED",legacyId:room.id});
+    metric(date,shard(rid),{rooms:1,["h"+new Date(room.started_at+9*3600000).getUTCHours()]:1,
+      ...(room.ended_at!==null?{completed:1,durationMs:room.ended_at-room.started_at}:{})});
+    for(const p of rows.participants.filter(p=>p.room_id===room.id)){
+      put("ROOM#"+rid,"PARTICIPANT#"+legacy(p.id),{entityType:"PARTICIPANT",participantId:legacy(p.id),clientIdHash:p.client_id_hash,nickname:p.nickname,legacyId:p.id});
+      const vk=date+"#"+p.client_id_hash;if(!visitors.has(vk)){
+        visitors.add(vk);const b=shard(p.client_id_hash);
+        put("METRIC#"+date+"#"+b,"VISITOR#"+p.client_id_hash,{entityType:"VISITOR"});metric(date,b,{participants:1});
+      }
+    }
+  }
+  const sequences=new Map();
+  for(const message of rows.messages.sort((a,b)=>a.id-b.id)){
+    if(!rooms.has(message.room_id)||participants.get(message.participant_id)?.room_id!==message.room_id)throw new Error("Message relationship mismatch");
+    const rid=legacy(message.room_id),seq=(sequences.get(rid)??0)+1;sequences.set(rid,seq);
+    put("ROOM#"+rid,"MESSAGE#"+String(seq).padStart(12,"0")+"#"+legacy(message.id),{
+      entityType:"MESSAGE",messageId:legacy(message.id),participantId:legacy(message.participant_id),text:message.text,sentAt:message.sent_at,legacyId:message.id});
+    metric(dayOf(message.sent_at),shard(rid),{messages:1});
+  }
+  for(const row of rows.admin_events)put("LOG#ADMIN","EVENT#"+String(row.created_at).padStart(16,"0")+"#"+String(row.id).padStart(16,"0"),
+    {entityType:"ADMIN_EVENT",created_at:row.created_at,actor:row.actor,action:row.action,target:row.target});
+  for(const [kind,table,maximum]of [["CLIENT","client_errors",5000],["SERVER","server_events",100]]){
+    const log=rows[table].filter(x=>kind!=="CLIENT"||x.created_at>=now-7*dayMs).sort((a,b)=>a.id-b.id).slice(-maximum);
+    log.forEach((row,index)=>{
+      const {id:sourceId,...body}=row,sequence=index+1;
+      const detail=kind==="CLIENT"?rows.album_error_details.find(x=>x.error_id===sourceId):null;
+      if(detail){const{error_id,...fields}=detail;Object.assign(body,fields);}
+      put("LOG#"+kind,"SLOT#"+String(sequence%maximum).padStart(4,"0"),{...body,entityType:kind+"_ERROR",eventId:legacy(sourceId),sequence,
+        ...(kind==="CLIENT"?{ttlExpiresAt:ttl(row.created_at+7*dayMs)}:{})});
+    });
+    if(log.length)put("LOG#"+kind,"SEQUENCE",{entityType:"SEQUENCE",next:log.length});
+  }
+  for(const[pk,fields]of metrics)put(pk,"COUNTS",{...fields,entityType:"METRIC"});
+  return {id,sha256,now,preserveSessions,sourceCounts:Object.fromEntries(sourceTables.map(t=>[t,rows[t].length])),items:[...items.values()]};
+}
+export async function verifyMigration(db,plan) {
+  let checked=0;
+  for(const entry of plan.items){
+    const actual=await db.get(entry.pk,entry.sk),expected={...entry.item,...db.key(entry.pk,entry.sk)};
+    if(!actual&&["SESSION","SESSION_REF","ALBUM_MEET","CLIENT_ERROR"].includes(entry.item.entityType)&&entry.item.ttlExpiresAt*1000<=Date.now()){checked++;continue;}
+    if(!isDeepStrictEqual(normalize(actual),normalize(expected)))throw new Error("Migration verification mismatch at item "+checked);
+    checked++;
+  }
+  return checked;
+}
+export async function applyMigration(db,plan) {
+  const existing=await db.get("SYSTEM","SCHEMA"),lock=await db.get("SYSTEM","MIGRATION");
+  if(existing&&existing.migrationId!==plan.id)throw new Error("Destination already has another schema/migration");
+  if(lock&&lock.sourceSha256!==plan.sha256)throw new Error("Destination migration has another source");
+  if(!lock)await db.transact([
+    {ConditionCheck:{TableName:db.tableName,Key:db.key("SYSTEM","SCHEMA"),ConditionExpression:"attribute_not_exists(PK)"}},
+    db.put("SYSTEM","MIGRATION",{entityType:"MIGRATION",sourceSha256:plan.sha256,migrationId:plan.id,status:"IN_PROGRESS",referenceTime:plan.now,preserveSessions:plan.preserveSessions})]);
+  if(lock&&(lock.referenceTime!==plan.now||lock.preserveSessions!==plan.preserveSessions))throw new Error("Resume requires the original reference time and session policy");
+  let written=0;
+  for(const entry of plan.items){
+    const old=await db.get(entry.pk,entry.sk);
+    if(old){
+      if(!isDeepStrictEqual(normalize(old),normalize({...entry.item,...db.key(entry.pk,entry.sk)})))throw new Error("Existing migration data differs");
+    }else{await db.single(db.put(entry.pk,entry.sk,entry.item));written++;}
+  }
+  const checked=await verifyMigration(db,plan);
+  if(!existing)await db.transact([
+    db.put("SYSTEM","SCHEMA",{entityType:"SYSTEM",schemaVersion:1,migrationId:plan.id,sourceSha256:plan.sha256}),
+    db.update("SYSTEM","MIGRATION","SET #s=:done",{":done":"COMPLETE",":sha":plan.sha256},"sourceSha256=:sha",{"#s":"status"})]);
+  return {written,checked,migrationId:plan.id,sourceSha256:plan.sha256,referenceTime:plan.now,preserveSessions:plan.preserveSessions};
+}
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)) {
+  const args=new Map();for(let i=2;i<process.argv.length;i++){const flag=process.argv[i];args.set(flag,process.argv[i+1]?.startsWith("--")||!process.argv[i+1]?true:process.argv[++i]);}
+  let db;
+  try {
+    if(args.has("--backup-source"))console.log(JSON.stringify(await snapshot(args.get("--backup-source"),args.get("--backup-to"))));
+    else {
+      if(!args.get("--source")||!args.get("--reference-time"))throw new Error("--source and fixed --reference-time are required");
+      const now=Number(args.get("--reference-time"));if(!Number.isSafeInteger(now)||now<0)throw new Error("Invalid reference time");
+      const plan=migrationPlan(args.get("--source"),{now,preserveSessions:args.has("--preserve-sessions")});
+      if(!args.has("--apply")&&!args.has("--verify"))console.log(JSON.stringify({dryRun:true,migrationId:plan.id,sourceSha256:plan.sha256,referenceTime:now,preserveSessions:plan.preserveSessions,sourceCounts:plan.sourceCounts,targetItems:plan.items.length}));
+      else {
+        if(!/^\d{12}$/.test(args.get("--expected-account")??""))throw new Error("--expected-account is required");
+        const { STSClient, GetCallerIdentityCommand }=await import("@aws-sdk/client-sts");
+        const { createDynamoClient }=await import("./client.mjs");
+        const client=new STSClient({region:"ap-southeast-2"});try{if((await client.send(new GetCallerIdentityCommand({}))).Account!==args.get("--expected-account"))throw new Error("Unexpected AWS project");}finally{client.destroy();}
+        db=createDynamoClient({tableName:args.get("--table"),region:"ap-southeast-2"});await db.init();
+        if(args.has("--apply")){
+          if(args.get("--confirm-source-sha256")!==plan.sha256)throw new Error("Source checksum confirmation required");
+          console.log(JSON.stringify(await applyMigration(db,plan)));
+        }else console.log(JSON.stringify({checked:await verifyMigration(db,plan)}));
+      }
+    }
+  }catch(error){console.error(JSON.stringify({ok:false,error:error.name,message:/^[A-Za-z0-9 ._/-]+$/.test(error.message)?error.message:"Migration failed; review source schema and permissions"}));process.exitCode=1;}
+  finally{db?.destroy();}
+}

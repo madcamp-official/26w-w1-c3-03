@@ -1,8 +1,8 @@
-# EC2의 SQLite를 DynamoDB로 전환하는 설계
+# EC2의 SQLite를 DynamoDB로 전환하는 설계와 구현
 
-이 문서는 현재 main의 회원·세션, 채팅, 도감·업적, 관리자·운영 데이터를 DynamoDB로 이전하기 위한 **구현 전 설계안**이다. 기준 코드는 `be48ecd`다. 운영 EC2의 실행 커밋·DB 파일·IAM 역할은 별도로 확인하고, 구현 시점의 변경도 다시 비교한다.
+이 문서는 회원·세션, 채팅, 도감·업적, 관리자·운영 데이터를 DynamoDB로 이전하기 위한 설계와 구현 기록이다. 구현에는 main `858dd46`의 게임·재대화·업적 변경까지 반영했다. 운영 EC2의 실제 실행 커밋·DB 규모·프로세스 관리는 운영 전환 전에 별도로 조사한다.
 
-**현재 애플리케이션은 SQLite를 사용한다.** 이번 문서 보완은 서버 코드·DB 파일·AWS 리소스를 변경하지 않는다. DynamoDB 어댑터, 이전 프로그램, EC2 권한 설정과 운영 전환은 후속 작업이다.
+**운영 서버는 아직 SQLite를 사용한다.** 개발용 DynamoDB 테이블·EC2 역할 연결·EC2 내부 원격 점검은 완료했고, 저장 어댑터·이전 도구도 구현했다. 기본 DB_DRIVER는 sqlite다. 마지막 단계의 운영 데이터 적재·설정 변경·재시작은 [운영 전환 절차](./ops/CUTOVER.md)에 따라 진행한다.
 
 설계의 기준은 [SQL 스키마](./db/schema.sql), [인증 구현](./auth.mjs), [API 명세](./API.md), [채팅 저장 구현](./db/store.mjs)와 해당 테스트다. 예전 초안의 `id/pwd`, 숫자 회원 ID, `users/auth_sessions` 모델은 현재 인증 모델에 적용하지 않는다. API 문서와 코드가 다르면 코드·테스트를 확인하고 계약을 맞춘다.
 
@@ -470,11 +470,11 @@ SDK는 운영 앱과 별도의 임시 폴더에 설치하고 종료 시 정리�
 | 8 | 이전 도구·리허설 | 원본 보존·재실행·검산·복구 |
 | 9 | 운영 전환 | 유지보수·prod 검증 후 쓰기 재개 |
 
-수정 대상은 db/store.mjs, app.mjs, auth.mjs, album.mjs, achievements.mjs, admin.mjs, health.mjs, clientErrors.mjs, handlers/queue.mjs, handlers/chat.mjs, services/rooms.mjs, index.mjs와 테스트다. db/admin.mjs CLI도 같은 저장 모듈을 쓰도록 전환해야 한다.
+app.mjs, auth.mjs, album.mjs, achievements.mjs, admin.mjs, health.mjs, clientErrors.mjs, handlers/queue.mjs, handlers/chat.mjs, services/rooms.mjs, index.mjs와 테스트에 비동기 저장 경로를 구현했다. db/admin.mjs CLI도 같은 DynamoDB 모듈을 사용한다. 기존 SQLite 저장 구현은 유지한다.
 
-SDK는 @aws-sdk/client-dynamodb·@aws-sdk/lib-dynamodb를 사용한다. repository는 server/db 아래에 분리하는 방향을 제안한다. 의존성 설치 위치·배포 명령은 서버 담당 범위와 공용 package.json 담당을 고려해 정한다.
+SDK 3.1200.0을 server/package.json·package-lock.json에 고정했다. repository는 server/db/dynamodb 아래에 분리했다. 배포 시 npm ci에 더해 npm ci --prefix server --omit=dev가 필요하며 공용 배포 파일 수정은 담당자 승인 후 반영한다.
 
-문서 단계에서는 아래 테스트를 완료한 것으로 표시하지 않는다. 구현 후 기존 테스트와 저장소 계약·지연/실패 주입·개발용 AWS 통합 테스트를 실행한다. 테스트가 생성한 항목만 정리한다.
+아래는 검증할 계약 목록이다. 실제 실행한 범위는 14절의 테스트 기록과 구분한다. AWS 통합 테스트는 개발 테이블의 TEST#UUID# 네임스페이스만 사용하고 자신이 쓴 키를 정리한다.
 
 | 검증 | 기대 결과 |
 |---|---|
@@ -507,6 +507,92 @@ SDK는 @aws-sdk/client-dynamodb·@aws-sdk/lib-dynamodb를 사용한다. reposito
 - 온디맨드 읽기·쓰기·트랜잭션·조회용 복제·통계·저장·PITR·네트워크·관측을 포함한 시드니 월 예상액.
 
 실측 입력이 없으므로 금액이나 무료 여부를 단정하지 않는다. 현재 설계는 강한 읽기·원자적 집계를 위해 복제 쓰기·관리자 조회 비용이 늘어나는 trade-off가 있다. 비용·규모를 초과하면 계약과 조회 방식을 다시 논의한다. 이 문서는 운영 미확정 조건·AWS 검증이 남은 설계안이며 최종 배포 승인 문서가 아니다.
+
+## 14. 구현 파일·실행·검증 기록
+
+### 14.1 저장소 구성과 작동 원리
+
+| 파일 | 기능·설계 이유 |
+|---|---|
+| db/accounts.mjs | 기존 SQL과 비동기 DynamoDB 인증 저장소의 공통 호출 지점 |
+| db/dynamodb/model.mjs | SDK 없이 사용하는 결정적 키·시각·샤드·디렉터리 형식 |
+| db/dynamodb/client.mjs | SDK v3, 강한 읽기·페이지 조회·부분 재시도·트랜잭션·세션 쓰기 조건 |
+| db/dynamodb/accounts.mjs | NOCASE 가입, Binary scrypt 해시, 세션/역참조, 권한·비밀번호 버전과 감사 기록 |
+| db/dynamodb/progress.mjs | 도감 CAS 버전·영구 병합 마커·7일 만남 마커, 출처별 최댓값과 업적 합계 |
+| db/dynamodb/admin.mjs | 16개 회원 디렉터리·통계 샤드, 15초 통계 캐시, 상한이 있는 오류 슬롯 |
+| db/dynamodb/store.mjs | 테이블·스키마 시작 검증, 방·참여자·메시지 저장, pending 쓰기 종료 처리 |
+| db/dynamodb/migrate.mjs | SQLite 일관된 백업·변환 계획·중단 후 재개·전수 대조 |
+| ops/inspect-production.py | 승인 후 EC2의 운영 경로·규모·서비스 관리 방식 사전 조사 |
+
+상태와 영구 저장을 분리한다. 방의 메모리 상태는 즉시 바꾸고 영구 저장은 방별 Promise로 직렬화한다. 저장 대기 중 퇴장하거나 시간이 끝나면 뒤늦은 메시지를 전송하지 않는다. 저장 실패 시 기존 정책대로 유효한 방에만 실시간 전달을 계속한다.
+
+계정의 authVersion을 올리면 물리적 세션 삭제나 TTL 처리를 기다리지 않고 이전 버전의 모든 세션을 거절한다. removed는 이전 버전의 세션 참조 수이며 물리적 삭제 완료 건수를 뜻하지 않는다. 로그인·도감·업적·관리자 쓰기는 해당 세션의 유효 조건을 트랜잭션에서 확인한다. 관리자 취소가 대기 등록의 비동기 조회와 겹치는 경우도 서버의 취소 버전을 확인해 재인증한다.
+
+관리자 목록은 현재 최대 5,000명 조회 예산으로 전체 결과를 계산한다. 16개 디렉터리·세션 조회는 여러 시점의 강한 읽기이므로 목록 전체가 단일 스냅샷은 아니다. 예산 초과나 부분 조회 실패는 503으로 응답하며 임의로 잘린 총계를 성공 응답으로 보내지 않는다. DynamoDB의 health 응답은 dbBytes=null, storageType=dynamodb이며 관리자 화면도 파일 크기 0 MiB로 표시하지 않는다.
+
+### 14.2 설치와 설정
+
+프로젝트 루트의 WSL Bash, Node.js 22.16 이상인 22.x 또는 24 이상을 기준으로 한다. 이전 도구가 사용하는 SQLite backup API는 [Node.js 22.16부터 제공](https://nodejs.org/download/release/v22.16.0/docs/api/sqlite.html#sqlitebackupsource-db-destination-options)되므로 서버 패키지의 지원 버전도 이에 맞춘다.
+
+```bash
+npm ci
+npm ci --prefix server --ignore-scripts --no-audit --no-fund
+```
+
+server/.env 예시는 [.env.example](./.env.example)이다. DB_DRIVER 기본값은 sqlite다. DynamoDB에서는 AWS_REGION=ap-southeast-2와 DYNAMODB_TABLE_NAME을 함께 지정한다. 인스턴스에서는 기본 자격 증명 탐색이 EC2 역할을 사용하도록 정적 키·개인 AWS_PROFILE을 두지 않는다. 테스트용 namespace/initialize 옵션은 HTTP·소켓이나 운영 환경변수로 노출하지 않는다.
+
+**새 테이블에 설정만 바꾸면 서버가 시작되지 않는다.** 아래 이전·검증으로 SYSTEM/SCHEMA 마커가 생성된 후에 node server/index.mjs를 실행한다. 설정 오류·권한 거부·지원하지 않는 schemaVersion에 SQLite fallback은 없다.
+
+### 14.3 백업·이전 명령
+
+아래 절대 경로·기준 시각·checksum은 예시 자리표시자다. 운영 조사 결과와 승인한 유지보수 계획으로 확정한다. 운영 서비스 쓰기를 멈춘 최종 백업에만 적용한다.
+
+```bash
+# 원본을 수정하지 않는 일관된 SQLite 백업. 목적지는 존재하지 않는 새 파일이어야 한다.
+node server/db/dynamodb/migrate.mjs \
+  --backup-source /absolute/path/campfire.sqlite \
+  --backup-to /absolute/private/final.sqlite
+
+# 같은 기준 시각을 적재·재개·검증에 계속 사용한다. 세션 유지가 필요하면 모두에 --preserve-sessions 추가.
+node server/db/dynamodb/migrate.mjs \
+  --source /absolute/private/final.sqlite --reference-time EPOCH_MILLISECONDS
+
+# 드라이런 결과의 SHA256을 그대로 확인한다. STS로 프로젝트도 확인한다.
+node server/db/dynamodb/migrate.mjs \
+  --source /absolute/private/final.sqlite --reference-time EPOCH_MILLISECONDS \
+  --apply --table flowcat-chat-prod --expected-account 489501678434 \
+  --confirm-source-sha256 SHA256_FROM_DRY_RUN
+
+node server/db/dynamodb/migrate.mjs \
+  --source /absolute/private/final.sqlite --reference-time EPOCH_MILLISECONDS \
+  --verify --table flowcat-chat-prod --expected-account 489501678434
+```
+
+기본값은 기존 로그인 세션을 옮기지 않는 재로그인 방식이다. --preserve-sessions를 선택하면 기준 시각에 미만료인 토큰 해시·만료 시각·역참조를 함께 보존한다. 평문 토큰·비밀번호를 출력하지 않는다. 원본 16개 테이블·컬럼이 다르거나 새로운 업적, 지원하지 않는 해시·도감 값이 있으면 데이터를 조용히 버리지 않고 중단한다.
+
+다른 checksum·기준 시각·세션 정책으로 재개할 수 없다. 적재를 마친 뒤 운영 쓰기가 발생한 대상에 이전 도구를 다시 적용하면 비교가 실패하므로, 서비스와 동시에 재실행하지 않는다. expired TTL 항목이 검증 전에 삭제된 경우만 예외로 인정한다. 전체 대조 후에만 완료 마커를 기록한다.
+
+### 14.4 테스트 방법과 실제 결과
+
+```bash
+# 기본 테스트: AWS 요청 없음. SDK가 없는 기존 SQLite CI에서도 실행 가능.
+node --test server/test/*.test.mjs
+
+# 로컬 flowcat 프로필을 사용하는 실제 개발 테이블 테스트
+# Windows 로그인 캐시를 WSL에서 쓴다면 AWS_CONFIG_FILE과
+# AWS_LOGIN_CACHE_DIRECTORY도 Windows .aws 경로의 WSL 표현으로 지정한다.
+AWS_PROFILE=flowcat DYNAMODB_INTEGRATION=1 \
+  node --test server/test/dynamodb.integration.test.mjs
+```
+
+2027-01-01, Node.js 22.24.0 / SDK 3.1200.0 검증 결과:
+
+- 기본 테스트 132개 통과, 실제 AWS 전용 2개는 기본 실행에서 제외. 지연된 로그의 슬롯 충돌·중복 재시도 검사 포함. 빌드 npm run build 통과.
+- 실제 AWS 저장소 통합 테스트 1개 통과: 동시 대소문자 가입, 기존 로그인 형식, 중복 도감·역순 업적, 관리자 취소와 대기 등록 경쟁, TTL 잔존 만료, 비밀번호 변경과 이전 세션 차단, 메시지 격리·저장 중 퇴장, 저장 장애 시 전달 지속, 통계·health.
+- 실제 AWS 이전 리허설 1개 통과: 가상 SQLite의 모든 대상 항목 대조, 같은 입력 재실행 시 추가 적재 0건, 다른 이전 거절, 대상 불일치 탐지, 기존 Binary 비밀번호·세션 로그인, 도감·통계, 스냅샷 바이트 보존.
+- 개발용 flowcat-chat-dev의 TEST#UUID# 키만 사용하고 테스트가 기록한 키를 종료 시 삭제했다. 실제 운영 데이터는 사용하지 않았다.
+
+이 결과가 운영 전환 완료를 뜻하지 않는다. 운영 DB의 스키마·규모, 최종 백업·권한·prod 적재·실제 배포는 [CUTOVER.md](./ops/CUTOVER.md)의 남은 절차다.
 
 ## 참고 자료
 

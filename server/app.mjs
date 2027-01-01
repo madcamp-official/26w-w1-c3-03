@@ -12,10 +12,14 @@ import { createStaticHandler } from "./static.mjs";
 import { withAuth } from "./auth.mjs";
 
 // 생성과 실행을 분리해서 테스트마다 독립적인 서버를 만들 수 있게 한다.
-export function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT_DB_PATH, logger = console, staticDir } = {}) {
+export async function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT_DB_PATH,
+  driver = process.env.DB_DRIVER ?? "sqlite", storageOptions = {}, logger = console, staticDir } = {}) {
   const state = createState();
   const health = createHealth();
-  const store = createChatStore({ databasePath, logger, onFailure: health.record });
+  if (!["sqlite","dynamodb"].includes(driver)) throw new Error("DB_DRIVER must be sqlite or dynamodb");
+  const store = driver === "dynamodb"
+    ? await (await import("./db/dynamodb/store.mjs")).createDynamoStore({ ...storageOptions, logger, onFailure:health.record })
+    : createChatStore({ databasePath, logger, onFailure: health.record });
   function activity() {
     const sockets = io.sockets.sockets;
     const games = {};
@@ -35,6 +39,7 @@ export function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT
   }
   // 세션이 종료된 계정의 매칭 대기를 바로 끝낸다. 진행 중인 익명 채팅은 유지한다.
   function cancelWaiting(username) {
+    context.sessionRevision++;
     for (const id of [...state.waitingQueue]) {
       const socket = io.sockets.sockets.get(id);
       if (socket?.data.account === username) socket.disconnect();
@@ -45,11 +50,15 @@ export function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT
 
   // 화면 파일(HTTP)과 Socket.IO가 같은 포트를 사용한다. 개발 중에는 Vite 프록시를 거친다.
   const io = new Server(httpServer);
-  const context = { io, state, store };
+  const context = { io, state, store, sessionRevision: 0 };
 
   io.use(assignClientIdentity);
   // io.close()는 먼저 소켓 연결을 정리하고 HTTP 서버를 닫는다.
-  httpServer.on("close", () => store.close());
+  let storageClosed;
+  const closeStorage = () => storageClosed ??= store.driver === "dynamodb"
+    ? (async () => { await store.drain(); await health.flush(); await store.close(); })()
+    : Promise.resolve(store.close());
+  httpServer.on("close", () => { void closeStorage(); });
 
   io.on("connection", (socket) => {
     state.users.set(socket.id, {
@@ -62,5 +71,8 @@ export function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT
     socket.on("disconnect", () => handleDisconnect(socket, context));
   });
 
-  return { httpServer, io, state, store };
+  return { httpServer, io, state, store, async close() {
+    await new Promise(resolve => io.close(resolve));
+    await closeStorage();
+  } };
 }

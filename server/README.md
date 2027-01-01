@@ -1,8 +1,8 @@
 # A 담당 Socket.IO 채팅 서버
 
-루트 README.md와 CLAUDE.md의 MVP를 기준으로 한 JavaScript + Socket.IO 서버이다. 대기열, 2인 매칭, 메시지 전달·방 종료와 SQLite 대화 저장을 구현했다. 프론트 팀원용 계약은 [API.md](./API.md), DB 설계·실행·실패 정책은 [DB.md](./DB.md)에 있다.
+JavaScript + Socket.IO 서버이다. 대기열, 2인 매칭, 메시지 전달·방 종료, 회원·세션, 도감·업적과 관리자 기능을 제공한다. 프론트 팀원용 계약은 [API.md](./API.md), SQLite 설명은 [DB.md](./DB.md)에 있다.
 
-외부 DB로는 DynamoDB를 준비하고 있다. [DYNAMODB.md](./DYNAMODB.md)에 시드니 리전의 테이블·권한·전환 설계와 생성 템플릿이 있다. 현재는 설계 단계이며 서버의 실제 저장소는 SQLite이다.
+저장소는 `DB_DRIVER=sqlite|dynamodb`로 선택한다. 기본값과 아직 전환하지 않은 운영 서버는 SQLite다. DynamoDB 어댑터·이전 도구와 개발 테이블 검증은 구현했다. [DYNAMODB.md](./DYNAMODB.md)에 설계와 실행 방법, [운영 전환 절차](./ops/CUTOVER.md)에 남은 운영 작업이 있다.
 
 ## 현재 구현 범위
 
@@ -21,7 +21,7 @@
 
 연결 후 `join_queue`를 보내면 `waiting`을 받는다. 두 명이 모이면 `matched`를 받고 `send_message`로 대화할 수 있다. 실제 브라우저 UI와 배포 환경의 검증은 팀원과 진행해야 한다.
 
-현재 연결은 socket.id로 구분하고 DB에는 auth.clientId의 SHA-256 해시를 저장한다. 현재 프론트는 clientId를 보내지 않아 연결별 임시 ID의 해시로 저장된다. 같은 브라우저를 재식별하려면 C가 브라우저에 보관한 UUID를 auth로 전달해야 한다. 프론트 코드와 저장 안내 화면은 수정하지 않았다. 지난 대화 조회 API와 채팅 시간제한은 포함하지 않았다.
+현재 연결은 socket.id로 구분하고 DB에는 auth.clientId의 SHA-256 해시를 저장한다. 익명 대화 참여자에 회원 ID를 추가하지 않는다. 방의 시간과 게임 중 정지·재개는 chatClock.mjs가 처리한다. 지난 대화 조회 API는 제공하지 않는다.
 
 ## 파일 구조와 읽는 순서
 
@@ -32,9 +32,11 @@ server/
 ├─ state.mjs                서버 상태와 자료구조
 ├─ identity.mjs             auth.clientId 검증과 SHA-256 해시
 ├─ db/
-│  ├─ schema.sql            세 테이블, 외래키·인덱스·트리거
+│  ├─ schema.sql            SQLite 테이블·외래키·인덱스·트리거
 │  ├─ store.mjs             SQLite 초기화·저장·실패 처리
-│  └─ init.mjs              DB만 생성하는 실행 파일
+│  ├─ init.mjs              SQLite만 생성하는 실행 파일
+│  ├─ accounts.mjs          인증 저장소 인터페이스
+│  └─ dynamodb/             SDK 클라이언트, 인증·진행도·관리자·채팅, 이전 도구
 ├─ handlers/
 │  ├─ queue.mjs             join_queue / leave_queue
 │  ├─ chat.mjs              send_message / leave_room
@@ -54,7 +56,7 @@ server/
 └─ README.md
 ```
 
-루트 package.json, client/, mock-server/, 기존 backend/는 수정하지 않는다. 서버는 루트 package.json에 이미 선언된 의존성을 사용하므로 server/package.json을 추가하지 않는다.
+루트 package.json과 client/는 이 변경에서 직접 수정하지 않았다. 기존 HTTP·Socket.IO 의존성은 루트에, AWS SDK는 server/package.json과 lockfile에 둔다. 자동 배포 담당자는 서버 의존성 설치도 배포 과정에 포함해야 한다.
 
 ## 실행 방법
 
@@ -63,6 +65,7 @@ Windows에서 WSL을 열고 프로젝트 루트로 이동한다. 아래 명령�
 ```bash
 source ~/.nvm/nvm.sh
 npm ci
+npm ci --prefix server
 node server/index.mjs
 ```
 
@@ -74,7 +77,7 @@ node server/index.mjs
 DB_PATH=./server/data/dev.sqlite node server/index.mjs
 ```
 
-Node.js 내장 node:sqlite를 사용하므로 추가 npm 패키지는 없다. 현재 WSL의 Node.js 26.15.1에서 검증했다. Node.js 22.12에서는 SQLite 모듈 활성화를 위해 실행·테스트 명령의 node 다음에 `--experimental-sqlite`를 붙여야 한다. 환경변수 파일을 사용하려면 `node --env-file=server/.env server/index.mjs`처럼 명시한다.
+Node.js 22.16 이상인 22.x 또는 24 이상을 사용한다. SQLite에는 내장 node:sqlite를 사용한다. server/index.mjs와 관리자 CLI는 server/.env가 있으면 읽으며 이미 설정된 환경변수를 우선한다. DynamoDB 실행·이전 방법은 [DYNAMODB.md](./DYNAMODB.md)의 14절을 따른다.
 
 ```bash
 PORT=3001 node server/index.mjs
@@ -88,13 +91,13 @@ node --watch server/index.mjs
 
 프론트는 다른 터미널에서 `npm run dev:client`로 실행한다. 기존 Vite 설정은 `/socket.io`를 `http://localhost:3000`으로 전달한다. 다른 포트를 사용하면 프록시 대상도 맞아야 하므로 C와 조율한다.
 
-루트의 `npm run dev`는 mock 서버까지 실행한다. 실제 서버와 mock 서버를 같은 포트에서 동시에 실행하지 않는다. 실행 명령이나 배포 설정의 변경은 담당자 C와 조율한다. 빌드된 프론트 파일을 제공하는 기능은 현재 구현하지 않았다.
+루트의 `npm run dev`는 mock 서버까지 실행한다. 실제 서버와 mock 서버를 같은 포트에서 동시에 실행하지 않는다. 실행 명령이나 배포 설정의 변경은 담당자 C와 조율한다. 운영 서버는 client/dist의 빌드 결과도 제공한다.
 
 ## 개념과 설계
 
 - `httpServer`는 HTTP 요청을 받고 `io`는 같은 서버에서 Socket.IO 연결을 처리한다.
 - 서버의 `connection` 콜백에 전달되는 `socket`은 브라우저 연결 하나를 나타낸다.
-- `createChatServer()`는 서버를 만들기만 하고 포트는 열지 않는다. 실제 실행은 index.mjs가 담당한다.
+- `await createChatServer()`는 저장소를 준비하고 서버를 만들며 포트는 열지 않는다. 실제 실행은 index.mjs가 담당한다. DynamoDB 설정·SCHEMA 마커 검증이 실패하면 시작하지 않는다.
 - 서버마다 새로운 상태 저장소를 만들므로 테스트 간 사용자가 섞이지 않는다.
 - `users`는 `socket.id -> { status, roomId }` 형식의 Map이다.
 - 서버 상태는 `idle / waiting / chatting`이다. 상대가 나갔을 때 프론트가 보여주는 `ended`와 구분한다.

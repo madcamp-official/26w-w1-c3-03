@@ -26,8 +26,24 @@ export function clientAddress(req) {
 export function createHealth() {
   let db;
   const pending = [];
+  let flushing;
+  function flushDynamo() {
+    if (flushing) return flushing;
+    flushing = (async () => {
+      try {
+        while (pending.length) {
+          const event = pending[0];
+          await db.recordServer(event);
+          const index = pending.indexOf(event);
+          if (index >= 0) pending.splice(index, 1);
+        }
+      } catch { /* 저장 실패를 다시 기록하지 않는다. */ }
+    })().finally(() => { flushing = undefined; });
+    return flushing;
+  }
   function flush() {
     if (!db || !pending.length) return;
+    if (db.driver === "dynamodb") return flushDynamo();
     try {
       const insert = db.prepare("INSERT INTO server_events(created_at,area,operation,code) VALUES(?,?,?,?)");
       while (pending.length) {
@@ -44,10 +60,12 @@ export function createHealth() {
     if (pending.length === 1) flush();
   }
   return {
+    flush,
     attach(database) { db = database; flush(); },
     record,
     ready() {
       if (!db) return false;
+      if (db.driver === "dynamodb") return db.probe();
       try {
         db.prepare("SELECT 1 FROM accounts LIMIT 1").get();
         return true;
@@ -57,6 +75,12 @@ export function createHealth() {
       }
     },
     snapshot(req) {
+      if (db?.driver === "dynamodb") return (async () => {
+        await flush();
+        const saved = await db.healthSnapshot();
+        return { ...saved, rss:process.memoryUsage().rss, forwarded:clientAddress(req).forwarded,
+          unsaved:pending.length, failures:pending.slice().reverse().concat(saved.failures).slice(0,100) };
+      })();
       flush();
       let saved = [];
       try {

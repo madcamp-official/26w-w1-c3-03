@@ -44,7 +44,9 @@ export function createRoom(firstSocket, secondSocket, context, againId) {
   }
 
   // 방과 두 참여자는 하나의 트랜잭션으로 저장한다. 실패해도 실시간 방은 유지한다.
-  room.databaseRecord = store.saveRoom(room);
+  if (store.driver === "dynamodb") {
+    room.persistence = store.track(store.saveRoom(room).then(record => { room.databaseRecord = record; }));
+  } else room.databaseRecord = store.saveRoom(room);
 
   // 양쪽 상태를 먼저 확정한 뒤 각자 기준의 별명을 전달한다.
   sockets.forEach((socket, index) => {
@@ -77,7 +79,10 @@ function finishRoom(room, context, leavingId) {
   room.clock.stop();
   const now = Date.now();
   const expired = !leavingId || now >= room.expiresAt;
-  store.endRoom(room, expired ? room.expiresAt : Math.max(room.startedAt, now));
+  const endedAt = expired ? room.expiresAt : Math.max(room.startedAt, now);
+  if (store.driver === "dynamodb") {
+    room.persistence = store.track(room.persistence.then(() => store.endRoom(room, endedAt, expired ? "EXPIRED" : "CLOSED")));
+  } else store.endRoom(room, endedAt);
   state.rooms.delete(room.id);
   for (const member of room.participants) {
     const memberUser = state.users.get(member.socketId);

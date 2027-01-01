@@ -16,7 +16,7 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 | POST /api/auth/logout | 200, 세션과 쿠키 삭제 |
 | POST /api/auth/album | 로그인 세션과 owner가 일치할 때 도감을 동기화하고 entries를 반환 |
 
-도감은 로그인 전에는 브라우저의 `catline.album.v1`, 로그인 후에는 계정별 SQLite에 저장한다.
+도감은 로그인 전에는 브라우저의 `catline.album.v1`, 로그인 후에는 선택한 DB(SQLite 또는 DynamoDB)에 계정별로 저장한다. 저장소 변경에 따른 HTTP·Socket.IO 요청 형식 변경은 없다.
 `action: "load"`는 도감 순서대로 정렬한 guest 배열을 받는다. 각 칸은 null 또는
 `{ first, count, unread }`다. 같은 기록의 재전송은 한 번만 합산한다.
 중복된 고양이는 최초 만남 중 이른 날짜와 계정의 기존 읽음 상태를 유지한다.

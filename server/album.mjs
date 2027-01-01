@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import catalog from "./catalog.json" with { type: "json" };
 
-export function syncAlbum(db, username, { action, cat, guest, requestId }) {
+export function syncAlbum(db, username, { action, cat, guest, requestId }, session) {
+  if (db?.driver === "dynamodb") return db.syncAlbum(username, { action, cat, guest, requestId }, session);
   const size = catalog.cats.length;
   const add = db.prepare(`
     INSERT INTO cat_album (username, cat, first_met, encounters, unread) VALUES (?, ?, ?, ?, ?)

@@ -2,6 +2,7 @@ import { publicTitle } from "../achievements.mjs";
 import { USER_STATUS } from "../state.mjs";
 import { closeRoom } from "../services/rooms.mjs";
 import catalog from "../catalog.json" with { type: "json" };
+import { randomUUID } from "node:crypto";
 
 const MAX_MESSAGE_LENGTH = 500;
 // 클라이언트는 1초 동안 버튼을 막는다. 전송 지연으로 간격이 줄 수 있어 조금 짧게 잡는다.
@@ -79,6 +80,17 @@ export function registerChatHandlers(socket, context) {
         || partnerUser.roomId !== room.id) return;
 
     const sentAt = Date.now();
+    if (store.driver === "dynamodb") {
+      const record = {id:randomUUID(),seq:room.messageSequence=(room.messageSequence??0)+1};
+      room.persistence = store.track(room.persistence.then(async () => {
+        if (!socket.connected || currentRoom() !== room || !partnerSocket.connected || state.users.get(partner.socketId)?.roomId !== room.id) return;
+        await store.saveMessage(room,socket.id,text,sentAt,record);
+        if (!socket.connected || currentRoom() !== room || !partnerSocket.connected || state.users.get(partner.socketId)?.roomId !== room.id) return;
+        socket.emit("new_message",{sender:"me",text,sentAt});
+        partnerSocket.emit("new_message",{sender:"partner",text,sentAt});
+      }));
+      return;
+    }
     // README 정책: 저장을 시도하되, 실패해도 유효한 메시지는 전달한다.
     store.saveMessage(room, socket.id, text, sentAt);
     socket.emit("new_message", { sender: "me", text, sentAt });

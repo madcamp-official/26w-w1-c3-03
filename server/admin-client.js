@@ -139,7 +139,7 @@ function draw(data) {
     const mib = bytes => (bytes / 1048576).toFixed(1) + " MiB";
     put("healthMode", data.draining ? "배포 준비 중" : "서버 응답 정상");
     put("healthStats", "가동 " + duration(data.uptime * 1000) + " · 메모리 " + mib(data.rss)
-      + " · DB 조회 정상 · DB 크기 " + mib(data.dbBytes));
+      + " · DB 조회 정상 · " + (data.storageType === "dynamodb" ? "DynamoDB" : "DB 크기 " + mib(data.dbBytes)));
     put("healthProxy", "현재 요청의 로그인 제한 기준 · " + (data.forwarded ? "프록시가 전달한 접속 IP" : "직접 연결 IP"));
     put("healthPending", data.unsaved ? "DB에 저장하지 못한 오류 " + data.unsaved + "건은 메모리에 보관 중입니다." : "");
     el("failures").replaceChildren(...data.failures.map(e => row(kst(e.created_at),

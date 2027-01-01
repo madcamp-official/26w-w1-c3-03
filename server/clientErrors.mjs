@@ -51,6 +51,12 @@ export function createErrorCollector(db, record = () => {}) {
         !Number.isInteger(detail.status) || !(detail.status === 0 || detail.status >= 100 && detail.status <= 599) ||
         !Number.isInteger(detail.retries) || detail.retries < 0 || detail.retries > 3)) return end(400);
     try {
+      if (db?.driver === "dynamodb") {
+        await db.clientError({created_at:Date.now(),kind:value.kind,retry:Number(value.retry),build:value.build,
+          browser:browserFamily(req.headers["user-agent"]??""),line:value.line,column_no:value.column,
+          ...(detail ? {operation:detail.operation,status:detail.status,reason:detail.reason,retries:detail.retries} : {})});
+        return end(204);
+      }
       const result = db.prepare(`INSERT INTO client_errors(created_at,kind,retry,build,browser,line,column_no)
         VALUES(?,?,?,?,?,?,?)`).run(Date.now(), value.kind, Number(value.retry), value.build,
           browserFamily(req.headers["user-agent"] ?? ""), value.line, value.column);

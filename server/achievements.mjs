@@ -1,13 +1,14 @@
 import titles from "./titles.json" with { type: "json" };
 
-const secretIds = new Set(["explore", "rapid", "night", "draw", "lucky", "streak", "perfect", "rebound", "buffet"]);
+export const secretIds = new Set(["explore", "rapid", "night", "draw", "lucky", "streak", "perfect", "rebound", "buffet"]);
 export function publicTitle(id) {
   return typeof id === "string" && Object.hasOwn(titles, id) ? titles[id] : undefined;
 }
 
 // Each browser session reports its cumulative counts. Replaying an upload or
 // receiving two batches out of order must not count the same clicks twice.
-export function syncAchievements(db, username, snapshot) {
+export function syncAchievements(db, username, snapshot, session) {
+  if (db?.driver === "dynamodb") return db.syncAchievements(username, snapshot, session);
   const { source, clicks, wins, spins } = snapshot ?? {};
   if (typeof source !== "string" || !/^[0-9a-f]{32}$/.test(source) ||
       ![clicks, wins, spins].every(n => Number.isInteger(n) && n >= 0 && n <= 2147483647)) return null;

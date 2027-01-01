@@ -9,7 +9,8 @@ const pageSize = 20;
 const day = 86400000;
 const korea = 9 * 3600000;
 
-export function updateAdmin(db, actor, action, target, salt, key) {
+export function updateAdmin(db, actor, action, target, salt, key, session) {
+  if (db?.driver === "dynamodb") return db.updateAdmin(actor, action, target, salt, key, session);
   db.exec("BEGIN IMMEDIATE");
   try {
     if (action === "password") {
@@ -90,7 +91,7 @@ export function cachedReport(db, now, days) {
   return entry;
 }
 
-export function serveAdmin({ db, req, res, action, send, getActivity, actor, health }) {
+export async function serveAdmin({ db, req, res, action, send, getActivity, actor, health }) {
   if (action === "admin") {
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
@@ -102,35 +103,37 @@ export function serveAdmin({ db, req, res, action, send, getActivity, actor, hea
   }
   const params = new URL(req.url, "http://localhost").searchParams;
   const now = Date.now();
-  const total = db.prepare("SELECT count(*) n FROM accounts").get().n;
+  const directory = db?.driver === "dynamodb" ? await db.adminMembers(now) : null;
+  const total = directory ? directory.length : db.prepare("SELECT count(*) n FROM accounts").get().n;
   const activity = getActivity();
   if (action === "admin/stats") {
-    const list = members(db, params, now);
+    const list = directory ? db.memberPage(directory, params) : members(db, params, now);
     if (!list) return send(400, { error: "검색 조건을 확인해 주세요." });
     const { online, waiting, rooms } = activity;
     return send(200, { online, waiting, rooms, total, ...list,
       members: list.members.map(({username, admin}) => ({username, admin})) });
   }
   const data = { ...activity, total, actor, now, uptime: Math.floor(process.uptime()),
-    sessions: db.prepare("SELECT count(*) n FROM sessions WHERE expires_at>?").get(now).n };
+    sessions: directory ? directory.reduce((sum, row) => sum + row.sessions, 0) : db.prepare("SELECT count(*) n FROM sessions WHERE expires_at>?").get(now).n };
   switch (params.get("view") ?? "overview") {
     case "overview": {
       const days = Number(params.get("days") ?? 7);
       if (![7, 14, 30].includes(days)) return send(400, {error:"기간을 확인하세요."});
-      const { series, hours, reportAt } = cachedReport(db, now, days);
+      const { series, hours, reportAt } = directory ? await db.report(now, days) : cachedReport(db, now, days);
       Object.assign(data, { series, hours, reportAt });
       break;
     }
     case "members": {
-      const list = members(db, params, now);
+      const list = directory ? db.memberPage(directory, params) : members(db, params, now);
       if (!list) return send(400, {error:"검색 조건을 확인하세요."});
       Object.assign(data, list);
       break;
     }
     case "health":
-      Object.assign(data, health.snapshot(req));
+      Object.assign(data, await health.snapshot(req));
       break;
     case "errors":
+      if (directory) { Object.assign(data, await db.adminErrors(now)); break; }
       data.errors = db.prepare(`SELECT created_at, kind, retry, build, browser, line, column_no,
           operation, status, reason, retries
         FROM client_errors LEFT JOIN album_error_details ON error_id = id WHERE created_at >= ? ORDER BY id DESC LIMIT 100`).all(now - 7 * day);
@@ -138,6 +141,7 @@ export function serveAdmin({ db, req, res, action, send, getActivity, actor, hea
         WHERE created_at >= ? GROUP BY kind ORDER BY n DESC`).all(now - day);
       break;
     case "security":
+      if (directory) { data.events = await db.adminEvents(); break; }
       data.events = db.prepare("SELECT created_at, actor, action, target FROM admin_events ORDER BY id DESC LIMIT 50").all();
       break;
     default: return send(400, {error:"잘못된 화면입니다."});

@@ -1,5 +1,7 @@
 # SQLite 대화 저장
 
+이 문서는 SQLite 드라이버 설명이다. DynamoDB 드라이버·기존 데이터 이전·운영 전환은 [DYNAMODB.md](./DYNAMODB.md)를 참고한다. `DB_DRIVER`의 기본값은 sqlite이며 운영 전환은 별도 절차다.
+
 루트 README.md의 rooms / participants / messages 구조와 저장 실패 시 채팅을 계속한다는 정책을 구현했다. 저장된 대화의 조회 API와 화면, 보관 기간은 아직 구현하거나 확정하지 않는다.
 
 ## 기능과 목적
