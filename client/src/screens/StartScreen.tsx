@@ -3,7 +3,7 @@ import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
 import { AlbumButton, AlbumScreen, type useAlbum } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 function InlineDots() {
   return <span className="inline-dots" aria-hidden="true"><i /><i /><i /></span>;
@@ -23,6 +23,35 @@ type StartScreenProps = {
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
   const [screen, setScreen] = useState<"home" | "album" | "account" | "lunch">("home");
   const [dismissed, setDismissed] = useState(false);
+  const [username, setUsername] = useState<string | null>(null);
+  const [accountError, setAccountError] = useState("");
+  useEffect(() => {
+    if (screen !== "home") return;
+    const controller = new AbortController();
+    fetch("/api/auth/me", { signal: controller.signal })
+      .then(response => response.json())
+      .then(data => {
+        setUsername(data.username ?? null);
+        setAccountError(data.error ?? "");
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAccountError("로그인 상태를 확인할 수 없어요.");
+      });
+    return () => controller.abort();
+  }, [screen]);
+  async function openAccount() {
+    if (!username) return setScreen("account");
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+      });
+      if (!response.ok) throw new Error();
+      setUsername(null);
+      setAccountError("");
+    } catch {
+      setAccountError("로그아웃하지 못했어요. 다시 시도해 주세요.");
+    }
+  }
   useScreenBack(screen === "home" && (!notice || dismissed) ? null : undefined);
   const [showHint, setHint] = useState(() => {
     try { return !localStorage.getItem("catline.played"); } catch { return true; }
@@ -41,7 +70,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     start={() => { setScreen("home"); onStart(); }} />;
   return <main className="page home">
     <header className="mast"><b>flow cat</b>
-      <button className="account-open" disabled={joining} onClick={() => setScreen("account")}>로그인</button>
+      <button className="account-open" disabled={joining} onClick={openAccount}>{username ? "로그아웃" : "로그인"}</button>
       <AlbumButton album={album} disabled={joining} open={() => setScreen("album")} />
     </header>
     <div className="logo"><h1>몰입 냥이</h1><p className="pen">{showHint ? "나를 눌러 봐! ↘" : "저쪽엔 누가 있을까?"}</p></div>
@@ -55,7 +84,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <button className="primary" onClick={onStart} disabled={joining}>
       {joining ? <>연결 중<InlineDots /></> : "랜덤으로 연결하기　→"}
     </button>
-    <small role="status">{notice || "로그인 없이 시작해요. 대화는 서버에 저장돼요."}</small>
+    <small role="status">{notice || accountError || (username ? `${username}님 · 대화는 서버에 저장돼요.` : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
   </main>;
 }
 

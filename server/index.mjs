@@ -1,4 +1,5 @@
 import { createChatServer } from "./app.mjs";
+import { watchDeployment } from "./services/deployment.mjs";
 
 // 루트 package.json을 바꾸지 않고 node server/index.mjs로 실행한다.
 const rawPort = process.env.PORT ?? "3000";
@@ -8,7 +9,9 @@ if (!/^\d+$/.test(rawPort) || !Number.isInteger(port) || port < 1 || port > 6553
   console.error("PORT는 1~65535 사이의 정수여야 합니다.");
   process.exitCode = 1;
 } else {
-  const { httpServer, io, store } = createChatServer();
+  const app = createChatServer();
+  const { httpServer, io, store } = app;
+  watchDeployment(app);
 
   httpServer.on("error", (error) => {
     console.error("서버 실행 실패:", error.code ?? error.message);

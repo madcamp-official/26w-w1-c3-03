@@ -39,6 +39,13 @@ export function useChat() {
   const clockRef = useRef(clock);
   const preference = useRef(0);
   const joiningRef = useRef(false); // 시작을 누른 뒤 waiting을 받을 때까지 true
+  const retryTimer = useRef<number | undefined>(undefined);
+  const retryUntil = useRef(0);
+
+  function stopRetry() {
+    window.clearTimeout(retryTimer.current);
+    retryUntil.current = 0;
+  }
 
   function syncClock(remainingMs: number, runningSince: number) {
     clockRef.current = { remainingMs, runningSince };
@@ -66,19 +73,35 @@ export function useChat() {
       if (joiningRef.current) socket.emit("join_queue", { cat: preference.current });
     }
 
-    function onConnectError() {
-      changeJoining(false);
-      setNotice("서버에 연결하지 못했어요. 다시 시도해 주세요.");
+    function retryQueue() {
+      if (!joiningRef.current && statusRef.current !== "waiting") return;
+      changeJoining(true);
+      window.clearTimeout(retryTimer.current);
+      retryUntil.current ||= Date.now() + 30000;
+      if (Date.now() >= retryUntil.current) {
+        stopRetry();
+        changeJoining(false);
+        changeStatus("home");
+        setNotice("서버에 연결하지 못했어요. 다시 시도해 주세요.");
+        return;
+      }
+      retryTimer.current = window.setTimeout(() => {
+        if (joiningRef.current) socket.connect();
+      }, 1500);
     }
 
     function onDisconnect() {
-      changeJoining(false);
-      changeStatus("home");
-      setNotice("연결이 끊겼어요. 다시 시작해 주세요.");
+      if (joiningRef.current || statusRef.current === "waiting") return retryQueue();
+      // 홈과 결과 화면에는 유지해야 할 소켓 상태가 없다.
+      if (statusRef.current !== "chatting") return;
+      setElapsedMs(elapsed());
+      changeStatus("ended");
+      setNotice("서버 연결이 끊겨 이전 대화를 이어갈 수 없어요.");
     }
 
     function onWaiting() {
       if (!joiningRef.current) return;
+      stopRetry();
       changeJoining(false);
       changeStatus("waiting");
     }
@@ -145,7 +168,7 @@ export function useChat() {
     socket.on("typing", onTyping);
     socket.on("topic_changed", onTopic);
     socket.on("connect", onConnect);
-    socket.on("connect_error", onConnectError);
+    socket.on("connect_error", retryQueue);
     socket.on("disconnect", onDisconnect);
     socket.on("waiting", onWaiting);
     socket.on("matched", onMatched);
@@ -154,12 +177,13 @@ export function useChat() {
     socket.on("partner_left", onPartnerLeft);
 
     return () => {
+      stopRetry();
       window.clearTimeout(timeout);
       socket.off("game_state", onGame);
       socket.off("typing", onTyping);
       socket.off("topic_changed", onTopic);
       socket.off("connect", onConnect);
-      socket.off("connect_error", onConnectError);
+      socket.off("connect_error", retryQueue);
       socket.off("disconnect", onDisconnect);
       socket.off("waiting", onWaiting);
       socket.off("matched", onMatched);
@@ -183,6 +207,7 @@ export function useChat() {
 
   function cancel() {
     if (statusRef.current !== "waiting" && !joiningRef.current) return;
+    stopRetry();
     changeJoining(false);
     if (socket.connected) socket.emit("leave_queue");
     else socket.disconnect();
@@ -206,6 +231,8 @@ export function useChat() {
 
   function goHome() {
     if (statusRef.current !== "ended") return;
+    stopRetry();
+    setNotice("");
     // 새 상대 찾기를 누른 직후라면 대기열 등록도 취소한다.
     if (joiningRef.current) {
       socket.emit("leave_queue");

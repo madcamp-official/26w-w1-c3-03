@@ -3,13 +3,16 @@
 @import "@fontsource/jua/400.css";
 @import "@fontsource/fredoka/latin-700.css";
 @import "@fontsource-variable/noto-sans-kr";
+@import "./fonts/ui.css";
 
 :root {
   --green: #deefac;
   --paper: #fffef5;
   --ink: #191b15;
   --muted: #545b49;
-  font: 500 15px/1.4 "Noto Sans KR Variable", sans-serif;
+  font: 500 15px/1.4 "Noto Sans KR Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   color: var(--ink);
   letter-spacing: -.35px;
   background: #eae9e4;
@@ -69,7 +72,7 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 .page h1, dialog h2 { font: 400 clamp(26px,4cqh,34px)/1.4 Jua,sans-serif; }
 .home .mast { align-items: center; }
 .home .logo { padding-block: 1cqh; }
-.logo h1 { font: 400 min(9.25cqh,18cqw)/1.45 "Bagel Fat One",sans-serif; letter-spacing: -1.5px; }
+.logo h1 { font: 400 min(9.25cqh,18cqw)/1.45 "Bagel Fat One",sans-serif; letter-spacing: .02em; }
 .pen { font: 700 24px/1.25 Gaegu,sans-serif; }
 .logo .pen { transform: rotate(4deg); margin-top: .8cqh; }
 .home, .waiting { padding-inline: 0; }

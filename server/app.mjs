@@ -7,12 +7,13 @@ import { handleDisconnect } from "./handlers/disconnect.mjs";
 import { createChatStore, DEFAULT_DB_PATH } from "./db/store.mjs";
 import { assignClientIdentity } from "./identity.mjs";
 import { createStaticHandler } from "./static.mjs";
+import { withAuth } from "./auth.mjs";
 
 // 생성과 실행을 분리해서 테스트마다 독립적인 서버를 만들 수 있게 한다.
 export function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT_DB_PATH, logger = console, staticDir } = {}) {
   const state = createState();
   const store = createChatStore({ databasePath, logger });
-  const httpServer = createServer(createStaticHandler(staticDir));
+  const httpServer = createServer(withAuth(store.database, createStaticHandler(staticDir)));
 
   // 화면 파일(HTTP)과 Socket.IO가 같은 포트를 사용한다. 개발 중에는 Vite 프록시를 거친다.
   const io = new Server(httpServer);

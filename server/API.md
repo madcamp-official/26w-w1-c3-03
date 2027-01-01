@@ -1,8 +1,25 @@
-# Campfire Socket.IO API
+# Campfire API
 
 프론트엔드 B·C와 백엔드 A가 공유할 실시간 API 명세이다. 기준 계약은 `CLAUDE.md`와 `client/src/types.ts`이며 기존 이벤트 이름과 데이터 형식을 유지한다.
 
 이 문서의 매칭·메시지·퇴장 기능은 실제 서버에 구현되어 있다. 테스트는 프로젝트 루트에서 `node --test server/test/*.test.mjs`로 실행한다.
+
+## 계정 HTTP API
+
+POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로그인에는 `{"username":"cat_12","password":"example-password"}` 형식으로 보낸다. 아이디는 영문, 숫자, 밑줄 4~20자로 대소문자를 구분하지 않는다. 비밀번호는 8~128자다.
+
+| 요청 | 성공 시 동작 |
+|---|---|
+| POST /api/auth/signup | 201, 아이디 반환. 가입 후 별도로 로그인한다. |
+| POST /api/auth/login | 200, 아이디 반환 및 7일간 유효한 HttpOnly 세션 쿠키 발급 |
+| GET /api/auth/me | 200, `{"username":"cat_12"}` 또는 비로그인 시 `{"username":null}` |
+| POST /api/auth/logout | 200, 세션과 쿠키 삭제 |
+
+오류는 `{"error":"안내 문구"}` 형식이다. 입력 오류는 400, 인증 실패는 401, 아이디 중복은 409, 요청 제한은 429다.
+
+`npm start`와 `npm run dev`는 기본적으로 같은 SQLite 파일(`server/data/campfire.sqlite`)에 계정과 세션을 저장한다. 서버를 재시작해도 계정과 만료 전 세션이 유지된다. 개발용 DB를 분리하려면 `DB_PATH` 환경 변수로 다른 파일을 지정한다. 모의 서버는 채팅 기록을 저장하지 않는다.
+
+운영 환경에서는 HTTPS를 사용하고 TLS 종료 프록시에서 `X-Forwarded-Proto`를 설정한다. 요청 제한은 서버에 직접 연결한 IP를 기준으로 하므로 프록시 뒤에서는 여러 사용자가 한도를 공유한다.
 
 ## 채팅방 미니게임
 
@@ -35,7 +52,7 @@
 | 클라이언트 | `socket.io-client` |
 | 연결 시작 | 사용자가 대화 시작을 눌렀을 때 `socket.connect()` |
 | 클라이언트 설정 | `autoConnect: false`, `reconnection: false` |
-| 인증 | 로그인 없음. 현재 소켓 연결을 사용자로 구분 |
+| 인증 | 로그인 선택 사항. 채팅은 현재 소켓 연결을 사용자로 구분 |
 
 프론트는 기존 Vite 프록시를 통해 `io({ autoConnect: false, reconnection: false })`로 연결한다. 아래 이벤트는 HTTP URL이 아니라 Socket.IO 이벤트이다. 채팅용 REST 엔드포인트는 제공하지 않는다. `GET /`는 실행 확인용 텍스트 `Campfire server`만 반환한다.
 
@@ -213,7 +230,9 @@ socket.on("partner_left", () => {
 
 Socket.IO 자체도 연결 해제 시 해당 소켓의 방 가입을 해제한다. 서버는 여기에 더해 서비스의 방·사용자 상태를 정리하고 상대에게 알린다. [Socket.IO 방 문서](https://socket.io/docs/v4/rooms/)
 
-클라이언트는 `reconnection: false`로 자동 재연결을 끈다. 다시 시작할 때 연결하고 `connect`를 받은 뒤 `join_queue`를 보낸다. 기존 방 복구나 대화 기록 복구는 제공하지 않는다.
+클라이언트는 매칭 요청 중이거나 대기 중일 때만 약 30초간 재연결을 시도한다. 다시 연결되면 기존 고양이 선택으로 `join_queue`를 보낸다. 대기 취소 시 재시도도 중단한다. 홈과 결과 화면은 연결 해제의 영향을 받지 않는다. 대화 중 연결이 끊기면 종료 화면을 표시하며 기존 방을 복구하지 않는다.
+
+자동 배포는 직전 성공 커밋과 비교해 서버와 패키지 파일에 변경이 없고 서버가 응답하면 재시작을 생략한다. 서버 재시작이 필요하면 프로젝트 루트의 `.campfire-drain` 파일을 통해 새 매칭을 보류하고 기존 방 종료를 최대 150초 기다린다. 배포 신호가 사라지거나 20초 이상 갱신되지 않으면 매칭을 재개한다.
 
 ## 최소 사용 예시
 
