@@ -73,12 +73,12 @@ export function RoundSummary({ game }: { game: BalanceGame }) {
   </span>;
 }
 
-function NextRound({ game, play }: { game: BalanceGame; play: Props["chat"]["play"] }) {
+function RoundCountdown({ game }: { game: BalanceGame }) {
   const seconds = useSecondsLeft(game.advanceAt);
-  return <button disabled={game.ready} onClick={() => play({ action: "next" })}>
-    {game.ready ? "준비 완료" : game.round === game.rounds ? "결과 보기" : "다음 문제"}
-    {game.advanceAt !== undefined && <span> · {seconds}초</span>}
-  </button>;
+  const target = game.round === game.rounds ? "최종 결과" : "다음 문제";
+  return <span className="round-countdown" role="timer">
+    {seconds ? seconds + "초 후 " + target : target + "로 이동 중"}
+  </span>;
 }
 
 function Balance({ game, chat, showMenu, archived }: {
@@ -91,8 +91,6 @@ function Balance({ game, chat, showMenu, archived }: {
   const title = open ? myPick === partnerPick ? "통했다냥!" : "안 통했다냥!"
     : myPick === null ? "마음을 읽어라냥!" : "두근두근하다냥!";
   const hint = over ? "아직 함께 고른 문제가 없어요."
-    : open ? (game.ready ? "나 ✓ 준비 완료" : "나 · 확인 중") + "　" +
-      (game.partnerReady ? "상대 ✓ 준비 완료" : "상대 · 확인 중")
     : myPick !== null ? partnerNickname + "의 선택을 기다려요."
     : partnerPicked ? partnerNickname + "님은 벌써 골랐어요." : partnerNickname + "님은 뭘 고를까요?";
   return <section className="game-panel match-board">
@@ -104,14 +102,14 @@ function Balance({ game, chat, showMenu, archived }: {
         {open && <small>{[myPick === i && "나", partnerPick === i && partnerNickname].filter(Boolean).join(" · ")}</small>}
       </button>)}
     </div>}
-    {(!over || !game.answered) && <p role="status">{hint}</p>}
+    {(over ? !game.answered : !open) && <p role="status">{hint}</p>}
     {!archived && <div className="game-actions">
       {over ? <>
         <button onClick={showMenu}>게임 선택</button>
         <button onClick={() => play({ action: "invite", kind: "balance" })}>한 판 더</button>
       </> : <>
         <button onClick={() => play({ action: "resign" })}>그만하기</button>
-        {open ? <NextRound game={game} play={play} /> : <button disabled>선택 대기 중</button>}
+        {open ? <RoundCountdown game={game} /> : <button disabled>선택 대기 중</button>}
       </>}
     </div>}
   </section>;
