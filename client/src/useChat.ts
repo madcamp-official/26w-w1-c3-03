@@ -2,19 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { socket } from "./socket";
 import {
   MAX_MESSAGE_LENGTH,
-  type ChatTimer,
-  type GameState,
   type MatchInfo,
+  type Game,
+  type GameAction,
   type Message,
   type Status,
   type Topic,
 } from "./types";
 
 import catalog from "../../server/catalog.json";
-// 게임이 열려 있는 시간은 빼고 센다.
 const CHAT_DURATION = catalog.chatSeconds * 1000;
-// 상대의 타이머가 조금 먼저 끝나 partner_left가 와도 시간 종료로 본다.
-const TIMEOUT_TOLERANCE = 2_000;
 
 const initialTopic: Topic = { round: 0, choice: 0, start: 0, revision: 0 };
 
@@ -23,11 +20,11 @@ export function useChat() {
   const [joining, setJoining] = useState(false);
   const [notice, setNotice] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
+  const [game, setGame] = useState<Game>({ phase: "idle", revision: 0 });
   const [topics, setTopics] = useState([initialTopic]);
   const [typing, setTyping] = useState(false);
-  // deadline에 대화를 끝낸다. 게임 중에는 pausedAt에 멈춘 시각을 두고, 닫으면 멈춘 만큼 미룬다.
-  const [timer, setTimer] = useState<ChatTimer>({ deadline: 0, pausedAt: null });
-  const [endedAt, setEndedAt] = useState(0);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [clock, setClock] = useState({ remainingMs: CHAT_DURATION, runningSince: 0 });
   const [timedOut, setTimedOut] = useState(false);
   const [match, setMatch] = useState<MatchInfo>({
     startedAt: 0,
@@ -38,18 +35,24 @@ export function useChat() {
   // 이벤트가 연달아 오면 렌더링 전에 다음 이벤트가 처리될 수 있다.
   // 그래서 최신 값은 ref에서 읽고, 화면에는 state로 보여준다.
   const statusRef = useRef<Status>("home");
-  const timerRef = useRef(timer);
+  const clockRef = useRef(clock);
   const preference = useRef(0);
   const joiningRef = useRef(false); // 시작을 누른 뒤 waiting을 받을 때까지 true
+
+  function syncClock(remainingMs: number, runningSince: number) {
+    clockRef.current = { remainingMs, runningSince };
+    setClock(clockRef.current);
+  }
+
+  function elapsed() {
+    const { remainingMs, runningSince } = clockRef.current;
+    const used = runningSince ? Date.now() - runningSince : 0;
+    return Math.min(CHAT_DURATION, CHAT_DURATION - remainingMs + used);
+  }
 
   function changeStatus(next: Status) {
     statusRef.current = next;
     setStatus(next);
-  }
-
-  function changeTimer(next: ChatTimer) {
-    timerRef.current = next;
-    setTimer(next);
   }
 
   function changeJoining(next: boolean) {
@@ -89,12 +92,13 @@ export function useChat() {
       }
       // 휴대폰 시계가 서버와 다르면 대화가 일찍 끝날 수 있어 받은 시각부터 센다.
       const startedAt = Date.now();
+      syncClock(CHAT_DURATION, startedAt);
       setMatch({ ...data, startedAt });
-      changeTimer({ deadline: startedAt + CHAT_DURATION, pausedAt: null });
       setTimedOut(false);
       setTopics([initialTopic]);
       onTyping(false);
       setMessages([]);
+      setGame({ phase: "idle", revision: 0 });
       changeStatus("chatting");
     }
 
@@ -104,22 +108,23 @@ export function useChat() {
       setMessages((prev) => [...prev, message]);
     }
 
+    function onGame(game: Game, remainingMs: number) {
+      if (statusRef.current !== "chatting") return;
+      syncClock(remainingMs, game.phase === "play" ? 0 : Date.now());
+      setGame(game);
+    }
+
+    // 만료는 서버에서만 결정한다. 수락 직전의 로컬 타이머가 방을 닫지 않도록 한다.
     function onExpired() {
       if (statusRef.current !== "chatting") return;
       setTimedOut(true);
-      setEndedAt(timerRef.current.deadline);
+      setElapsedMs(CHAT_DURATION);
       changeStatus("ended");
     }
 
     function onPartnerLeft() {
       if (statusRef.current !== "chatting") return;
-      const { deadline, pausedAt } = timerRef.current;
-      if (pausedAt === null && Date.now() >= deadline - TIMEOUT_TOLERANCE) {
-        setTimedOut(true);
-        setEndedAt(deadline);
-      } else {
-        setEndedAt(Date.now());
-      }
+      setElapsedMs(elapsed());
       changeStatus("ended");
     }
 
@@ -135,18 +140,7 @@ export function useChat() {
       }
     }
 
-    // 게임 자체는 useGame이 맡고, 여기서는 대화 시간만 멈추거나 이어 간다.
-    function onGameState(game: GameState | null) {
-      if (statusRef.current !== "chatting") return;
-      const { deadline, pausedAt } = timerRef.current;
-      if (game && pausedAt === null) {
-        changeTimer({ deadline, pausedAt: Date.now() });
-      } else if (!game && pausedAt !== null) {
-        changeTimer({ deadline: deadline + Date.now() - pausedAt, pausedAt: null });
-      }
-    }
-
-    socket.on("game_state", onGameState);
+    socket.on("game_state", onGame);
     socket.on("typing", onTyping);
     socket.on("topic_changed", onTopic);
     socket.on("connect", onConnect);
@@ -160,7 +154,7 @@ export function useChat() {
 
     return () => {
       window.clearTimeout(timeout);
-      socket.off("game_state", onGameState);
+      socket.off("game_state", onGame);
       socket.off("typing", onTyping);
       socket.off("topic_changed", onTopic);
       socket.off("connect", onConnect);
@@ -174,34 +168,6 @@ export function useChat() {
       socket.disconnect();
     };
   }, []);
-
-  // 2분이 지나면 방에서 나가고 대화를 끝낸다. 게임 중에는 끝내지 않는다.
-  useEffect(() => {
-    if (status !== "chatting" || timer.pausedAt !== null) return;
-    const end = timer.deadline;
-    let timeout: number;
-    // 탭이 숨겨져 타이머가 늦게 실행돼도 실제 경과 시간으로 확인한다.
-    function check() {
-      window.clearTimeout(timeout);
-      // 다시 그리기 전에 게임이 열렸을 수 있어 최신 값을 확인한다.
-      if (statusRef.current !== "chatting" || timerRef.current.pausedAt !== null) return;
-      const remaining = end - Date.now();
-      if (remaining > 0) {
-        timeout = window.setTimeout(check, remaining);
-        return;
-      }
-      socket.emit("leave_room");
-      setTimedOut(true);
-      setEndedAt(end);
-      changeStatus("ended");
-    }
-    check();
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      window.clearTimeout(timeout);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [status, timer]);
 
   // "대화 시작"과 "새 상대 찾기"가 함께 쓴다.
   function start(cat: number) {
@@ -232,7 +198,7 @@ export function useChat() {
 
   function leave() {
     if (statusRef.current !== "chatting") return;
-    setEndedAt(Date.now());
+    setElapsedMs(elapsed());
     socket.emit("leave_room");
     changeStatus("home");
   }
@@ -252,9 +218,15 @@ export function useChat() {
     joining,
     notice,
     messages,
+    game,
+    play: (action: GameAction) => {
+      if (statusRef.current === "chatting" && socket.connected) {
+        socket.emit("game_action", { ...action, revision: game.revision });
+      }
+    },
     ...match,
-    timer,
-    endedAt,
+    elapsedMs,
+    clock,
     timedOut,
     typing,
     topics,

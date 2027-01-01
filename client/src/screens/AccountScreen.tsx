@@ -1,6 +1,6 @@
 import { useScreenBack } from "../useScreenBack";
 import { useState, type FormEvent } from "react";
-import { CatArt } from "../Cats";
+import { Cat } from "../Cats";
 import "./account.css";
 
 export function AccountScreen({ home }: { home: () => void }) {
@@ -37,7 +37,7 @@ export function AccountScreen({ home }: { home: () => void }) {
     <form id="account-form" key={title} onSubmit={submit} onInput={() => setNotice("")} autoComplete="off">
       <div className="account-hero">
         <div><p className="pen">{signup ? "처음 왔냥?" : "다시 왔냥?"}</p><h1>{title}</h1></div>
-        <div className="account-cat"><CatArt expression={signup ? 2 : 3} /></div>
+        <Cat variant="account-cat" expression={signup ? 2 : 3} />
       </div>
       <label htmlFor="email">이메일</label>
       <input id="email" type="email" autoCapitalize="none" required placeholder="name@example.com" />

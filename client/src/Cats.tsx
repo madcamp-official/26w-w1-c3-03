@@ -64,14 +64,14 @@ const leftReactions = [
 ] as const;
 const rightReactions = ["heart", "notes", "fish", "question"] as const;
 
-function useCatReaction<T>(choices: readonly T[]) {
-  const previous = useRef(-1);
-  const [reaction, setReaction] = useState<T | null>(null);
+function useCatReaction<T>(choices: readonly T[], duration = 900, greet = false) {
+  const previous = useRef(greet ? 0 : -1);
+  const [reaction, setReaction] = useState<T | null>(greet ? choices[0] : null);
   useEffect(() => {
     if (reaction === null) return;
-    const timer = window.setTimeout(() => setReaction(null), 900);
+    const timer = window.setTimeout(() => setReaction(null), duration);
     return () => window.clearTimeout(timer);
-  }, [reaction]);
+  }, [reaction, duration]);
 
   function play() {
     const last = previous.current;
@@ -113,16 +113,20 @@ function Doodle({ icon, side }: { icon: keyof typeof doodles; side: "left" | "ri
   </svg>;
 }
 
-export function CatPair({ className = "", onPlay }: { className?: string; onPlay?: () => void }) {
+export function CatPair({ className = "", onPlay, children }: {
+  className?: string;
+  onPlay?: () => void;
+  children?: (eyes?: number) => ReactNode;
+}) {
   const pair = useContext(Cats);
   const [left, greet] = useCatReaction(leftReactions);
   const [right, listen] = useCatReaction(rightReactions);
 
   return <div className={"pair " + className}>
-    <CatArt expression={left?.eyes} describe />
+    {children ? children(left?.eyes) : <CatArt expression={left?.eyes} describe />}
     {left && <Doodle key={left.icon} icon={left.icon} side="left" />}
     {right && <span key={right} aria-hidden="true">
-      <img className={`cat-ears ${right}`} src={`/cats/sets/pair-${pair + 1}.svg`} alt="" />
+      {!children && <img className={`cat-ears ${right}`} src={`/cats/sets/pair-${pair + 1}.svg`} alt="" />}
       <Doodle icon={right} side="right" />
     </span>}
     <button type="button" aria-label="왼쪽 고양이와 놀기 · 나" onClick={() => { greet(); onPlay?.(); }} />
@@ -146,19 +150,51 @@ export function ReceiverArt({ reaction }: { reaction?: keyof typeof doodles }) {
   </span>;
 }
 
-export function Cat({ avatar = false, portrait = false, alert = false, expression }: { expression?: number; avatar?: boolean; portrait?: boolean; alert?: boolean }) {
-  const [reaction, play] = useCatReaction(soloReactions);
+const lines = {
+  chef: {
+    spark: "뭐 먹을까냥?", surprise: "배고프다냥!", sleep: "밥 먹고 낮잠!",
+    flower: "맛있게 먹어!", heart: "한 입만 줘!", notes: "신나는 점심!",
+    fish: "생선 어때?", question: "같이 먹을래?",
+  },
+  friend: {
+    spark: "또 만났냥!", surprise: "깜짝이야!", sleep: "졸리다냥…",
+    flower: "반갑다냥!", heart: "좋아해냥!", notes: "골골골~",
+    fish: "간식 줄래?", question: "더 놀아 줄래?",
+  },
+  hidden: {
+    spark: "날 찾아봐!", surprise: "들켰다냥!", sleep: "자는 척…",
+    flower: "곧 만나자!", heart: "기다릴게!", notes: "숨바꼭질!",
+    fish: "간식 냄새다!", question: "누구게?",
+  },
+};
+
+type CatProps = {
+  variant?: "caller" | "portrait" | "avatar" | "album-portrait" | "account-cat" | "chef";
+  label?: string;
+  expression?: number;
+  alert?: boolean;
+  greeting?: keyof typeof lines;
+};
+
+export function Cat({ variant = "caller", label, alert = false, expression, greeting }: CatProps) {
+  const voice = greeting ?? (variant === "chef" ? "chef" : undefined);
+  const [reaction, play] = useCatReaction(soloReactions, voice ? 1900 : 900, !!greeting);
   const effect = reaction ?? (alert ? leftReactions[1] : null);
-  const variant = avatar ? "avatar" : portrait ? "portrait" : "caller";
+  const receiver = variant === "avatar" || variant === "album-portrait";
+  const name = variant === "chef" ? "셰프 냥이" : receiver ? "상대방 고양이" : variant === "caller" ? "대기 중인 고양이" : "고양이";
   return <button type="button" className={variant + " playful"}
-    aria-label={avatar ? "상대방 고양이와 놀기" : "대기 중인 고양이와 놀기"}
+    aria-label={label ?? name + "와 놀기"}
     onClick={event => {
       bounce(event.currentTarget);
       play();
     }}>
-    <span className="cat-crop">
-      {avatar ? <ReceiverArt reaction={effect?.icon} /> : <CatArt expression={effect?.eyes ?? expression} />}
-    </span>
+    {variant === "chef" ? <img className="food-art" src="/lunch/chef.svg" alt="" /> :
+      <span className="cat-crop">
+        {receiver ? <ReceiverArt reaction={effect?.icon} /> : <CatArt expression={effect?.eyes ?? expression} />}
+      </span>}
     {effect && <Doodle key={effect.icon} icon={effect.icon} side="solo" />}
+    {voice && <span className="cat-speech" role="status">
+      {reaction && <span key={reaction.icon}>{lines[voice][reaction.icon]}</span>}
+    </span>}
   </button>;
 }

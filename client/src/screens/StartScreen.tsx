@@ -80,7 +80,7 @@ export function Result({duration, discovery, openCard, title, detail, action, fi
     <section role="status"><h1>{title}</h1><p>{duration && <>{duration} 동안 함께했어요.<br /></>}{detail}</p></section>
     <div>
       {(finished || duration) ? <Farewell /> :
-        waiting ? <Cat portrait /> : <div className="portrait"><CatArt /></div>}
+        <Cat variant="portrait" label={waiting ? "대기 중인 고양이와 놀기" : "고양이와 놀기"} />}
       {discovery ? <button className="discovery" onClick={openCard}>
         <b>NEW</b> {discovery} 도감 카드 보기　→
       </button> : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>몰입 냥이<InlineDots />?</> : "몰입 냥이…?"}</p>}
@@ -93,9 +93,9 @@ export function Result({duration, discovery, openCard, title, detail, action, fi
 }
 
 function Farewell() {
-  return <div className="farewell bye" aria-hidden="true">
+  return <CatPair className="bye">{eyes => <div className="farewell" aria-hidden="true">
     {["left", "right"].map(side => <div key={side} className={"bye-" + side}>
-      <CatArt expression={side === "left" ? 2 : undefined} />
+      <CatArt expression={side === "left" ? eyes ?? 2 : undefined} />
       <svg viewBox="0 0 370 287" fill="#fffef5" stroke="#28231e" strokeWidth="3.5" strokeLinecap="round">
         <g transform={side === "left" ? "translate(37 166)" : "translate(330 187) scale(-1 1)"}>
           <g className="wave">
@@ -108,5 +108,5 @@ function Farewell() {
     <svg viewBox="0 0 370 287" fill="none" stroke="#ed582c" strokeWidth="3.5" strokeLinecap="round">
       <path className="snap-lines" d="M177 207l-5 -11m13 10 4 -13m5 18 10 -6"/>
     </svg>
-  </div>;
+  </div>}</CatPair>;
 }

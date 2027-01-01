@@ -1,8 +1,9 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { USER_STATUS } from "../state.mjs";
-
-import { CHAT_MS, createConversation, names as NICKNAMES } from "../conversation.mjs";
 import { createGame } from "../game.mjs";
+
+import { createConversation, names as NICKNAMES } from "../conversation.mjs";
+import { createChatClock } from "../chatClock.mjs";
 
 export function createRoom(firstSocket, secondSocket, context) {
   const { state, store } = context;
@@ -18,16 +19,15 @@ export function createRoom(firstSocket, secondSocket, context) {
     id: randomUUID(),
     startedAt: Date.now(),
     conversation: createConversation(),
-    game: createGame([firstSocket.id, secondSocket.id]),
+    game: createGame(),
+    get expiresAt() { return this.clock.expiresAt; },
     participants: [
       { socketId: firstSocket.id, nickname: NICKNAMES[firstIndex], clientIdHash: firstSocket.data.clientIdHash },
       { socketId: secondSocket.id, nickname: NICKNAMES[secondIndex], clientIdHash: secondSocket.data.clientIdHash },
     ],
   };
 
-  room.expiresAt = room.startedAt + CHAT_MS;
-  room.pausedAt = null; // 게임이 열려 대화 시간이 멈춘 시각
-  room.timer = setTimeout(() => finishRoom(room, context), CHAT_MS);
+  room.clock = createChatClock(room.startedAt, () => finishRoom(room, context));
   state.rooms.set(room.id, room);
   for (const socket of sockets) {
     const user = state.users.get(socket.id);
@@ -49,32 +49,6 @@ export function createRoom(firstSocket, secondSocket, context) {
   });
 }
 
-const isExpired = (room) => room.pausedAt === null && Date.now() >= room.expiresAt;
-
-// 게임이 열려 있는 동안 대화 시간을 멈추고, 닫히면 멈춘 만큼 종료 시각을 미룬다.
-export function syncRoomTimer(room, context) {
-  const now = Date.now();
-  if (room.game.isOpen() && room.pausedAt === null) {
-    clearTimeout(room.timer);
-    room.pausedAt = now;
-  } else if (!room.game.isOpen() && room.pausedAt !== null) {
-    room.expiresAt += now - room.pausedAt;
-    room.pausedAt = null;
-    room.timer = setTimeout(() => finishRoom(room, context), room.expiresAt - now);
-  }
-}
-
-// 채팅 중인 연결이 속한 방. 없거나 시간이 끝났으면 undefined를 돌려준다.
-export function findRoom(socket, context) {
-  const { state } = context;
-  const user = state.users.get(socket.id);
-  if (user?.status !== USER_STATUS.CHATTING) return;
-  const room = state.rooms.get(user.roomId);
-  if (!room?.participants.some(member => member.socketId === socket.id)) return;
-  if (isExpired(room)) return closeRoom(socket, context);
-  return room;
-}
-
 // 명시적인 퇴장과 연결 해제가 공유한다. 중복 호출 시 아무 작업도 하지 않는다.
 export function closeRoom(socket, context) {
   const { state } = context;
@@ -87,9 +61,9 @@ export function closeRoom(socket, context) {
 
 function finishRoom(room, { io, state, store }, leavingId) {
   if (!state.rooms.has(room.id)) return;
-  clearTimeout(room.timer);
+  room.clock.stop();
   const now = Date.now();
-  const expired = !leavingId || isExpired(room);
+  const expired = !leavingId || now >= room.expiresAt;
   store.endRoom(room, expired ? room.expiresAt : Math.max(room.startedAt, now));
   state.rooms.delete(room.id);
   for (const member of room.participants) {

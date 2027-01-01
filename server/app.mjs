@@ -3,7 +3,6 @@ import { Server } from "socket.io";
 import { createState, USER_STATUS } from "./state.mjs";
 import { registerQueueHandlers } from "./handlers/queue.mjs";
 import { registerChatHandlers } from "./handlers/chat.mjs";
-import { registerGameHandlers } from "./handlers/game.mjs";
 import { handleDisconnect } from "./handlers/disconnect.mjs";
 import { createChatStore, DEFAULT_DB_PATH } from "./db/store.mjs";
 import { assignClientIdentity } from "./identity.mjs";
@@ -31,7 +30,6 @@ export function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT
 
     registerQueueHandlers(socket, context);
     registerChatHandlers(socket, context);
-    registerGameHandlers(socket, context);
     socket.on("disconnect", () => handleDisconnect(socket, context));
   });
 

@@ -1,12 +1,31 @@
 import { USER_STATUS } from "../state.mjs";
-import { closeRoom, findRoom } from "../services/rooms.mjs";
+import { closeRoom } from "../services/rooms.mjs";
 
 const MAX_MESSAGE_LENGTH = 500;
 
 export function registerChatHandlers(socket, context) {
   const { io, state, store } = context;
 
-  const currentRoom = () => findRoom(socket, context);
+  function currentRoom(now = Date.now()) {
+    const user = state.users.get(socket.id);
+    if (user?.status !== USER_STATUS.CHATTING) return;
+    const room = state.rooms.get(user.roomId);
+    if (!room?.participants.some(member => member.socketId === socket.id)) return;
+    if (now >= room.expiresAt) return closeRoom(socket, context);
+    return room;
+  }
+
+  socket.on("game_action", request => {
+    const now = Date.now();
+    const room = currentRoom(now);
+    if (!room) return;
+    const player = room.participants.findIndex(member => member.socketId === socket.id);
+    if (!room.game.update(player, request)) return;
+    const remainingMs = room.clock.sync(room.game.view(player).phase === "play", now);
+    room.participants.forEach(({ socketId }, index) => {
+      io.to(socketId).emit("game_state", room.game.view(index), remainingMs);
+    });
+  });
 
   socket.on("change_topic", request => {
     const room = currentRoom();

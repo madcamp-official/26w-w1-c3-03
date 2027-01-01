@@ -2,9 +2,10 @@
 // 혼자 접속해도 1초 뒤 매칭되고, 보낸 말에 자동으로 답한다.
 // 채팅에서 "/leave"를 보내면 상대가 나간 상황을 확인할 수 있다.
 import { Server } from "socket.io";
-
-import { CHAT_MS, createConversation, names } from "../server/conversation.mjs";
 import { createGame } from "../server/game.mjs";
+
+import { createConversation, names } from "../server/conversation.mjs";
+import { createChatClock } from "../server/chatClock.mjs";
 
 const PORT = Number(process.env.PORT) || 3000;
 const MATCH_DELAY = 1000;
@@ -18,34 +19,17 @@ io.on("connection", (socket) => {
   let timers = [];
   let conversation;
   let game;
-  let expiry = {}; // 대화 종료 예약 { timer, at, pausedAt }
+  let clock;
   let matchIndex = Math.floor(Math.random() * names.length);
 
   const later = (fn, delay) => timers.push(setTimeout(fn, delay));
 
   // 예약된 매칭과 답장을 모두 취소해야 다음 방에 섞이지 않는다.
   const reset = () => {
+    clock?.stop();
     timers.forEach(clearTimeout);
     timers = [];
-    clearTimeout(expiry.timer);
     state = "idle";
-  };
-
-  const scheduleExpiry = (at) => {
-    expiry = { at, pausedAt: null, timer: setTimeout(() => {
-      reset();
-      socket.emit("room_expired", at);
-    }, at - Date.now()) };
-  };
-
-  // 실제 서버처럼 게임이 열려 있는 동안 대화 시간을 멈춘다.
-  const syncExpiry = () => {
-    if (game.isOpen() && expiry.pausedAt === null) {
-      clearTimeout(expiry.timer);
-      expiry.pausedAt = Date.now();
-    } else if (!game.isOpen() && expiry.pausedAt !== null) {
-      scheduleExpiry(expiry.at + Date.now() - expiry.pausedAt);
-    }
   };
 
   socket.on("join_queue", preference => {
@@ -55,11 +39,14 @@ io.on("connection", (socket) => {
     later(() => {
       state = "chatting";
       conversation = createConversation();
-      game = createGame(["me", "partner"]);
+      game = createGame();
       const mine = names[preference?.cat] ?? names[0];
       if (names[matchIndex % names.length] === mine) matchIndex++;
       const startedAt = Date.now();
-      scheduleExpiry(startedAt + CHAT_MS);
+      clock = createChatClock(startedAt, () => {
+        reset();
+        socket.emit("room_expired", clock.expiresAt);
+      });
       socket.emit("matched", {
         startedAt,
         myNickname: mine,
@@ -72,35 +59,33 @@ io.on("connection", (socket) => {
     if (state === "waiting") reset();
   });
 
+  function play(player, request) {
+    const now = Date.now();
+    if (state !== "chatting" || now >= clock.expiresAt || !game.update(player, request)) return false;
+    const view = game.view(0);
+    socket.emit("game_state", view, clock.sync(view.phase === "play", now));
+    return true;
+  }
+
+  socket.on("game_action", request => {
+    if (!play(0, request)) return;
+    const { kind, phase, turn, revision, board, myPick } = game.view(1);
+    if (kind === "balance" && phase === "play") {
+      if (myPick === null) later(() => play(1, { revision, action: "pick", at: Math.round(Math.random()) }), REPLY_DELAY);
+      return;
+    }
+    if (phase !== "invite" && !(phase === "play" && turn === 2)) return;
+    later(() => {
+      const at = board?.findIndex(cell => !cell);
+      play(1, { revision, action: phase === "invite" ? "accept" : "move", at });
+    }, REPLY_DELAY);
+  });
+
   socket.on("change_topic", request => {
     if (state !== "chatting") return;
     const topic = conversation.change(request);
     if (topic) socket.emit("topic_changed", topic);
   });
-
-  // 미니게임의 가짜 상대는 규칙에 맞는 수를 아무거나 고른다.
-  const sendGame = () => {
-    socket.emit("game_state", game.view("me"));
-    const view = game.view("partner");
-    if (!view || view.finished) return;
-    const moves = view.type === "balance"
-      ? (view.myPick === null ? [0, 1] : [])
-      : (view.myTurn ? [...view.board.keys()].filter(i => view.board[i] === null) : []);
-    if (!moves.length) return;
-    const value = moves[Math.floor(Math.random() * moves.length)];
-    later(() => {
-      if (game.move("partner", { id: view.id, value })) sendGame();
-    }, REPLY_DELAY);
-  };
-  for (const [event, action] of [
-    ["start_game", "start"], ["game_move", "move"], ["next_game", "next"], ["close_game", "close"],
-  ]) {
-    socket.on(event, request => {
-      if (state !== "chatting" || !game[action]("me", request)) return;
-      syncExpiry();
-      sendGame();
-    });
-  }
 
   socket.on("send_message", (data) => {
     if (state !== "chatting" || typeof data?.text !== "string") return;

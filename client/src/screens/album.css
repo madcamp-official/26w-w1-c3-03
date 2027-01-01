@@ -33,7 +33,7 @@
 .album-face .receiver { position: absolute; width: 280%; top: -62%; left: -154%; }
 .album-grid b { position: absolute; right: 0; top: 0; font-size: 11px; padding: 4px 8px; }
 .album-grid small { font: 500 12px "Noto Sans KR Variable", sans-serif; }
-.album-empty .cat-art { width: 100%; background: var(--green); border-radius: 22px; }
+.album-empty .pair { width: 100%; max-width: none; margin-inline: auto; background: var(--green); border-radius: 22px; }
 .album-empty h2 { font: 400 28px Jua,sans-serif; margin: 4cqh auto 2cqh; }
 .album-empty p, .album-unknown p { color: var(--muted); line-height: 1.7; }
 .album-card, .album-unknown {
@@ -53,7 +53,7 @@
 @container (height < 550px) {
   .album-link { min-height: 36px; padding-block: 3px; font-size: 13px; }
   .album-link strong { font-size: 12px; }
-  .album-empty .cat-art { width: min(100%, 39cqh); margin: auto; }
+  .album-empty .pair { width: min(100%, 39cqh); }
 }
 @container (height < 730px) {
   .album-grid { row-gap: 6px; }
@@ -63,7 +63,7 @@
   .album-card { padding: 10px 14px; min-height: 344px; height: 100%; }
   .album-card .pen { font-size: 19px; }
   .album-card footer { padding-top: 6px; }
-  .album-empty .cat-art { width: min(100%, 43cqh); margin-inline: auto; }
+  .album-empty .pair { width: min(100%, 43cqh); }
 }
 .hidden-cat { width: 69%; color: #d1d5c4; }
 .album-portrait { border-radius: 50%; background: var(--paper); }

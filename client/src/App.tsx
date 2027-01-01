@@ -3,11 +3,9 @@ import { AlbumScreen, useAlbum } from "./screens/AlbumScreen";
 import { CatProvider, randomPair } from "./Cats";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChatScreen } from "./screens/ChatScreen";
-import { GameScreen } from "./screens/GameScreen";
 import { StartScreen, Result } from "./screens/StartScreen";
 import { WaitingScreen } from "./screens/WaitingScreen";
 import { useChat } from "./useChat";
-import { useGame } from "./useGame";
 import "./style.css";
 import "./transitions.css";
 
@@ -112,7 +110,6 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
   // 서버의 waiting 응답을 기다리는 동안에도 대기 화면을 유지한다.
   const screen = chat.joining ? "waiting" : chat.status;
   useMatchTransition(screen);
-  const game = useGame();
   const exchanged = chat.messages.some(m => m.sender === "me") &&
     chat.messages.some(m => m.sender === "partner");
   const album = useAlbum(exchanged && (screen === "chatting" || screen === "ended" || finished), pair);
@@ -133,10 +130,9 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
 
   if (showCard) return <AlbumScreen album={album} initial={pair} home={home}
     start={() => { setShowCard(false); rematch(); }} />;
-  const seconds = Math.max(0, Math.floor((chat.endedAt - chat.startedAt) / 1000));
-  const minutes = Math.floor(seconds / 60);
+  const seconds = Math.max(0, Math.floor(chat.elapsedMs / 1000));
   const summary = {
-    duration: [minutes && minutes + "분", (seconds % 60 || !minutes) && seconds % 60 + "초"].filter(Boolean).join(" "),
+    duration: (seconds >= 60 ? Math.floor(seconds / 60) + "분 " : "") + seconds % 60 + "초",
     discovery: exchanged && album.entries[pair]?.count === 1 ? chat.partnerNickname : undefined,
     openCard: () => { album.markRead(pair); setShowCard(true); },
   };
@@ -149,18 +145,12 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
   if (screen === "waiting") return <WaitingScreen onCancel={chat.cancel} />;
   if (screen === "ended" && chat.timedOut) return <Result finished title="대화 시간이 끝났어요"
     detail="이 방에는 다시 들어올 수 없어요." joining={chat.joining}
-    onStart={rematch} {...summary} onHome={home} />;
+    onStart={rematch} {...summary} duration={catalog.chatSeconds / 60 + "분"} onHome={home} />;
   if (screen === "ended") return <Result title={chat.partnerNickname + "님이 나갔어요"}
     detail="대화가 끝나서 더 보낼 수 없어요." joining={chat.joining}
     onStart={rematch} {...summary} onHome={home} />;
 
-  const leave = () => { setFinished(true); chat.leave(); };
-  // 게임 중에는 대화를 가린다. 쓰던 글과 스크롤 위치가 남도록 채팅 화면을 없애지는 않는다.
-  return <>
-    {game.state && <GameScreen state={game.state} game={game} timer={chat.timer}
-      partnerNickname={chat.partnerNickname} onLeave={leave} />}
-    <div className="chat-layer" hidden={game.state !== null}>
-      <ChatScreen chat={chat} onLeave={leave} onStartGame={game.start} />
-    </div>
-  </>;
+  return <ChatScreen chat={chat}
+    onLeave={() => { setFinished(true); chat.leave(); }}
+  />;
 }
