@@ -43,7 +43,8 @@
 .game-choices:has(> :nth-child(3)) { gap: 10px; }
 .game-choices:has(> :nth-child(3)) button { padding-block: 8px; }
 .game-choices:has(> :nth-child(3)) .game-preview { width: min(17cqw,64px); font-size: min(6cqw,23px); }
-.game-panel.lobby:has(.game-choices) .pair { width: min(50cqw,20cqh); }
+.game-panel.lobby:has(.game-choices) { gap: 6px; padding-block: 8px; }
+.game-panel.lobby:has(.game-choices) .pair { width: min(36cqw, 13cqh); }
 .game-choices button:nth-child(3) { background: white; }
 .game-title .pen { white-space: nowrap; }
 .match-board > .pair { width: min(60cqw,26cqh); }
@@ -181,7 +182,8 @@
 .board-resume { display: none; }
 .move-controls span { flex: 1; text-align: left; }
 .move-controls .confirm-move { background: var(--green); border-color: var(--ink); padding-inline: 10px; }
-.game-panel.lobby .pair { flex: 0 1 auto; min-height: 0; max-height: 100%; }
+/* Keep the full illustration and its tap targets in the flow above the cards. */
+.game-panel.lobby .pair { flex: none; }
 .game-ticket { padding: 12px; text-align: center; gap: 6px; word-break: keep-all; }
 @container (height < 760px) {
   .game-panel.lobby .pair { display: none; }
@@ -225,7 +227,6 @@
   .players b { font-size: 21px; }
   .game-title { gap: 8px; }
   .result-face { width: 26px; height: 26px; }
-  .game-panel.lobby:has(.game-choices) .pair { width: min(38cqw,14cqh); }
   .chat.gaming form { margin: 3px 10px max(5px,env(safe-area-inset-bottom)); padding: 3px; }
   .chat.gaming form button { height: 40px; }
   .gaming textarea { min-height: 40px; padding-block: 8px; }
@@ -370,7 +371,7 @@
 .game-choices:has(> :nth-child(4)) { gap:clamp(5px,1cqh,10px); }
 .game-choices:has(> :nth-child(4)) .game-preview { width:clamp(38px,7.4cqh,60px); }
 .game-choices:has(> :nth-child(4)) b { font-size:clamp(18px,3cqh,23px); line-height:1.2; }
-.game-choices:has(> :nth-child(4)) button { padding-block:clamp(4px,calc(3cqh - 14px),10px); }
+.game-choices:has(> :nth-child(4)) button { padding-block:clamp(4px,calc(3cqh - 14px),6px); }
 .food-game > .menu-picker { flex:1 1 auto; }
 .food-game > h2 { font-size:clamp(19px,3.3cqh,26px); overflow-wrap:anywhere; }
 .food-game > strong, .food-game .selection-note { overflow-wrap:anywhere; max-width:100%; }
