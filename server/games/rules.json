@@ -1,5 +1,18 @@
 {
   "baseball": { "length": 3, "pattern": "^(?!.*(.).*\\1)[1-9]+$" },
+  "darts": {
+    "throws": 3,
+    "minSpeed": 0.8, "maxSpeed": 12,
+    "aim": 2.5, "centerSpeed": 3, "speedRange": 1.5,
+    "edge": 1.2,
+    "rings": [
+      { "radius": 0.1, "score": 50 },
+      { "radius": 0.3, "score": 30 },
+      { "radius": 0.5, "score": 20 },
+      { "radius": 0.75, "score": 10 },
+      { "radius": 1, "score": 5 }
+    ]
+  },
   "profile": {
     "gender": "^[남여]$",
     "class": "^[1-9][0-9]?$",
