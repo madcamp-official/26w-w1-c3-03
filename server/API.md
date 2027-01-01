@@ -1,6 +1,6 @@
 # Campfire Socket.IO API
 
-프론트엔드 B·C와 백엔드 A가 공유할 실시간 API 명세이다. 기준 계약은 `CLAUDE.md`와 `client/src/types.ts`이며 기존 이벤트 이름과 데이터 형식을 유지한다.
+프론트엔드 B·C와 백엔드 A가 공유할 실시간 API 명세이다. 기존 이벤트 이름과 데이터 형식을 유지한다. 새 회원가입·로그인 HTTP API는 [AUTH.md](./AUTH.md)에 있다.
 
 이 문서의 매칭·메시지·퇴장 기능은 실제 서버에 구현되어 있다. 테스트는 프로젝트 루트에서 `node --test server/test/*.test.mjs`로 실행한다.
 
@@ -15,9 +15,11 @@
 | 클라이언트 | `socket.io-client` |
 | 연결 시작 | 사용자가 대화 시작을 눌렀을 때 `socket.connect()` |
 | 클라이언트 설정 | `autoConnect: false`, `reconnection: false` |
-| 인증 | 로그인 없음. 현재 소켓 연결을 사용자로 구분 |
+| 인증 | 기존 익명 연결 허용. 로그인한 연결은 HttpOnly 세션 쿠키로 회원 식별 |
 
 프론트는 개발 중 Vite 프록시를 통해 연결하고 빌드 후에는 같은 서버의 Socket.IO에 연결한다. 아래 이벤트는 HTTP URL이 아니라 Socket.IO 이벤트이다. 채팅용 REST 엔드포인트는 제공하지 않는다. `GET /`는 client/dist의 index.html을 반환하고, 빌드가 없으면 실행 확인용 텍스트 `Campfire server`를 반환한다.
+
+회원 기능에는 POST /api/auth/signup, POST /api/auth/login, GET /api/auth/me, POST /api/auth/logout을 추가했다. 로그인 후 소켓을 연결하면 쿠키 세션에서 회원 ID를 읽고 participants.user_id에 저장한다. 기존 matched와 new_message에는 회원 정보를 추가하지 않는다. 회원 화면과 /api 개발 프록시는 프론트 담당자의 연동이 필요하다.
 
 방 ID, 사용자 ID, 상대 ID는 요청에 넣지 않는다. 서버가 현재 연결을 기준으로 방과 상대를 찾는다. `socket.id`는 현재 연결의 식별자이며 재접속하면 새 연결로 취급한다.
 

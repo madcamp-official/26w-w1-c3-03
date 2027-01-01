@@ -2,6 +2,8 @@
 
 루트 README.md의 rooms / participants / messages 구조와 저장 실패 시 채팅을 계속한다는 정책을 구현했다. 저장된 대화의 조회 API와 화면, 보관 기간은 아직 구현하거나 확정하지 않는다.
 
+이번 회원 기능 요청으로 users와 auth_sessions를 추가하고 participants에 nullable user_id 외래키를 연결했다. 기존 기록은 보존한다. 회원 스키마·API·확장 방법은 [AUTH.md](./AUTH.md)에 있다. 회원 인증 DB 쓰기 실패는 채팅과 달리 실패 응답으로 처리한다.
+
 ## 기능과 목적
 
 - 매칭된 방과 두 참여자의 별명·브라우저 ID 해시를 저장한다.
@@ -89,7 +91,7 @@ node server/db/init.mjs
 node server/index.mjs
 ```
 
-기본 파일은 `server/data/campfire.sqlite`이다. 초기화 명령 없이 서버를 시작해도 자동 생성된다. 기존 파일이 있으면 테이블과 기록을 유지한다. 스키마의 CREATE IF NOT EXISTS는 새로운 구조를 만드는 초기화이며 향후 컬럼 변경을 위한 마이그레이션 기능은 아니다.
+기본 파일은 `server/data/campfire.sqlite`이다. 초기화 명령 없이 서버를 시작해도 자동 생성된다. 기존 파일이 있으면 테이블과 기록을 유지한다. schema.sql은 기존 채팅 테이블을 준비하고 migrate.mjs가 migrations/의 버전별 변경을 적용한다. 적용한 SQL 파일을 수정하지 말고 다음 번호 파일을 추가한다. 버전 기록과 각 SQL은 같은 트랜잭션으로 반영된다.
 
 경로를 지정하려면 환경변수를 사용한다. 상대 경로는 실행 시 현재 디렉터리 기준이다.
 
@@ -132,7 +134,7 @@ main의 clientId.ts와 socket.ts에서 브라우저 UUID 생성·보관 및 auth
 node --test server/test/*.test.mjs
 ```
 
-전체 48개 테스트 중 DB 전용 11개는 실제 SQLite를 사용해 다음을 검증한다.
+전체 63개 테스트 중 기존 채팅 DB 전용 11개는 실제 SQLite를 사용해 다음을 검증한다. 회원·세션·이전 스키마 보존 검증은 auth.test.mjs에도 있다.
 
 - 방·두 참여자 저장, 브라우저 ID 해시와 원문 미저장
 - 메시지 한 행 저장, 발신 참여자와 sentAt 일치, SQL 문장의 텍스트 저장

@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { migrateDatabase } from "./migrate.mjs";
 
 export const DEFAULT_DB_PATH = fileURLToPath(new URL("../data/campfire.sqlite", import.meta.url));
 const schema = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
@@ -24,10 +25,11 @@ export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = conso
     database = new DatabaseSync(location);
     database.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 250; PRAGMA journal_mode = WAL;");
     database.exec(schema);
+    migrateDatabase(database);
     statements = {
       room: database.prepare("INSERT INTO rooms (started_at) VALUES (?)"),
       participant: database.prepare(
-        "INSERT INTO participants (room_id, client_id_hash, nickname) VALUES (?, ?, ?)",
+        "INSERT INTO participants (room_id, client_id_hash, nickname, user_id) VALUES (?, ?, ?, ?)",
       ),
       message: database.prepare(
         "INSERT INTO messages (room_id, participant_id, text, sent_at) VALUES (?, ?, ?, ?)",
@@ -63,7 +65,7 @@ export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = conso
           const participantIds = new Map();
           for (const participant of room.participants) {
             const result = statements.participant.run(
-              roomId, participant.clientIdHash, participant.nickname,
+              roomId, participant.clientIdHash, participant.nickname, participant.userId ?? null,
             );
             participantIds.set(participant.socketId, result.lastInsertRowid);
           }

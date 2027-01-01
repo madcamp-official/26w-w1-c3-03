@@ -1,6 +1,6 @@
 # A 담당 Socket.IO 채팅 서버
 
-루트 README.md와 CLAUDE.md의 MVP를 기준으로 한 JavaScript + Socket.IO 서버이다. 대기열, 2인 매칭, 메시지 전달·방 종료와 SQLite 대화 저장을 구현했다. 프론트 팀원용 계약은 [API.md](./API.md), DB 설계·실행·실패 정책은 [DB.md](./DB.md)에 있다.
+JavaScript + Socket.IO 서버이다. 대기열·매칭·채팅·대화 저장에 더해 이번 요청으로 회원가입과 로그인을 추가했다. 이전 루트 문서의 로그인 제외 방침은 이번 요청 범위에서 확장한다. 소켓 계약은 [API.md](./API.md), DB 설계는 [DB.md](./DB.md), 회원 HTTP API와 스키마 확장 절차는 [AUTH.md](./AUTH.md)에 있다.
 
 ## 현재 구현 범위
 
@@ -18,6 +18,8 @@
 | 브라우저 ID 해시 저장, 저장 실패 시 채팅 지속 | 구현 |
 | 만료 시각 조회 API, 설정된 시간 만료와 이후 전송 차단 | 구현 |
 | 5초마다 방 시간 전송·ping/pong 연결 확인 | 구현 |
+| id/pwd 회원가입·로그인·내 정보·로그아웃 | 구현 |
+| HttpOnly 회원 세션과 대화 참여자 회원 연결 | 구현 |
 
 연결 후 `join_queue`를 보내면 `waiting`을 받는다. 두 명이 모이면 `matched`를 받고 `send_message`로 대화할 수 있다. 실제 브라우저 UI와 배포 환경의 검증은 팀원과 진행해야 한다.
 
@@ -33,10 +35,13 @@ server/
 ├─ static.mjs               main에서 반영한 client/dist 파일 제공
 ├─ state.mjs                서버 상태와 자료구조
 ├─ identity.mjs             auth.clientId 검증과 SHA-256 해시
+├─ auth/                    회원 정책·비밀번호·서비스·SQL·HTTP·소켓 세션
 ├─ db/
 │  ├─ schema.sql            세 테이블, 외래키·인덱스·트리거
 │  ├─ store.mjs             SQLite 초기화·저장·실패 처리
-│  └─ init.mjs              DB만 생성하는 실행 파일
+│  ├─ init.mjs              DB만 생성하는 실행 파일
+│  ├─ migrate.mjs           기존 기록을 보존하는 버전별 변경 적용
+│  └─ migrations/           001_accounts.sql 및 이후 변경 파일
 ├─ handlers/
 │  ├─ queue.mjs             join_queue / leave_queue
 │  ├─ chat.mjs              send_message / leave_room
@@ -54,9 +59,11 @@ server/
 │  ├─ room-time-push.test.mjs 5초 전송·방 격리·타이머 종료 테스트
 │  ├─ heartbeat.test.mjs     ping/pong 설정과 응답 중단 시 정리 테스트
 │  ├─ config.test.mjs        시간 설정 변경의 전체 흐름 적용 테스트
+│  ├─ auth.test.mjs          회원·세션·소켓 회원 연결·마이그레이션 테스트
 │  └─ helpers.mjs            테스트 서버·클라이언트 도우미
 ├─ API.md                    팀원 전달용 API 명세
 ├─ DB.md                     DB 설계와 실행 안내
+├─ AUTH.md                   회원 API·입력 정책·필드 확장 방법
 ├─ .env.example              선택적 환경변수 예시
 ├─ .gitignore                DB 파일 제외
 └─ README.md
@@ -161,7 +168,7 @@ node --watch server/index.mjs
 node --test server/test/*.test.mjs
 ```
 
-48개 테스트로 정적 파일 제공·경로 제한·HTTP 연결, 매칭·메시지·방 격리·퇴장, DB 저장·제약·파일 보존·실패 처리, 시간 조회·만료, 5초 전송·타이머 정리와 heartbeat, 환경변수 유지 시간 적용·잘못된 설정 거절을 확인한다. 테스트는 독립된 메모리 SQLite 또는 임시 파일을 사용해 운영 DB와 섞이지 않는다. 잘못된 이벤트가 전달되지 않았는지 검사할 때는 임의의 sleep 대신 테스트 전용 수신 표식을 사용한다.
+63개 테스트로 정적 파일·기존 채팅·DB·타이머에 더해 회원가입·로그인·세션·소켓 회원 연결과 기존 기록 마이그레이션을 확인했다. 테스트는 독립된 메모리 SQLite 또는 임시 파일을 사용해 운영 DB와 섞이지 않는다. 잘못된 이벤트가 전달되지 않았는지 검사할 때는 임의의 sleep 대신 테스트 전용 수신 표식을 사용한다.
 
 시간 테스트는 서버 생성 옵션 now, roomDurationMs, roomTimeIntervalMs로 시간을 제어한다. 일반 테스트는 외부 환경변수의 영향을 받지 않도록 유지 시간을 고정하고, 별도 설정 테스트는 실제 환경변수로 300초를 적용한다. 기본 5초 재전송은 실제 5초를 기다려 확인한다. heartbeat는 핸드셰이크의 5000ms 설정을 검사하고 별도 테스트에서 짧은 간격으로 실제 pong 중단과 정리를 검증한다. 일반 실행의 유지 시간 기본값은 120초, 시간 전송·ping 간격·pong 제한은 각각 5초이다.
 
@@ -182,3 +189,5 @@ node --test server/test/*.test.mjs
 프론트의 room_time과 room_expired 수신 화면은 C의 연동이 필요하다. 기존 matched의 데이터 형식은 유지했으며 예시와 TypeScript 추가 타입은 API.md에 있다. 서버는 5초마다 시간을 보내며, 프론트에서 get_room_time을 주기적으로 요청할 필요는 없다.
 
 main의 홈·종료 화면에는 대화를 저장하지 않는다는 문구가 남아 있지만 실제 서버는 DB에 저장한다. 이 문구는 담당자 B·C의 수정이 필요하며, main 병합 과정에서 프론트를 임의로 변경하지 않았다.
+
+회원 화면과 개발용 /api 프록시는 프론트 담당자의 연동이 필요하다. 업적·대화 횟수·추천·별점 필드는 생성하지 않았다. 확정된 회원 필드는 AUTH.md의 마이그레이션 절차로 추가한다.

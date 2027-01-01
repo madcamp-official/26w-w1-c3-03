@@ -16,8 +16,8 @@ export function createRoom(firstSocket, secondSocket, context) {
     id: randomUUID(),
     startedAt: now(),
     participants: [
-      { socketId: firstSocket.id, nickname: NICKNAMES[firstIndex], clientIdHash: firstSocket.data.clientIdHash },
-      { socketId: secondSocket.id, nickname: NICKNAMES[secondIndex], clientIdHash: secondSocket.data.clientIdHash },
+      { socketId: firstSocket.id, nickname: NICKNAMES[firstIndex], clientIdHash: firstSocket.data.clientIdHash, userId: firstSocket.data.userId ?? null },
+      { socketId: secondSocket.id, nickname: NICKNAMES[secondIndex], clientIdHash: secondSocket.data.clientIdHash, userId: secondSocket.data.userId ?? null },
     ],
   };
   room.expiresAt = room.startedAt + roomDurationMs;
