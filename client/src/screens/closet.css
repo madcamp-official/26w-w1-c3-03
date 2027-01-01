@@ -61,7 +61,8 @@
 .closet-open { background:var(--green); padding:6px 13px; border:1.5px solid; display:flex; align-items:center; gap:6px }
 .closet-open img { width:22px }
 .home .closet-open { margin:auto; background:var(--paper); min-height:35px }
-.home-actions:has(.closet-open) { gap:6px }
+.home .home-actions:has(.closet-open) { gap:clamp(6px,1cqh,10px) }
+.closet { width:min(100%,390px); margin-inline:auto }
 @container (height < 826px) {
   .closet { gap:clamp(8px,calc(10cqh - 65px),17px) }
   .closet-hero { width:min(100%, calc(100cqh - 468px)); align-self:center }
@@ -87,4 +88,3 @@
 .cat-art .cat-piece.other { left:73%; top:32%; rotate:0deg }
 .cat-art .cat-piece.other.s1 { top:48%; transform:translate(-50%,-50%) rotate(10deg) }
 .cat-art .cat-piece.other.s2 { top:63% }
-
