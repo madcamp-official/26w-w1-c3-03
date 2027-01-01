@@ -226,6 +226,7 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
   .chat-timer small { width: 58px; font-size: 10px; }
   .chat-timer strong { width: 58px; font-size: 17px; }
   .top .exit { width: 66px; font-size: 14px; }
+  .gaming .top .exit { width: 74px; font-size: 13px; }
 }
 .top > div > span { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .top .avatar .cat-crop { inset: 4px; }
@@ -363,7 +364,9 @@ dialog .plain { margin-top: 20px; }
 @container (height < 330px) {
   .top { height: 46px; padding-inline: 10px; gap: 8px; }
   .top h1 { font-size: 17px; }
-  .top > div > span, .chat-timer small { display: none; }
+  .top > div > span, .chat-timer small:not(.time-warning) { display: none; }
+  .chat-timer .time-warning { font: 12px/14px Jua,sans-serif; color: #932a17; }
+  .chat-timer:has(.time-warning) strong { margin-inline: auto; line-height: 18px; }
   .avatar { width: 36px; height: 36px; }
   .top .avatar .cat-crop { inset: 2px; }
   .exit::before { inset: 2px 4px; }

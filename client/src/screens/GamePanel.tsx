@@ -51,15 +51,35 @@ function BalanceResult({ game }: { game: BalanceGame }) {
   </div>;
 }
 
-function NextRound({ game, play }: { game: BalanceGame; play: Props["chat"]["play"] }) {
+function useSecondsLeft(deadline?: number) {
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
-    if (!game.advanceAt) return;
+    if (!deadline) return;
     setNow(Date.now());
     const timer = window.setInterval(() => setNow(Date.now()), 250);
     return () => window.clearInterval(timer);
-  }, [game.advanceAt]);
-  const seconds = game.advanceAt ? Math.max(0, Math.ceil((game.advanceAt - now) / 1000)) : null;
+  }, [deadline]);
+  return deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
+}
+
+export function InviteTime({ game }: { game: Extract<Game, { phase: "invite" }> }) {
+  const seconds = useSecondsLeft(game.resumeAt);
+  return <small className="invite-time">{game.invitePaused && seconds
+    ? "대화 시간 멈춤 · " + seconds + "초 후 재개" : game.invitePaused ? "대화 시간 멈춤" : "대화 시간이 흐르고 있어요"}</small>;
+}
+
+export function RoundSummary({ game }: { game: BalanceGame }) {
+  const seconds = useSecondsLeft(game.advanceAt);
+  const { myPick, partnerPick, options } = game;
+  if (myPick === null || partnerPick === null) return null;
+  return <span className="round-summary">
+    <b>{myPick === partnerPick ? "일치!" : "달라요"} · {seconds}초 후 {game.round === game.rounds ? "결과" : "다음 문제"}</b>
+    <span>나 · {options[myPick]} / 상대 · {options[partnerPick]}</span>
+  </span>;
+}
+
+function NextRound({ game, play }: { game: BalanceGame; play: Props["chat"]["play"] }) {
+  const seconds = useSecondsLeft(game.advanceAt);
   return <button disabled={game.ready} onClick={() => play({ action: "next" })}>
     {game.ready ? "준비 완료" : game.round === game.rounds ? "결과 보기" : "다음 문제"}
     {seconds !== null && <span> · {seconds}초</span>}
@@ -119,13 +139,19 @@ function WinLine({ line }: { line: number[] }) {
   </svg>;
 }
 
-type Props = { chat: ReturnType<typeof useChat>; close: () => void; startMenu: boolean; archived?: boolean };
+type Props = { chat: ReturnType<typeof useChat>; close: () => void; startMenu: boolean; archived?: boolean; hidden?: boolean; notice?: string };
 
-export function GamePanel({ chat, close, startMenu, archived }: Props) {
+export function GamePanel({ chat, close, startMenu, archived, hidden, notice }: Props) {
   const { game, play, myNickname, partnerNickname } = chat;
   const [at, select] = useState<number>();
   const lastTap = useRef(0);
   const [resigning, resign] = useState(false);
+  useEffect(() => {
+    if (hidden) {
+      resign(false);
+      lastTap.current = -Infinity;
+    }
+  }, [hidden]);
   const [menu, showMenu] = useState(startMenu && game.phase === "over");
 
   if (game.phase === "idle" || menu) return <section className="game-panel lobby">
@@ -138,9 +164,7 @@ export function GamePanel({ chat, close, startMenu, archived }: Props) {
           <span><b>{names[kind]}</b>{taglines[kind]}</span>
         </button>)}
     </div>
-    <small role="status">{game.phase === "idle" && game.reason
-      ? game.reason === "cancel" ? "초대가 취소됐어요." : "이번에는 같이 하기 어려워요."
-      : "게임을 고르면 " + partnerNickname + "에게 초대를 보내요."}</small>
+    <small role="status">{notice ?? "게임을 고르면 " + partnerNickname + "에게 초대를 보내요."}</small>
   </section>;
 
   const name = names[game.kind];
@@ -151,7 +175,7 @@ export function GamePanel({ chat, close, startMenu, archived }: Props) {
         <h2>{sent ? "답을 기다리고 있어요" : name + " 한 판 할래?"}</h2></div>
       <CatPair />
       <div className="game-ticket"><Preview kind={game.kind} /><b>{name}</b>
-        {taglines[game.kind]}</div>
+        <InviteTime game={game} /></div>
       <div className="game-actions">
         <button onClick={() => { play({ action: "cancel" }); close(); }}>{sent ? "초대 취소" : "다음에 할래"}</button>
         <button onClick={() => sent ? close() : play({ action: "accept" })}>{sent ? "채팅으로" : "같이 하기"}</button>

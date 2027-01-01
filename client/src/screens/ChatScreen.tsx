@@ -2,7 +2,7 @@ import { useScreenBack } from "../useScreenBack";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type Game, type ChatScreenProps } from "../types";
 import { Masthead } from "./StartScreen";
-import { GamePanel, gameLabel, names, score, taglines } from "./GamePanel";
+import { GamePanel, gameLabel, names, score, InviteTime, RoundSummary } from "./GamePanel";
 import { Cat, CatPair } from "../Cats";
 
 import catalog from "../../../server/catalog.json";
@@ -59,10 +59,10 @@ function ChatHeader({ timer, partnerNickname, partnerTitle, onExit, gaming }: {
       <span><img src="/cats/dot.svg" alt="" />{partnerTitle || "연결됨"}</span>
     </div>
     <div className="chat-timer" data-phase={phase}>
-      <small role="status">{label}</small>
+      <small role="status" className={alert ? "time-warning" : undefined}>{label}</small>
       <strong role="timer" aria-label="남은 시간">{clock}</strong>
     </div>
-    <button className="exit" onClick={onExit}>{gaming ? "채팅방" : "나가기"}</button>
+    <button className="exit" onClick={onExit}>{gaming ? "게임 접기" : "나가기"}</button>
   </header>;
 }
 
@@ -75,9 +75,12 @@ function ReactionIcon() {
 }
 
 function ReactionPicker({ onPick }: { onPick: (index: number) => void }) {
+  const [more, setMore] = useState(false);
   return <div id="reaction-picker" className="reaction-picker" role="group" aria-label="빠른 반응">
-    {reactionList.map((text, i) => <button key={text} type="button"
+    {reactionList.map((text, i) => (more || isEmoji(text)) && <button key={text} type="button"
       className={isEmoji(text) ? "emoji" : undefined} onClick={() => onPick(i)}>{text}</button>)}
+    <button type="button" className="more-reactions" aria-expanded={more}
+      aria-label={more ? "문구 접기" : "문구 더 보기"} onClick={() => setMore(!more)}>{more ? "−" : "+"}</button>
   </div>;
 }
 
@@ -105,6 +108,20 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const inlineChat = gaming && (game.phase === "play" || game.phase === "over") && menu !== game.revision;
   const gameNotice = !gaming && (game.phase === "invite" || game.phase === "play");
   const incoming = game.phase === "invite" && game.mine === 2;
+  const revealed = game.phase === "play" && game.kind === "balance" && game.partnerPick !== null;
+  const previous = useRef(game);
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = game;
+    if (before.phase !== "invite" || game.phase !== "idle") return setNotice("");
+    const message = before.mine === 1 && game.reason === "decline" ? "상대가 이번 초대를 거절했어요."
+      : before.mine === 2 && game.reason === "cancel" ? "상대가 초대를 취소했어요." : "";
+    setNotice(message);
+    if (!message) return;
+    const timeout = window.setTimeout(() => setNotice(""), 3000);
+    return () => window.clearTimeout(timeout);
+  }, [game]);
   const swipe = useRef(0);
   // 게임판은 수를 둘 때마다 새로 만들어지므로 반응 상태는 여기에 둔다.
   const canReact = inlineChat;
@@ -326,7 +343,8 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} partnerTitle={chat.partnerTitle} gaming={gaming}
       onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
     {(gaming || game.phase === "play") &&
-      <GamePanel key={game.revision} chat={chat} close={closePanel} startMenu={menu === game.revision} />}
+      <GamePanel key={game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={chat} close={closePanel} startMenu={menu === game.revision} />}
+    {notice && (!gaming || expanded) && <small className="invite-feedback" role="status">{notice}</small>}
     {gaming && <>
       <button className="chat-handle" aria-expanded={expanded}
         onPointerDown={e => { swipe.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
@@ -340,15 +358,16 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
           else { expand(true); jumpToLatest(); }
         }}>
         <span>{expanded ? "게임으로 돌아가기 ↓" : "채팅 펼치기 ↑"}</span>
-        <span aria-live="polite">{unread || received ? "새 메시지" : expanded ? gameLabel(game) : ""}</span>
+        {expanded && revealed ? <RoundSummary game={game} /> : expanded && game.phase === "invite"
+          ? <InviteTime game={game} /> : <span aria-live="polite">{unread || received ? "새 메시지" : expanded ? gameLabel(game) : ""}</span>}
       </button>
     </>}
     {gameNotice && (incoming ? <div className="game-notice incoming">
-      <strong role="status">{names[game.kind]} 초대<small>{taglines[game.kind]}</small></strong>
+      <strong role="status">{names[game.kind]} 초대<InviteTime game={game} /></strong>
       <button onClick={() => play({ action: "cancel" })}>다음에</button>
       <button onClick={() => { play({ action: "accept" }); setGaming(true); }}>같이 하기</button>
     </div> : <button className="game-notice" onClick={openGame}>
-      <span aria-live="polite">{gameLabel(chat.game)}</span><span>열기　›</span>
+      {revealed ? <RoundSummary game={game} /> : <span>{gameLabel(game)}{game.phase === "invite" && <InviteTime game={game} />}</span>}<span>열기　›</span>
     </button>)}
 
     {!gaming && <section className="topic" aria-label="추천 대화 주제">

@@ -167,6 +167,9 @@ export function useChat() {
       if (game.phase === "play" && game.kind === "balance" && game.advanceInMs !== undefined) {
         game = { ...game, advanceAt: Date.now() + game.advanceInMs };
       }
+      if (game.phase === "invite" && game.pauseLeftMs !== undefined) {
+        game = { ...game, resumeAt: Date.now() + game.pauseLeftMs };
+      }
       setGame(game);
     }
 
