@@ -64,10 +64,10 @@ dialog.achievement-dialog { padding: 0; height: min(100cqh - 68px, 94dvh); max-h
   .home .mast .album-link img { display: none; }
 }
 .page.achievements {
-  grid-template-rows: auto auto auto minmax(320px,1fr) auto; align-items: stretch; justify-items: stretch;
+  grid-template-rows: auto auto auto minmax(0,1fr) auto; align-items: stretch; justify-items: stretch;
   padding-inline: min(5cqw, 20px); word-break: keep-all;
 }
-.page.achievements:has(> ul) { grid-template-rows: auto auto auto minmax(min-content,1fr) auto; }
+.achievements > ul { overflow-y: auto; overscroll-behavior: contain; }
 .achievements .mast button { height: 44px; font-size: 16px; }
 .achievement-heading, .goal-copy > div {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;

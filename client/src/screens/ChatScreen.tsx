@@ -43,7 +43,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   const showTen = seconds <= 10 && seconds > 7;
   const alert = !turnEnd && !paused && (showThirty || showTen);
   const label = preparing ? "시작까지" : timed && turnEnd
-    ? (turnOf ? (turnOf.turn === turnOf.mine ? "내 차례" : "상대 차례") : timed.kind === "balance" ? "선택 시간" : "제한 시간")
+    ? (turnOf ? (turnOf.turn === turnOf.mine ? "내 차례" : "상대 차례") : timed.kind === "balance" ? "선택 시간" : timed.kind === "wheel" ? "자동 종료" : "제한 시간")
     : paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남음" : showTen ? "10초 남음" : "남은 시간";
   const gomokuWarning = board?.kind === "gomoku" && board.turn === board.mine &&
     !!turnEnd && !preparing && seconds > 0 && seconds <= 2;
@@ -177,10 +177,11 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     const before = previous.current;
     previous.current = game;
     const unready = before.phase === "play" && before.kind === "profile";
-    if ((before.phase !== "invite" && !unready) || game.phase !== "idle") return setNotice("");
-    const message = unready ? "입력을 마치지 않아 게임을 시작하지 않았어요."
-      : before.mine === 1 && game.reason === "decline" ? "상대가 이번 초대를 거절했어요."
-      : before.mine === 2 && game.reason === "cancel" ? "상대가 초대를 취소했어요." : "";
+    if (game.phase !== "idle") return setNotice("");
+    const message = game.reason === "wheelTimeout" ? `${catalog.turnSeconds.wheel}초 동안 진행이 없어 룰렛을 종료했어요.`
+      : unready ? "입력을 마치지 않아 게임을 시작하지 않았어요."
+      : before.phase === "invite" && before.mine === 1 && game.reason === "decline" ? "상대가 이번 초대를 거절했어요."
+      : before.phase === "invite" && before.mine === 2 && game.reason === "cancel" ? "상대가 초대를 취소했어요." : "";
     setNotice(message);
     if (!message) return;
     const timeout = window.setTimeout(() => setNotice(""), 3000);
@@ -240,6 +241,9 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       setGaming(true);
     });
   }
+  useEffect(() => {
+    if (game.phase === "idle" && game.reason === "wheelTimeout") closePanel();
+  }, [game, closePanel]);
   const [introTaps, setIntroTaps] = useState(0);
   const [drafting, setDrafting] = useState(false);
   const [sendingGreeting, setSendingGreeting] = useState(false);

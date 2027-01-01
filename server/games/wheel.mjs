@@ -33,8 +33,8 @@ export function createWheel() {
     // 결과 없이 대기 상태로 돌아간다. 돌기 시작하면 그만둘 수 없다.
     resign: state => spinning(state) ? null : { phase: "idle" },
 
-    // 회전이 끝나면 결과를 확정한다.
-    timeout: state => spinning(state) ? { ...state, phase: "over" } : null,
+    // 돌리기 전 대기가 끝나면 채팅으로 돌아가고, 회전이 끝나면 결과를 확정한다.
+    timeout: state => spinning(state) ? { ...state, phase: "over" } : { phase: "idle", reason: "wheelTimeout" },
 
     // 둘 다 내기 전에는 상대의 메뉴를 넣지 않는다.
     view({ menus, ...game }, player) {

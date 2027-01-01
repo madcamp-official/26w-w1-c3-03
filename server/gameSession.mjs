@@ -10,6 +10,8 @@ export function createGameSession(clock, emit, games) {
   const game = createGame(games);
   let timer;
   let inviteUntil = 0;
+  // 양쪽이 한 방에서 공유한다. 초대를 취소해도 쓴 시간은 돌려주지 않는다.
+  let inviteBudget = INVITE_PAUSE;
   let advanceAt = 0;
   let turnUntil = 0;
   let readyAt = 0;
@@ -70,6 +72,7 @@ export function createGameSession(clock, emit, games) {
 
   function resumeInvite() {
     const deadline = inviteUntil;
+    inviteBudget = 0;
     inviteUntil = 0;
     clock.sync(false, deadline);
     publish(Date.now());
@@ -77,6 +80,10 @@ export function createGameSession(clock, emit, games) {
 
   function update(player, request) {
     const now = Date.now();
+    if (inviteUntil && now >= inviteUntil) {
+      clearTimeout(timer);
+      resumeInvite();
+    }
     if (turnUntil && now < readyAt && request?.action === "move") return false;
     if (now >= clock.expiresAt) return false;
     // 이벤트 루프가 바빠 만료 콜백보다 요청이 먼저 도착해도 마감은 같다.
@@ -88,13 +95,14 @@ export function createGameSession(clock, emit, games) {
     if (request?.action === "next") return false;
     if (!game.update(player, request, now)) return false;
     clearTimeout(timer);
-    if (inviteUntil && now >= inviteUntil) clock.sync(false, inviteUntil);
+    if (inviteUntil) inviteBudget = Math.min(inviteBudget, inviteUntil - now);
     inviteUntil = 0;
     advanceAt = 0;
     const state = game.view(player);
     const revealed = state.phase === "play" && state.kind === "balance" && state.partnerPick !== null;
     // 버전이 그대로면(오답 추측, 텔레파시의 첫 답변) 제한 시간을 새로 시작하지 않고 이어 간다.
-    const sameTurn = turnUntil && !revealed && state.revision === request.revision;
+    // 룰렛은 첫 제출 때 버전은 유지하되 상대에게 새로 60초를 준다.
+    const sameTurn = turnUntil && !revealed && request.action !== "submitMenus" && state.revision === request.revision;
     if (!sameTurn) turnUntil = 0;
     if (request.action === "spin") {
       timer = setTimeout(() => {
@@ -106,9 +114,9 @@ export function createGameSession(clock, emit, games) {
       timer = setTimeout(expireTurn, turnUntil - now);
     } else if (state.phase === "play" && catalog.turnSeconds[state.kind]) {
       startTurn(state, request.action === "accept");
-    } else if (state.phase === "invite") {
-      inviteUntil = now + INVITE_PAUSE;
-      timer = setTimeout(resumeInvite, INVITE_PAUSE);
+    } else if (state.phase === "invite" && inviteBudget > 0) {
+      inviteUntil = now + inviteBudget;
+      timer = setTimeout(resumeInvite, inviteBudget);
     }
     publish(now);
     return true;

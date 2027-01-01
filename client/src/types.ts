@@ -55,10 +55,11 @@ export type GameAction = { action: "invite"; kind: GameKind }
   | { action: "spin" }
   | { action: "accept" | "cancel" | "resign" };
 export type SharedWheelGame = {
+  turnRemainingMs?: number; turnEndsAt?: number;
   phase: "play" | "over"; kind: "wheel"; items: string[]; index?: number; mineReady: boolean; partnerReady: boolean;
 };
 export type Game = { revision: number } & (
-  { phase: "idle"; reason?: "cancel" | "decline" } |
+  { phase: "idle"; reason?: "cancel" | "decline" | "wheelTimeout" } |
   { mine: 1 | 2 } & (
     { phase: "invite"; kind: GameKind; invitePaused?: boolean; pauseLeftMs?: number; resumeAt?: number } |
     { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;

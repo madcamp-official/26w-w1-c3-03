@@ -54,6 +54,64 @@ test("취소 및 수락 시 남은 초대 예약을 제거한다", t => {
   assert.equal(events.at(-1)[2], 119000);
 });
 
+test("양쪽이 초대와 취소를 반복해도 방 전체에서 10초만 멈춘다", t => {
+  const { act, tick, game, clock, events } = setup(t);
+  const deadline = clock.expiresAt + 10000;
+  for (let i = 0; i < 14; i++) {
+    assert.ok(act(i % 2, "invite"));
+    assert.equal(game.view(0).pauseLeftMs, Math.max(0, 10000 - i * 9000));
+    tick(9000);
+    assert.ok(act(0, "cancel"));
+  }
+  assert.equal(clock.expiresAt, deadline);
+  assert.equal(events.at(-1)[2], 4000);
+  tick(4000);
+  assert.equal(events.at(-1), "expired");
+});
+
+function openWheel(t) {
+  const session = setup(t);
+  const { game, act } = session;
+  assert.ok(game.update(0, { action: "invite", kind: "wheel", revision: 0 }));
+  assert.ok(act(1, "accept"));
+  const submit = player => game.update(player, {
+    action: "submitMenus", items: ["초밥", "국수", "김밥"], revision: game.view(player).revision,
+  });
+  return { ...session, submit };
+}
+
+for (const count of [0, 1, 2]) {
+  test(`공동 룰렛 ${count}명 확정 후 60초가 지나면 양쪽의 대화가 재개된다`, t => {
+    const { game, submit, tick, events, clock } = openWheel(t);
+    for (let i = 0; i < count; i++) {
+      tick(59000);
+      assert.ok(submit(i));
+      assert.equal(game.view(1 - i).turnRemainingMs, 60000);
+    }
+    tick(59999);
+    assert.equal(clock.expiresAt, Infinity);
+    if (count) assert.equal(submit(0), false);
+    tick(1);
+    for (const state of events.at(-1).slice(0, 2)) {
+      assert.equal(state.phase, "idle");
+      assert.equal(state.reason, "wheelTimeout");
+    }
+    assert.equal(clock.expiresAt, Date.now() + 120000);
+  });
+}
+
+test("마감 직전 돌린 룰렛은 자동 종료 없이 결과를 보여준다", t => {
+  const { act, tick, submit, game, clock } = openWheel(t);
+  submit(0);
+  submit(1);
+  tick(59999);
+  assert.ok(act(1, "spin"));
+  tick(3400);
+  assert.equal(game.view(0).phase, "over");
+  assert.equal(game.view(0).index, game.view(1).index);
+  assert.equal(clock.expiresAt, Date.now() + 120000);
+});
+
 test("텔레파시는 양쪽 답 공개 3초 후에만 다음 문제나 최종 결과로 넘어간다", t => {
   const { act, tick, reveal, game, clock } = setup(t);
   act(0, "invite");
