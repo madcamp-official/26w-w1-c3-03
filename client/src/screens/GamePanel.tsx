@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { CatPair, CatArt } from "../Cats";
 import type { BalanceGame, Game, GameKind } from "../types";
 import type { useChat } from "../useChat";
@@ -55,17 +55,33 @@ function BalanceResult({ game }: { game: BalanceGame }) {
   </div>;
 }
 
-function Balance({ game, chat, showMenu }: {
-  game: BalanceGame; chat: Props["chat"]; showMenu: () => void;
+function NextRound({ game, play }: { game: BalanceGame; play: Props["chat"]["play"] }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    if (!game.advanceAt) return;
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [game.advanceAt]);
+  const seconds = game.advanceAt ? Math.max(0, Math.ceil((game.advanceAt - now) / 1000)) : null;
+  return <button disabled={game.ready} onClick={() => play({ action: "next" })}>
+    {game.ready ? "준비 완료" : game.round === game.rounds ? "결과 보기" : "다음 문제"}
+    {seconds !== null && <span> · {seconds}초</span>}
+  </button>;
+}
+
+function Balance({ game, chat, showMenu, archived }: {
+  game: BalanceGame; chat: Props["chat"]; showMenu: () => void; archived?: boolean;
 }) {
-  const { options, round, rounds, matches, myPick, partnerPicked, partnerPick } = game;
+  const { options, round, rounds, myPick, partnerPicked, partnerPick } = game;
   const { play, partnerNickname } = chat;
   const over = game.phase === "over";
   const open = myPick !== null && partnerPick !== null;
   const title = open ? myPick === partnerPick ? "통했다냥!" : "안 통했다냥!"
     : myPick === null ? "마음을 읽어라냥!" : "두근두근하다냥!";
   const hint = over ? "아직 함께 고른 문제가 없어요."
-    : open ? "지금까지 " + matches + "개 통했어요."
+    : open ? (game.ready ? "나 ✓ 준비 완료" : "나 · 확인 중") + "　" +
+      (game.partnerReady ? "상대 ✓ 준비 완료" : "상대 · 확인 중")
     : myPick !== null ? partnerNickname + "의 선택을 기다려요."
     : partnerPicked ? partnerNickname + "님은 벌써 골랐어요." : partnerNickname + "님은 뭘 고를까요?";
   return <section className="game-panel match-board">
@@ -78,15 +94,15 @@ function Balance({ game, chat, showMenu }: {
       </button>)}
     </div>}
     {(!over || !game.answered) && <p role="status">{hint}</p>}
-    <div className="game-actions">
+    {!archived && <div className="game-actions">
       {over ? <>
         <button onClick={showMenu}>게임 선택</button>
         <button onClick={() => play({ action: "invite", kind: "balance" })}>한 판 더</button>
       </> : <>
         <button onClick={() => play({ action: "resign" })}>그만하기</button>
-        <button disabled={!open} onClick={() => play({ action: "next" })}>{round === rounds ? "결과 보기" : "다음 문제"}</button>
+        {open ? <NextRound game={game} play={play} /> : <button disabled>선택 대기 중</button>}
       </>}
-    </div>
+    </div>}
   </section>;
 }
 
@@ -107,11 +123,12 @@ function WinLine({ line }: { line: number[] }) {
   </svg>;
 }
 
-type Props = { chat: ReturnType<typeof useChat>; close: () => void; startMenu: boolean };
+type Props = { chat: ReturnType<typeof useChat>; close: () => void; startMenu: boolean; archived?: boolean };
 
-export function GamePanel({ chat, close, startMenu }: Props) {
+export function GamePanel({ chat, close, startMenu, archived }: Props) {
   const { game, play, myNickname, partnerNickname } = chat;
   const [at, select] = useState<number>();
+  const lastTap = useRef(0);
   const [resigning, resign] = useState(false);
   const [menu, showMenu] = useState(startMenu && game.phase === "over");
 
@@ -146,7 +163,7 @@ export function GamePanel({ chat, close, startMenu }: Props) {
     </section>;
   }
 
-  if (game.kind === "balance") return <Balance game={game} chat={chat} showMenu={() => showMenu(true)} />;
+  if (game.kind === "balance") return <Balance archived={archived} game={game} chat={chat} showMenu={() => showMenu(true)} />;
 
   const tic = game.kind === "tic";
   const over = game.phase === "over";
@@ -166,9 +183,17 @@ export function GamePanel({ chat, close, startMenu }: Props) {
   const hint = over ? game.reason === "resign" ? "기권으로 끝났어요." : game.winner ? (game.winner === mine ? "내가" : "상대가") + (tic ? " 먼저 세 칸을 이었어요!" : " 다섯 돌을 이었어요!") : "빈자리가 없어요."
     : opening && turn && at === undefined ? "첫 흑돌은 중앙에 놓아요."
     : hasForbidden && at === undefined ? "빨간 X는 흑의 금수예요."
-    : !turn ? partnerNickname + "의 수를 기다려요." : !tic ? (at === undefined ? "같은 자리를 두 번 눌러요." : "한 번 더 눌러요.")
-    : at === undefined ? "같은 빈칸을 두 번 눌러요." : "점선 칸을 한 번 더 눌러요.";
-  const compact = !tic && !over && !resigning;
+    : !turn ? partnerNickname + "의 수를 기다려요." : !tic ? (at === undefined ? "같은 자리를 두 번 눌러요." : "두 번 톡 눌러요.")
+    : at === undefined ? "같은 빈칸을 두 번 눌러요." : "점선 칸을 두 번 톡 눌러요.";
+  const compact = !over && !resigning;
+  function choose(i: number, keyboard: boolean) {
+    const now = performance.now();
+    if (at === i && (keyboard || now - lastTap.current <= 450)) confirmMove();
+    else {
+      select(i);
+      lastTap.current = now;
+    }
+  }
   return <section className="game-panel match-board">
     <div className="game-title">{over && <span className="result-face"><CatArt expression={game.winner === mine ? 3 : game.winner ? 5 : 2} /></span>}<p className="pen">{name}　/　{over ? "결과" : size + " x " + size}</p><h2 role="status">{title}</h2></div>
     <div className="players">
@@ -188,7 +213,7 @@ export function GamePanel({ chat, close, startMenu }: Props) {
           aria-label={Math.floor(i / size) + 1 + "행 " + (i % size + 1) + "열 " + (reason ? reason + " 금수" : (tic ? marks : stones)[v] || "빈칸")}
           className={"p" + (v || (selected ? mine : 0)) + (win ? " won" : "") + (selected ? " selected" : "") +
             (opening && i === 112 ? " opening" : star ? " star" : "") + (game.last === i ? " last" : "")}
-          onClick={() => selected ? confirmMove() : select(i)}>
+          onClick={event => choose(i, event.detail === 0)}>
           {reason ? <svg className="forbidden-mark" viewBox="0 0 20 20" aria-hidden="true">
             <path d="M5 5L15 15M15 5L5 15" />
           </svg> : tic ? <InkMark value={v || (selected ? mine : 0)} /> : (v || selected) ? <span className="stone" /> : null}
@@ -196,27 +221,27 @@ export function GamePanel({ chat, close, startMenu }: Props) {
       })}
       {tic && !!game.line?.length && <WinLine line={game.line} />}
     </div>
+    {!tic && !over && <button className="board-resume" onPointerDown={event => event.preventDefault()}
+      onClick={event => {
+        event.currentTarget.closest("main")?.querySelector("textarea")?.blur();
+        lastTap.current = -Infinity;
+      }}>게임판 크게 보기</button>}
     </div>
-    {compact ? <div className="gomoku-controls">
+    {compact ? <div className="move-controls">
       <span role="status">{hint}</span>
-      {at !== undefined && <button onClick={confirmMove}>여기에 두기</button>}
+      {at !== undefined && <button className="confirm-move" onClick={confirmMove}>{tic ? mark + " 놓기" : "여기에 두기"}</button>}
       <button onClick={() => { select(undefined); resign(true); }}>기권</button>
     </div> : <>
     <p role="status">{resigning ? "기권하면 이번 판은 패배로 끝나요." : hint}</p>
-    <div className="game-actions">
+    {!archived && <div className="game-actions">
       {over ? <>
         <button onClick={() => showMenu(true)}>게임 선택</button>
         <button onClick={() => play({ action: "invite", kind: game.kind })}>한 판 더</button>
-      </> : resigning ? <>
+      </> : <>
         <button onClick={() => resign(false)}>계속하기</button>
         <button onClick={() => play({ action: "resign" })}>기권하기</button>
-      </> : <>
-        <button onClick={() => at === undefined ? resign(true) : select(undefined)}>{at === undefined ? "기권" : "다시 선택"}</button>
-        <button disabled={!turn || at === undefined} onClick={confirmMove}>
-          {!turn ? "기다리는 중" : mark + " 놓기"}
-        </button>
       </>}
-    </div>
+    </div>}
     </>}
   </section>;
 }

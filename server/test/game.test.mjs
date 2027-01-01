@@ -40,8 +40,7 @@ test("초대 수락부터 승리·무승부·기권까지 양쪽의 채팅 시�
     { revision: revision++, action, kind, at });
   for (const moves of [[0,3,1,4,2], [0,1,2,4,3,5,7,6,8], []]) {
     await send(0, "invite", undefined, moves.length ? "tic" : "gomoku");
-    const deadline = room.expiresAt;
-    assert.ok(Number.isFinite(deadline));
+    assert.equal(room.expiresAt, Infinity);
     await send(1, "accept");
     assert.equal(room.expiresAt, Infinity);
     await flushClients(app, ...clients);
@@ -51,7 +50,7 @@ test("초대 수락부터 승리·무승부·기권까지 양쪽의 채팅 시�
     if (!moves.length) await send(0, "resign");
     for (const [index, at] of moves.entries()) await send(index % 2, "move", at);
     await flushClients(app, ...clients);
-    assert.ok(Number.isFinite(room.expiresAt) && room.expiresAt >= deadline);
+    assert.ok(Number.isFinite(room.expiresAt) && room.expiresAt > Date.now());
     assert.deepEqual(clocks[0], clocks[1]);
     assert.equal(clocks[0].at(-1), left);
     assert.equal(clocks[0].at(-2), left);

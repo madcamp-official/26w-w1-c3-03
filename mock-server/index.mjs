@@ -6,7 +6,7 @@ import { createServer } from "node:http";
 import { withAuth } from "../server/auth.mjs";
 import { assignClientIdentity } from "../server/identity.mjs";
 import { createChatStore } from "../server/db/store.mjs";
-import { createGame } from "../server/game.mjs";
+import { createGameSession } from "../server/gameSession.mjs";
 
 import { createConversation, names } from "../server/conversation.mjs";
 import { createChatClock } from "../server/chatClock.mjs";
@@ -50,6 +50,7 @@ io.on("connection", (socket) => {
 
   // 예약된 매칭과 답장을 모두 취소해야 다음 방에 섞이지 않는다.
   const reset = () => {
+    game?.stop();
     clock?.stop();
     timers.forEach(clearTimeout);
     timers = [];
@@ -64,8 +65,6 @@ io.on("connection", (socket) => {
     later(() => {
       state = socket.data.status = "chatting";
       conversation = createConversation();
-      game = createGame();
-      socket.data.game = game;
       const mine = names[preference?.cat] ?? names[0];
       if (names[matchIndex % names.length] === mine) matchIndex++;
       const startedAt = Date.now();
@@ -74,6 +73,8 @@ io.on("connection", (socket) => {
         reset();
         socket.emit("room_expired", clock.expiresAt);
       });
+      game = createGameSession(clock, (view, ms) => socket.emit("game_state", view(0), ms));
+      socket.data.game = game;
       socket.emit("matched", {
         startedAt,
         topicOffset: conversation.topicOffset,
@@ -90,8 +91,6 @@ io.on("connection", (socket) => {
   function play(player, request) {
     const now = Date.now();
     if (state !== "chatting" || now >= clock.expiresAt || !game.update(player, request)) return false;
-    const view = game.view(0);
-    socket.emit("game_state", view, clock.sync(view.phase === "play", now));
     return true;
   }
 
@@ -99,7 +98,11 @@ io.on("connection", (socket) => {
     if (!play(0, request)) return;
     const { kind, phase, turn, revision, board, myPick } = game.view(1);
     if (kind === "balance" && phase === "play") {
-      if (myPick === null) later(() => play(1, { revision, action: "pick", at: Math.round(Math.random()) }), REPLY_DELAY);
+      if (myPick === null) later(() => {
+        if (play(1, { revision, action: "pick", at: Math.round(Math.random()) })) {
+          later(() => play(1, { revision, action: "next" }), REPLY_DELAY);
+        }
+      }, REPLY_DELAY);
       return;
     }
     if (phase !== "invite" && !(phase === "play" && turn === 2)) return;

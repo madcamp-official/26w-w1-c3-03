@@ -20,11 +20,7 @@ export function registerChatHandlers(socket, context) {
     const room = currentRoom(now);
     if (!room) return;
     const player = room.participants.findIndex(member => member.socketId === socket.id);
-    if (!room.game.update(player, request)) return;
-    const remainingMs = room.clock.sync(room.game.view(player).phase === "play", now);
-    room.participants.forEach(({ socketId }, index) => {
-      io.to(socketId).emit("game_state", room.game.view(index), remainingMs);
-    });
+    room.game.update(player, request);
   });
 
   socket.on("change_topic", request => {

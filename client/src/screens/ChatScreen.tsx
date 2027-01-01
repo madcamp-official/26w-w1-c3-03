@@ -1,7 +1,7 @@
 import { GameReactions, isGameReaction } from "./GameReactions";
 import { useScreenBack } from "../useScreenBack";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
+import { MAX_MESSAGE_LENGTH, type Game, type ChatScreenProps } from "../types";
 import { Masthead } from "./StartScreen";
 import { GamePanel, gameLabel, names, score } from "./GamePanel";
 import { Cat, CatPair } from "../Cats";
@@ -80,7 +80,12 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const { game, play } = chat;
   const [expanded, expand] = useState(false);
   const [menu, setMenu] = useState<number>();
-  const [results, setResults] = useState<{ revision: number; index: number; kind: keyof typeof names; label: string }[]>([]);
+  const [results, setResults] = useState<{ game: Game; index: number; kind: keyof typeof names; label: string }[]>([]);
+  const [past, setPast] = useState<Game>();
+  const historyDialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    if (past) historyDialog.current?.showModal();
+  }, [past]);
   const inlineChat = gaming && (game.phase === "play" || game.phase === "over") && menu !== game.revision;
   const gameNotice = !gaming && (game.phase === "invite" || game.phase === "play");
   const incoming = game.phase === "invite" && game.mine === 2;
@@ -109,7 +114,8 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useScreenBack(() => {
-    if (expanded) returnToBoard();
+    if (historyDialog.current?.open) historyDialog.current.close();
+    else if (expanded) returnToBoard();
     else if (gaming) closePanel();
     else if (dialog.current?.open) dialog.current.close();
     else if (dialog.current) dialog.current.showModal();
@@ -121,20 +127,25 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     if (game.phase !== "over") return;
     const label = game.kind === "balance" ? "일치율 " + score(game)
       : !game.winner ? "무승부" : game.winner === game.mine ? "승리!" : "패배";
-    setResults(prev => prev.at(-1)?.revision === game.revision ? prev :
-      [...prev, { kind: game.kind, revision: game.revision, index: messages.length, label }]);
+    setResults(prev => prev.at(-1)?.game.revision === game.revision ? prev :
+      [...prev, { game, kind: game.kind, index: messages.length, label }]);
   }, [game, messages.length]);
 
   function cards(index: number) {
     if (gaming && !expanded) return null;
-    return results.filter(r => r.index === index).map(r =>
-      <article className="game-result" key={r.revision}>
-        <strong>{names[r.kind]} · {r.label}</strong>
-        {!gaming && !gameNotice && <>
-          {r.revision === game.revision && <button onClick={() => setGaming(true)}>결과 보기</button>}
-          <button onClick={() => { play({ action: "invite", kind: r.kind }); setGaming(true); }}>한 판 더</button>
-        </>}
-      </article>);
+    return results.filter(r => r.index === index).map(r => {
+      const latest = r === results.at(-1) && !gaming && !gameNotice;
+      return <article className={latest ? "game-result" : "game-result past"} key={r.game.revision}>
+        <button className="review-link" onClick={() => setPast(r.game)}>
+          <strong>{names[r.kind]} · {r.label}</strong>
+          <span>{latest ? "결과 보기" : "›"}</span>
+        </button>
+        {latest && <button className="rematch" onClick={() => {
+          play({ action: "invite", kind: r.kind });
+          setGaming(true);
+        }}>한 판 더</button>}
+      </article>;
+    });
   }
   const last = messages.at(-1);
 
@@ -259,8 +270,9 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat ? game.kind : undefined}>
     <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} gaming={gaming}
       onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
+    {(gaming || game.phase === "play") &&
+      <GamePanel key={game.revision} chat={chat} close={closePanel} startMenu={menu === game.revision} />}
     {gaming && <>
-      <GamePanel key={game.revision} chat={chat} close={closePanel} startMenu={menu === game.revision} />
       <button className="chat-handle" aria-expanded={expanded}
         onPointerDown={e => { swipe.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerUp={e => {
@@ -342,6 +354,11 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
         }} />
       <button onMouseDown={e => e.preventDefault()} disabled={!text.trim()}>전송</button>
     </form>
+    <dialog className="history-dialog" ref={historyDialog} aria-label="지난 게임 결과" onClose={() => setPast(undefined)}>
+      {past && <GamePanel key={past.revision} chat={{ ...chat, game: past }} startMenu={false} archived
+        close={() => historyDialog.current?.close()} />}
+      <button className="primary" onClick={() => historyDialog.current?.close()}>대화로 돌아가기</button>
+    </dialog>
     <dialog ref={dialog} aria-labelledby="leave-title">
       <h2 id="leave-title">대화를 끝낼까요?</h2>
       <p>대화는 서버에 저장돼요.<br />이 방에는 다시 들어올 수 없어요.</p>

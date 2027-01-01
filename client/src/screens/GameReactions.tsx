@@ -36,7 +36,11 @@ export function GameReactions({ send }: { send: (message: string) => void }) {
     </button>
     {open && <div role="group" aria-label="누르면 바로 전송" className="reaction-list">
       {reactions.map(({ emoji, label, message }) =>
-        <button key={label} type="button" aria-label={label + " 보내기"} onClick={() => send(message)}>
+        <button key={label} type="button" aria-label={label + " 보내기"} onClick={() => {
+          send(message);
+          setOpen(false);
+          toggle.current?.focus({ preventScroll: true });
+        }}>
           <span aria-hidden="true">{emoji}</span>{label}
         </button>
       )}

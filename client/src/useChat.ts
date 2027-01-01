@@ -134,7 +134,11 @@ export function useChat() {
 
     function onGame(game: Game, remainingMs: number) {
       if (statusRef.current !== "chatting") return;
-      syncClock(remainingMs, game.phase === "play" ? 0 : Date.now());
+      const paused = game.phase === "play" || (game.phase === "invite" && game.invitePaused);
+      syncClock(remainingMs, paused ? 0 : Date.now());
+      if (game.phase === "play" && game.kind === "balance" && game.advanceInMs !== undefined) {
+        game = { ...game, advanceAt: Date.now() + game.advanceInMs };
+      }
       setGame(game);
     }
 

@@ -1,6 +1,6 @@
 import { CHAT_MS } from "./conversation.mjs";
 
-// 초대와 결과 확인 시간은 차감하고, 실제 대국 시간만 제외한다.
+// 게임 세션이 초대 유예와 게임 진행 중에만 시계를 정지한다.
 export function createChatClock(startedAt, onExpire) {
   let deadline = startedAt + CHAT_MS;
   let frozen = null;

@@ -70,7 +70,7 @@ export function App() {
   return <CatProvider pair={current} caller={catIndex(chat.myNickname)}>
     <TrackAchievement.Provider value={track}>
       <ChatFlow chat={chat} album={album} exchanged={exchanged} pair={current} finished={finished} setFinished={setFinished} onNewPair={newPair} />
-      {badge && <div className="achievement-toast" role="status">★ {badge}</div>}
+      {badge && <div key={badge} className="achievement-toast" role="status">★ {badge}</div>}
     </TrackAchievement.Provider>
   </CatProvider>;
 }

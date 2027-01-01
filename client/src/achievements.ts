@@ -148,7 +148,7 @@ export function useAchievements(chats: number) {
   }, [counts, chats]);
   useEffect(() => {
     if (!badge) return;
-    const id = window.setTimeout(() => setBadge(""), 2300);
+    const id = window.setTimeout(() => setBadge(""), 2500);
     return () => clearTimeout(id);
   }, [badge]);
 

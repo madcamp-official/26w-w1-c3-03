@@ -126,11 +126,11 @@
 .board.gomoku button:active { transform: none; }
 .board.gomoku button { -webkit-tap-highlight-color: transparent; border-radius: 50%; }
 .board.gomoku button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
-.gomoku-controls {
+.move-controls {
   width: 100%; display: flex; align-items: center; justify-content: space-between;
   gap: 8px; font: clamp(15px,4.5cqw,18px) Jua,sans-serif;
 }
-.gomoku-controls button {
+.move-controls button {
   flex: none; min-width: 62px; height: 42px; border: 1px solid var(--muted);
   color: var(--muted); font: 700 14px "Noto Sans KR Variable",sans-serif;
 }
@@ -158,9 +158,49 @@
 .game-notice.incoming { background: var(--green); padding: 4px 8px; gap: 6px; }
 .incoming strong { flex: 1; font-size: 13px; }
 .incoming button, .game-result button { padding: 8px; font-size: 13px; }
-.incoming button:last-child, .game-result button:last-child { background: var(--ink); color: var(--paper); padding-inline: 12px; }
+.incoming button:last-child, .game-result .rematch { background: var(--ink); color: var(--paper); padding-inline: 12px; }
 .game-result { flex: none; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px; border-radius: 16px; background: #f0f3df; padding: 6px; font-size: 13px; margin-block: 4px; }
-.game-result strong { margin-inline: 4px auto; }
+.game-result .review-link {
+  display: flex; flex: 1; align-items: center; justify-content: space-between;
+  padding: 6px 4px; font-size: clamp(12px, 3.55cqw, 14px); gap: 3px;
+}
+.review-link span { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.game-result.past { padding: 0 6px; margin: 0; background: transparent; border-bottom: 1px solid #dedccd; border-radius: 0; }
+.past .review-link { color: var(--muted); }
+.past .review-link span { font-size: 18px; }
+.chat:not(.gaming) > .game-panel { display: none; }
+.history-dialog[open] {
+  display: flex; flex-direction: column; height: min(650px, 92cqh);
+  padding: 8px 12px max(12px,env(safe-area-inset-bottom)); gap: 8px;
+}
+.history-dialog .primary { flex: none; height: 44px; }
+.board-resume { display: none; }
+.move-controls span { flex: 1; text-align: left; }
+.move-controls .confirm-move { background: var(--green); border-color: var(--ink); padding-inline: 10px; }
+.game-panel.lobby .pair { flex: 0 1 auto; min-height: 0; max-height: 100%; }
+.game-ticket { padding: 12px; text-align: center; gap: 6px; word-break: keep-all; }
+@container (height < 760px) {
+  .game-panel.lobby .pair { display: none; }
+  .game-panel.lobby { justify-content: space-evenly; }
+  .game-choices:has(> :nth-child(3)) button { padding-block: 5px; }
+}
+@container (height < 600px) {
+  .game-ticket .game-preview { width: 46px; font-size: 15px; }
+  .game-ticket { padding: 6px; gap: 2px; }
+  .game-panel.lobby .game-actions { position: sticky; bottom: 0; background: var(--paper); }
+}
+@container (height < 550px) {
+  .gaming[data-inline-chat="gomoku"]:has(textarea:focus) .board-resume {
+    display: grid; align-items: end; position: absolute; inset: 0; margin: auto;
+    width: min(100cqw,100cqh); height: min(100cqw,100cqh); border-radius: 14px;
+    color: white; font-size: 13px; padding-bottom: 8px;
+    background: linear-gradient(transparent 60%, #171914dc);
+  }
+  .gaming[data-inline-chat="gomoku"]:has(textarea:focus) .confirm-move { display: none; }
+  .gaming .move-controls span { flex: none; text-align: center; }
+}
+.board-space { position: relative; }
+
 .chat-handle {
   flex: none; touch-action: none; border-radius: 0; border-top: 1px solid #dedccd;
   display: flex; align-items: center; justify-content: center; gap: 8px; background: #f2f5df;
@@ -217,10 +257,10 @@
     & .game-title h2 { font-size: 17px; }
     & .game-title .pen, & .result-face, & .players { display: none; }
     & .match-board > p { display: block; grid-area: 2 / 2; font-size: 14px; }
-    & .game-actions, & .gomoku-controls { flex-direction: column; gap: 5px; }
+    & .game-actions, & .move-controls { flex-direction: column; gap: 5px; }
     & .game-actions { grid-area: 3 / 2; position: static; }
-    & .gomoku-controls { grid-area: 2 / 2 / 4; height: 100%; justify-content: space-evenly; font-size: 14px; }
-    & .game-actions button, & .gomoku-controls button { width: 100%; flex: none; height: 36px; font-size: 14px; }
+    & .move-controls { grid-area: 2 / 2 / 4; height: 100%; justify-content: space-evenly; font-size: 14px; }
+    & .game-actions button, & .move-controls button { width: 100%; flex: none; height: 36px; font-size: 14px; }
     & textarea { max-height: 40px; }
   }
 }

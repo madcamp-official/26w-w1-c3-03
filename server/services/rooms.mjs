@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { USER_STATUS } from "../state.mjs";
-import { createGame } from "../game.mjs";
+import { createGameSession } from "../gameSession.mjs";
 
 import { createConversation, names as NICKNAMES } from "../conversation.mjs";
 import { createChatClock } from "../chatClock.mjs";
@@ -19,7 +19,6 @@ export function createRoom(firstSocket, secondSocket, context) {
     id: randomUUID(),
     startedAt: Date.now(),
     conversation: createConversation(),
-    game: createGame(),
     get expiresAt() { return this.clock.expiresAt; },
     participants: [
       { socketId: firstSocket.id, nickname: NICKNAMES[firstIndex], clientIdHash: firstSocket.data.clientIdHash },
@@ -28,6 +27,11 @@ export function createRoom(firstSocket, secondSocket, context) {
   };
 
   room.clock = createChatClock(room.startedAt, () => finishRoom(room, context));
+  room.game = createGameSession(room.clock, (view, remainingMs) => {
+    room.participants.forEach(({ socketId }, index) => {
+      context.io.to(socketId).emit("game_state", view(index), remainingMs);
+    });
+  });
   state.rooms.set(room.id, room);
   for (const socket of sockets) {
     const user = state.users.get(socket.id);
@@ -62,6 +66,7 @@ export function closeRoom(socket, context) {
 
 function finishRoom(room, { io, state, store }, leavingId) {
   if (!state.rooms.has(room.id)) return;
+  room.game.stop();
   room.clock.stop();
   const now = Date.now();
   const expired = !leavingId || now >= room.expiresAt;

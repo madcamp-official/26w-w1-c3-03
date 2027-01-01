@@ -37,7 +37,7 @@ export type GameAction = { action: "invite"; kind: GameKind }
 export type Game = { revision: number } & (
   { phase: "idle"; reason?: "cancel" | "decline" } |
   { mine: 1 | 2 } & (
-    { phase: "invite"; kind: GameKind } |
+    { phase: "invite"; kind: GameKind; invitePaused?: boolean } |
     { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;
       winner?: number; line?: number[]; reason?: "resign" } |
     BalanceGame
@@ -46,6 +46,7 @@ export type Game = { revision: number } & (
 // partnerPick은 둘 다 고르기 전까지 null이다.
 export type BalanceGame = {
   phase: "play" | "over"; kind: "balance"; options: [string, string];
+  ready?: boolean; partnerReady?: boolean; advanceInMs?: number; advanceAt?: number;
   review?: { options: string[]; myPick: number; partnerPick: number }[];
   round: number; rounds: number; answered: number; matches: number;
   myPick: number | null; partnerPicked: boolean; partnerPick: number | null;
