@@ -1,0 +1,55 @@
+/* 숫자야구. 꾸미기 전의 기본 모양이다. */
+.guess-game > p { margin: 0; font: 17px Jua,sans-serif; word-break: keep-all; }
+.guess-game > .guess-records { flex: 1 1 0; min-height: 52px; }
+.guess-records { width: 100%; min-height: 0; display: flex; flex-direction: column; gap: 3px; }
+.guess-records > b { flex: none; font-size: 13px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.guess-records ol {
+  flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+  margin: 0; padding: 0; list-style: none;
+}
+.guess-records li {
+  display: flex; align-items: center; gap: 10px; padding: 3px 8px; border-bottom: 1px solid #dedccd;
+}
+.guess-records li small { min-width: 16px; }
+.guess-records li strong { flex: 1; text-align: left; letter-spacing: .22em; font: 600 20px/1.3 Fredoka,sans-serif; }
+.guess-records li span { padding: 1px 9px; border-radius: 10px; background: #eae9e4; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.guess-records li span[data-strikes="1"], .guess-records li span[data-strikes="2"] { background: var(--orange); }
+.guess-records li span[data-strikes="3"] { background: var(--green); }
+.guess-both { width: 100%; flex: 1 1 0; min-height: 84px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.guess-both li { gap: 4px; padding-inline: 2px; }
+.guess-both li strong { font-size: 18px; letter-spacing: .1em; }
+.guess-entry { display: flex; gap: 10px; }
+.guess-entry span {
+  display: grid; place-items: center; width: clamp(40px,7cqh,58px); aspect-ratio: 1;
+  border: 2px dashed var(--muted); border-radius: 14px; font: 600 clamp(24px,4.2cqh,34px)/1 Fredoka,sans-serif;
+}
+.guess-entry .filled { border: 2px solid var(--ink); background: var(--green); }
+.guess-keys { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
+.guess-keys button {
+  height: clamp(42px,6.4cqh,54px); padding: 0; border: 2px solid var(--ink); border-radius: 14px;
+  background: white; font: 600 23px/1 Fredoka,sans-serif; touch-action: manipulation;
+}
+.guess-keys button:disabled { border-color: #cfcec6; background: #eae9e4; color: var(--muted); }
+.guess-resume { display: none; }
+/* 휴대폰 키보드가 열리면 자판 대신 돌아가는 버튼을 보여 준다. */
+@container (height < 550px) {
+  .gaming:has(textarea:focus) .guess-game > :is(.guess-keys, .guess-entry, .game-actions, .game-title) { display: none; }
+  .gaming:has(textarea:focus) .guess-game .guess-resume {
+    display: block; width: 100%; height: 40px; background: var(--ink); color: var(--paper); font-size: 14px;
+  }
+}
+
+/* 게임이 다섯 개부터는 두 줄로 놓는다. */
+.game-preview.baseball { display: grid; grid-template: none; background: white; }
+.game-choices .game-preview.baseball, .game-ticket .game-preview.baseball { padding: 0; font-size: clamp(13px,2.3cqh,19px); }
+.game-choices:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.game-choices:has(> :nth-child(5)) button {
+  flex-direction: column; gap: 5px; padding: clamp(6px,1.4cqh,14px) 6px; text-align: center; word-break: keep-all; font-size: 12px;
+}
+/* 홀수면 마지막 카드는 가로로 길게 놓는다. */
+.game-choices:has(> :nth-child(5)) button:last-child:nth-child(odd) {
+  grid-column: span 2; flex-direction: row; justify-content: center; gap: 14px; text-align: left;
+}
+.game-panel.lobby:has(.game-choices > :nth-child(5)) .pair { display: none; }
+.game-choices:has(> :nth-child(5)) b { font-size: clamp(17px,2.7cqh,22px); }
+.game-choices button:nth-child(5) { background: var(--green); }

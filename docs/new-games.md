@@ -115,7 +115,7 @@ server/
    ├─ jamo.mjs         자모 분해와 색 판정
    ├─ profile.mjs      상대 맞추기
    ├─ darts.mjs        착지점과 점수
-   └─ rules.json       화면과 함께 쓰는 값: 칸 수, 입력 패턴, 추측 간격, 분반 목록, 과녁 반지름
+   └─ rules.json       (2단계부터) 화면과 함께 쓰는 값: 칸 수, 입력 패턴, 추측 간격, 분반 목록, 과녁 반지름
 ```
 
 `balance.mjs`와 `renju.mjs`는 옮기지 않는다. `rules.json`에는 정답이나 단어 목록을 넣지 않는다.

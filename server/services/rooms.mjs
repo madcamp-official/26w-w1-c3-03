@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { USER_STATUS } from "../state.mjs";
 import { createGameSession } from "../gameSession.mjs";
+import { sharedGames } from "../game.mjs";
 
 import { createConversation, names as NICKNAMES } from "../conversation.mjs";
 import { createChatClock } from "../chatClock.mjs";
@@ -26,12 +27,13 @@ export function createRoom(firstSocket, secondSocket, context) {
     ],
   };
 
+  const games = sharedGames(firstSocket.data.games, secondSocket.data.games);
   room.clock = createChatClock(room.startedAt, () => finishRoom(room, context));
   room.game = createGameSession(room.clock, (view, remainingMs) => {
     room.participants.forEach(({ socketId }, index) => {
       context.io.to(socketId).emit("game_state", view(index), remainingMs);
     });
-  });
+  }, games);
   state.rooms.set(room.id, room);
   for (const socket of sockets) {
     const user = state.users.get(socket.id);
@@ -51,6 +53,7 @@ export function createRoom(firstSocket, secondSocket, context) {
       myNickname: room.participants[index].nickname,
       partnerTitle: sockets[1 - index].data.title,
       partnerNickname: room.participants[1 - index].nickname,
+      ...(games.length > 0 && { games }),
     });
   });
 }

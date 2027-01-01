@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { socket } from "./socket";
 import {
   MAX_MESSAGE_LENGTH,
+  newGames,
   type MatchInfo,
   type Game,
   type GameAction,
@@ -64,7 +65,7 @@ export function useChat() {
     retryTimer.current = window.setTimeout(() => {
       if (joiningRef.current && socket.connected) socket.disconnect();
     }, 5000);
-    socket.emit("join_queue", preference.current);
+    socket.emit("join_queue", { ...preference.current, games: newGames });
   }
 
   function stopRetry() {
@@ -172,7 +173,7 @@ export function useChat() {
       if (game.phase === "play" && game.kind === "balance" && game.advanceInMs !== undefined) {
         game = { ...game, advanceAt: Date.now() + game.advanceInMs };
       }
-      if (game.phase === "play" && "board" in game && game.turnRemainingMs !== undefined) {
+      if (game.phase === "play" && "turnRemainingMs" in game && game.turnRemainingMs !== undefined) {
         game = { ...game, turnEndsAt: Date.now() + game.turnRemainingMs };
       }
       if (game.phase === "invite" && game.pauseLeftMs !== undefined) {

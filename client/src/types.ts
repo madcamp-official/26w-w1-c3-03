@@ -27,6 +27,7 @@ export type Topic = { revision: number; topicIndex?: number };
 
 export type MatchInfo = {
   partnerTitle?: string;
+  games?: NewGameKind[]; // 두 화면이 모두 지원하는 새 게임. 없으면 기존 게임만 할 수 있다.
   startedAt: number;
   topicOffset?: number;
   myNickname: string;
@@ -35,10 +36,14 @@ export type MatchInfo = {
 
 // 이벤트 이름이나 형식을 바꾸려면 세 명이 먼저 합의한다. (CLAUDE.md의 이벤트 명세)
 export type BoardKind = "tic" | "gomoku";
-export type GameKind = BoardKind | "balance" | "wheel";
+// 배포 전에 열어 둔 화면이 모르는 게임. 서버에 지원 목록으로 보낸다.
+export const newGames = ["baseball"] as const;
+export type NewGameKind = typeof newGames[number];
+export type GameKind = BoardKind | "balance" | "wheel" | NewGameKind;
 export type GameAction = { action: "invite"; kind: GameKind }
   | { action: "move" | "pick"; at: number }
   | { action: "submitMenus"; items: string[] }
+  | { action: "guess"; text: string }
   | { action: "spin" }
   | { action: "accept" | "cancel" | "resign" | "next" };
 export type SharedWheelGame = {
@@ -51,9 +56,19 @@ export type Game = { revision: number } & (
     { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;
       turnRemainingMs?: number; turnEndsAt?: number;
       winner?: number; line?: number[]; reason?: "resign" | "timeout" } |
-    SharedWheelGame | BalanceGame
+    SharedWheelGame | BalanceGame | GuessGame
   )
 );
+// marks는 [스트라이크, 볼]이다.
+export type Guess = { text: string; marks: number[] };
+// 정답과 상대의 기록은 끝난 뒤에만 온다. match는 한 판 동안 바뀌지 않는다.
+export type GuessGame = {
+  phase: "play" | "over"; kind: "baseball"; match: number;
+  guesses: Guess[]; partnerCount: number;
+  turnRemainingMs?: number; turnEndsAt?: number;
+  answer?: string; partnerGuesses?: Guess[];
+  winner?: number; reason?: "resign" | "timeout";
+};
 // partnerPick은 둘 다 고르기 전까지 null이다.
 export type BalanceGame = {
   phase: "play" | "over"; kind: "balance"; options: [string, string];
@@ -69,7 +84,7 @@ export type ClientToServerEvents = {
   reaction: (index: number) => void;
   change_topic: (request: { revision: number }) => void;
   typing: (active: boolean) => void;
-  join_queue: (preference?: { cat: number; title?: string; sessionId?: string }) => void;
+  join_queue: (preference?: { cat: number; title?: string; sessionId?: string; games?: readonly NewGameKind[] }) => void;
   leave_queue: () => void;
   send_message: (data: { text: string }) => void;
   leave_room: () => void;

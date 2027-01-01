@@ -6,8 +6,9 @@ const MIN_REVIEW = 2000;
 const AUTO_NEXT = 8000;
 
 // 실서버와 모의 서버에서 같은 시간 규칙을 사용한다. 타이머는 방을 닫을 때 해제한다.
-export function createGameSession(clock, emit) {
-  const game = createGame();
+// games는 두 사람의 화면이 모두 지원하는 새 게임 목록이다.
+export function createGameSession(clock, emit, games) {
+  const game = createGame(games);
   let timer;
   let inviteUntil = 0;
   let review;
@@ -96,18 +97,22 @@ export function createGameSession(clock, emit) {
         if (scheduleNext()) return true;
       }
     } else {
-      if (!game.update(player, request)) return false;
+      if (!game.update(player, request, now)) return false;
       clearTimeout(timer);
       if (inviteUntil && now >= inviteUntil) clock.sync(false, inviteUntil);
       inviteUntil = 0;
       review = undefined;
       const state = game.view(player);
-      turnUntil = 0;
+      // 버전이 그대로면(오답 추측) 제한 시간을 새로 시작하지 않고 이어 간다.
+      const sameTurn = turnUntil && state.revision === request.revision;
+      if (!sameTurn) turnUntil = 0;
       if (request.action === "spin") {
         timer = setTimeout(() => {
           if (game.timeout()) publish(Date.now());
         }, 3400);
-      } else if (state.phase === "play" && state.board) {
+      } else if (sameTurn) {
+        timer = setTimeout(expireTurn, turnUntil - now);
+      } else if (state.phase === "play" && catalog.turnSeconds[state.kind]) {
         startTurn(state.kind, request.action === "accept");
       } else if (state.phase === "invite") {
         inviteUntil = now + INVITE_PAUSE;

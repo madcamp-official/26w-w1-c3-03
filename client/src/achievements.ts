@@ -5,7 +5,7 @@ import { createContext, useCallback, useEffect, useRef, useState } from "react";
 export const goals = {
   clicks: { title: "냥이와 놀기", unit: "번", levels: [10, 50, 100], detail: "고양이를 직접 눌러 보세요." },
   chats: { title: "대화 나누기", unit: "번", levels: [1, 5, 20], detail: "서로 한마디씩 나눈 방을 세요." },
-  wins: { title: "게임 승리", unit: "승", levels: [1, 5, 10], detail: "틱택토나 오목에서 이겨 보세요." },
+  wins: { title: "게임 승리", unit: "승", levels: [1, 5, 10], detail: "승패가 있는 게임에서 이겨 보세요." },
   spins: { title: "룰렛 돌리기", unit: "번", levels: [1, 10, 30], detail: "룰렛 결과가 나오면 한 번이에요." },
 };
 export type Goal = keyof typeof goals;
@@ -17,7 +17,7 @@ export const secrets = {
   draw: ["둘 다 잘하면 이길 수 없어요.", "틱택토에서 무승부 만들기"],
   lucky: ["룰렛이 같은 답을 고집하네요.", "같은 룰렛 결과 3번 연속 뽑기"],
   perfect: ["같은 마음이 다섯 번 이어지면?", "텔레파시 게임 5문제 모두 일치하기"],
-  streak: ["한 번의 승리로는 부족해요.", "오목·틱택토에서 3연승하기"],
+  streak: ["한 번의 승리로는 부족해요.", "승패가 있는 게임에서 3연승하기"],
 };
 export type Secret = keyof typeof secrets;
 type Title = keyof typeof titles;
@@ -33,9 +33,9 @@ function titleList(counts: Counts & { chats: number }, complete: boolean) {
     ["paw", "고양이 10번 누르기", counts.clicks >= 10],
     ["cat", "고양이 100번 누르기", counts.clicks >= 100],
     ["purr", "고양이 300번 누르기", counts.clicks >= 300],
-    ["rookie", "오목이나 틱택토에서 첫 승리", counts.wins >= 1],
-    ["master", "오목·틱택토 합계 10승", counts.wins >= 10],
-    ["champ", "오목·틱택토 합계 30승", counts.wins >= 30],
+    ["rookie", "승패가 있는 게임에서 첫 승리", counts.wins >= 1],
+    ["master", "게임 합계 10승", counts.wins >= 10],
+    ["champ", "게임 합계 30승", counts.wins >= 30],
     ["taster", "룰렛 10번 돌리기", counts.spins >= 10],
     ["chef", "룰렛 30번 돌리기", counts.spins >= 30],
     ["allround", "기본 업적 12단계 모두 달성", (Object.keys(goals) as Goal[]).every(id =>

@@ -7,6 +7,7 @@ import { withAuth } from "../server/auth.mjs";
 import { assignClientIdentity } from "../server/identity.mjs";
 import { createChatStore } from "../server/db/store.mjs";
 import { createGameSession } from "../server/gameSession.mjs";
+import { sharedGames } from "../server/game.mjs";
 
 import catalog from "../server/catalog.json" with { type: "json" };
 import { createConversation, names } from "../server/conversation.mjs";
@@ -15,6 +16,7 @@ import { createChatClock } from "../server/chatClock.mjs";
 const PORT = Number(process.env.PORT) || 3000;
 const MATCH_DELAY = 1000;
 const REPLY_DELAY = 800;
+const GUESS_DELAY = 5000;
 const MAX_MESSAGE_LENGTH = 500;
 
 const store = createChatStore({ databasePath: process.env.DB_PATH });
@@ -74,13 +76,15 @@ io.on("connection", (socket) => {
         reset();
         socket.emit("room_expired", clock.expiresAt);
       });
-      game = createGameSession(clock, (view, ms) => socket.emit("game_state", view(0), ms));
+      const games = sharedGames(preference?.games);
+      game = createGameSession(clock, (view, ms) => socket.emit("game_state", view(0), ms), games);
       socket.data.game = game;
       socket.emit("matched", {
         startedAt,
         topicOffset: conversation.topicOffset,
         myNickname: mine,
         partnerNickname: names[matchIndex++ % names.length],
+        ...(games.length > 0 && { games }),
       });
     }, MATCH_DELAY);
   });
@@ -93,6 +97,17 @@ io.on("connection", (socket) => {
     const now = Date.now();
     if (state !== "chatting" || now >= clock.expiresAt || !game.update(player, request)) return false;
     return true;
+  }
+
+  // 가짜 상대는 한 판이 끝날 때까지 아무 숫자나 던진다.
+  function guessBaseball(match) {
+    later(() => {
+      const view = game.view(1);
+      if (view.phase !== "play" || view.match !== match) return;
+      const text = [..."123456789"].sort(() => Math.random() - .5).slice(0, 3).join("");
+      play(1, { revision: view.revision, action: "guess", text });
+      guessBaseball(match);
+    }, GUESS_DELAY);
   }
 
   socket.on("game_action", request => {
@@ -110,10 +125,13 @@ io.on("connection", (socket) => {
       }, REPLY_DELAY);
       return;
     }
+    if (kind === "baseball" && phase === "play") return;
     if (phase !== "invite" && !(phase === "play" && turn === 2)) return;
     later(() => {
       const at = board?.findIndex(cell => !cell);
       play(1, { revision, action: phase === "invite" ? "accept" : "move", at });
+      const { match } = game.view(1);
+      if (phase === "invite" && kind === "baseball" && match) guessBaseball(match);
     }, REPLY_DELAY);
   });
 
