@@ -222,6 +222,7 @@ erDiagram
 | 서버 → 클라이언트 | `topic_changed` | `{ revision, round, choice, start }` | 두 사람에게 같은 질문과 시작 메시지 번호를 전달한다. 인덱스는 0부터 시작한다. |
 | 양방향 | `typing` | boolean | 입력 여부만 상대에게 전달한다. 초안은 전송하지 않는다. |
 | 서버 → 클라이언트 | `new_message` | `{ sender: "me" \| "partner", text, sentAt }` | 새 메시지. 보낸 사람에게도 전달한다. |
+| 서버 → 클라이언트 | `room_expired` | 종료 시각(ms) | 매칭 120초 후 양쪽 대화를 종료하고 재매칭을 허용한다. |
 | 서버 → 클라이언트 | `partner_left` | 없음 | 상대가 나갔다. |
 
 `sentAt`은 밀리초 단위 숫자다.

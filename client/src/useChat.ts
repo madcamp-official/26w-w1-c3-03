@@ -8,10 +8,8 @@ import {
   type Topic,
 } from "./types";
 
-// ChatScreen의 타이머 표시(CHAT_SECONDS)와 같은 시간이어야 한다.
-const CHAT_DURATION = 120_000;
-// 상대의 타이머가 조금 먼저 끝나 partner_left가 와도 시간 종료로 본다.
-const TIMEOUT_TOLERANCE = 2_000;
+import catalog from "../../server/catalog.json";
+const CHAT_DURATION = catalog.chatSeconds * 1000;
 
 const initialTopic: Topic = { round: 0, choice: 0, start: 0, revision: 0 };
 
@@ -93,15 +91,16 @@ export function useChat() {
       setMessages((prev) => [...prev, message]);
     }
 
+    function onExpired() {
+      if (statusRef.current !== "chatting") return;
+      setTimedOut(true);
+      setEndedAt(startedAtRef.current + CHAT_DURATION);
+      changeStatus("ended");
+    }
+
     function onPartnerLeft() {
       if (statusRef.current !== "chatting") return;
-      const end = startedAtRef.current + CHAT_DURATION;
-      if (Date.now() >= end - TIMEOUT_TOLERANCE) {
-        setTimedOut(true);
-        setEndedAt(end);
-      } else {
-        setEndedAt(Date.now());
-      }
+      setEndedAt(Date.now());
       changeStatus("ended");
     }
 
@@ -125,6 +124,7 @@ export function useChat() {
     socket.on("waiting", onWaiting);
     socket.on("matched", onMatched);
     socket.on("new_message", onNewMessage);
+    socket.on("room_expired", onExpired);
     socket.on("partner_left", onPartnerLeft);
 
     return () => {
@@ -137,6 +137,7 @@ export function useChat() {
       socket.off("waiting", onWaiting);
       socket.off("matched", onMatched);
       socket.off("new_message", onNewMessage);
+      socket.off("room_expired", onExpired);
       socket.off("partner_left", onPartnerLeft);
       socket.disconnect();
     };

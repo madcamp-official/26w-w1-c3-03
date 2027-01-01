@@ -10,7 +10,9 @@ export function registerChatHandlers(socket, context) {
     const user = state.users.get(socket.id);
     if (user?.status !== USER_STATUS.CHATTING) return;
     const room = state.rooms.get(user.roomId);
-    if (room?.participants.some(member => member.socketId === socket.id)) return room;
+    if (!room?.participants.some(member => member.socketId === socket.id)) return;
+    if (Date.now() >= room.expiresAt) return closeRoom(socket, context);
+    return room;
   }
 
   socket.on("change_topic", request => {

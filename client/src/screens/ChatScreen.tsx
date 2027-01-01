@@ -8,7 +8,7 @@ import type { useChat } from "../useChat";
 
 const { greetings, topics } = catalog;
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
-const CHAT_SECONDS = 120;
+const CHAT_SECONDS = catalog.chatSeconds;
 
 function ChatHeader({ startedAt, partnerNickname, onExit }: { startedAt: number; partnerNickname: string; onExit: () => void }) {
   const [seconds, setSeconds] = useState(CHAT_SECONDS);
@@ -40,7 +40,7 @@ function ChatHeader({ startedAt, partnerNickname, onExit }: { startedAt: number;
   const showThirty = seconds <= 30 && seconds > 27;
   const showTen = seconds <= 10 && seconds > 7;
   const alert = showThirty || showTen;
-  const label = seconds === 0 ? "2분 경과" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
+  const label = seconds === 0 ? "대화 종료" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
   return <header className="top">
     <Cat avatar alert={alert} />
     <div className="partner-info">

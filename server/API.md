@@ -54,6 +54,7 @@ const socket = io({
 | 서버 → 클라이언트 | `waiting` | 없음 | 대기 등록 완료 |
 | 서버 → 클라이언트 | `matched` | `{ myNickname: string, partnerNickname: string }` | 매칭 완료 |
 | 서버 → 클라이언트 | `new_message` | `{ sender: "me" 또는 "partner", text: string, sentAt: number }` | 메시지 수신 |
+| 서버 → 클라이언트 | `room_expired` | 종료 시각(ms) | 매칭 120초 후 양쪽 대화를 종료하고 재매칭을 허용한다. |
 | 서버 → 클라이언트 | `partner_left` | 없음 | 상대 퇴장 또는 연결 해제 |
 
 업무 요청에는 acknowledgement 콜백이나 HTTP 상태 코드가 없다. 잘못된 상태·입력의 요청은 무시하고 별도 업무 오류 이벤트는 보내지 않는다. `connect`, `connect_error`, `disconnect`는 Socket.IO가 제공하는 연결 이벤트이다.

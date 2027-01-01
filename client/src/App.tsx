@@ -142,7 +142,7 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
   if (screen === "waiting") return <WaitingScreen onCancel={chat.cancel} />;
   if (screen === "ended" && chat.timedOut) return <Result finished title="대화 시간이 끝났어요"
     detail="이 방에는 다시 들어올 수 없어요." joining={chat.joining}
-    onStart={rematch} {...summary} onHome={home} />;
+    onStart={rematch} {...summary} duration={catalog.chatSeconds / 60 + "분"} onHome={home} />;
   if (screen === "ended") return <Result title={chat.partnerNickname + "님이 나갔어요"}
     detail="대화가 끝나서 더 보낼 수 없어요." joining={chat.joining}
     onStart={rematch} {...summary} onHome={home} />;
