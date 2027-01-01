@@ -296,7 +296,7 @@ test("같은 브라우저 탭은 건너뛰고 다른 사용자와 먼저 연결�
   assert.equal(app.state.users.get(a.id).roomId, app.state.users.get(c.id).roomId);
 });
 
-test("두 사람의 질문과 시작 시각이 같고 추천 인사만 답변에서 제외한다", options, async t => {
+test("시작 시각과 추천 주제를 공유하고 메시지와 무관하게 주제를 바꾼다", options, async t => {
   const { app, clients: [a, b] } = await setup(t, 2);
   const [first, second] = await matchPair(app, a, b);
   assert.equal(first.startedAt, second.startedAt);
@@ -305,19 +305,14 @@ test("두 사람의 질문과 시작 시각이 같고 추천 인사만 답변에
   const right = recordEvents(b, "topic_changed");
   const typing = recordEvents(b, "typing");
   await dispatch(app, a, "typing", true);
-  for (const client of [a, b]) await dispatch(app, client, "change_topic", { action: "swap", revision: 0 });
-  await dispatch(app, a, "send_message", { text: "몰입 냥이? 잘 들려요?" });
-  await dispatch(app, b, "send_message", { text: "학식" });
-  // 첫 답변 이후에는 상대방도 질문을 교체할 수 없다.
-  await dispatch(app, a, "change_topic", { action: "swap", revision: 1 });
-  await dispatch(app, a, "change_topic", { action: "next", revision: 1 });
-  await dispatch(app, a, "send_message", { text: "라면" });
-  await dispatch(app, b, "change_topic", { action: "next", revision: 1 });
+  for (const client of [a, b]) await dispatch(app, client, "change_topic", { revision: 0 });
+  await dispatch(app, a, "send_message", { text: "안녕!" });
+  await dispatch(app, b, "change_topic", { revision: 1 });
+  await dispatch(app, b, "send_message", { text: "반가워요" });
+  await dispatch(app, a, "change_topic", { revision: 2 });
+  await dispatch(app, b, "change_topic", { revision: 3 });
   await flushClients(app, a, b);
   assert.deepEqual(typing, [true]);
-  assert.deepEqual(left, [
-    { round: 0, choice: 1, revision: 1, start: 0 },
-    { round: 1, choice: 0, revision: 2, start: 3 },
-  ]);
+  assert.deepEqual(left, [1, 2, 3, 4].map(revision => ({ revision })));
   assert.deepEqual(left, right);
 });

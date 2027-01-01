@@ -54,7 +54,6 @@ export function registerChatHandlers(socket, context) {
 
     const sentAt = Date.now();
     // README 정책: 저장을 시도하되, 실패해도 유효한 메시지는 전달한다.
-    room.conversation.message(socket.id, text);
     store.saveMessage(room, socket.id, text, sentAt);
     socket.emit("new_message", { sender: "me", text, sentAt });
     partnerSocket.emit("new_message", { sender: "partner", text, sentAt });

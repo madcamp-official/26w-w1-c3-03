@@ -98,12 +98,10 @@ io.on("connection", (socket) => {
       return;
     }
 
-    conversation.message("me", text);
     socket.emit("new_message", { sender: "me", text, sentAt: Date.now() });
     socket.emit("typing", true);
     later(() => {
       socket.emit("typing", false);
-      conversation.message("partner", "reply");
       socket.emit("new_message", {
         sender: "partner",
         text: `"${text}"라고 했군요!`.slice(0, MAX_MESSAGE_LENGTH),

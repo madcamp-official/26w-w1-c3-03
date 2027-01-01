@@ -7,11 +7,6 @@
 }
 .home .account-open { margin-right: 10px; }
 .page.waiting .waiting-line { margin-top: 1cqh; font-size: clamp(18px,3cqh,23px); }
-.topic .hint { gap: 8px; }
-.topic .hint span { align-items: center; gap: 4px; }
-.hint b { font: 700 12px Fredoka,sans-serif; margin-left: 2px; }
-.topic button:disabled { background: transparent; border: 0; color: var(--muted); font-size: 12px; }
-.swap-note { display: block; font-size: 11px; color: #52633c; font-weight: 700; }
 .bye-heart {
   position: absolute; width: 9%; left: 48%; top: 9%;
   rotate: 9deg; pointer-events: none;
@@ -19,12 +14,7 @@
 .lunch .slice.dimmed { filter: saturate(.35) brightness(.76); }
 .lunch .slice.winner { filter: saturate(1.25) brightness(1.06); }
 @container (width < 360px) {
-  .topic .hint { gap: 4px; font-size: 10px; }
-  .topic .hint i { width: 5px; height: 5px; }
   .home .intro { font-size: 14px; }
-}
-@container (height < 480px) {
-  .swap-note { display: none; }
 }
 @media (prefers-reduced-motion: no-preference) {
   .home, .waiting, .result, .album, .account, .lunch, .waiting-line,

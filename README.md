@@ -218,8 +218,8 @@ erDiagram
 | 클라이언트 → 서버 | `leave_room` | 없음 | 대화방에서 나간다. |
 | 서버 → 클라이언트 | `waiting` | 없음 | 대기열에 등록됐다. |
 | 서버 → 클라이언트 | `matched` | `{ myNickname, partnerNickname, startedAt }` | 방 생성 시각(ms)부터 2분을 센다. |
-| 클라이언트 → 서버 | `change_topic` | `{ action, revision }` | 현재 버전(초깃값 0)으로 교체(swap) 또는 다음 질문(next)을 요청한다. |
-| 서버 → 클라이언트 | `topic_changed` | `{ revision, round, choice, start }` | 두 사람에게 같은 질문과 시작 메시지 번호를 전달한다. 인덱스는 0부터 시작한다. |
+| 클라이언트 → 서버 | `change_topic` | `{ revision }` | 누구나 현재 버전(초깃값 0)으로 다른 주제를 요청할 수 있다. |
+| 서버 → 클라이언트 | `topic_changed` | `{ revision }` | 두 사람에게 새 버전을 전달한다. 추천 주제는 목록 순서대로 순환한다. |
 | 양방향 | `typing` | boolean | 입력 여부만 상대에게 전달한다. 초안은 전송하지 않는다. |
 | 서버 → 클라이언트 | `new_message` | `{ sender: "me" \| "partner", text, sentAt }` | 새 메시지. 보낸 사람에게도 전달한다. |
 | 서버 → 클라이언트 | `room_expired` | 종료 시각(ms) | 대국 시간을 제외한 120초가 지나면 양쪽 대화를 종료하고 재매칭을 허용한다. |

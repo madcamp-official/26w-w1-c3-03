@@ -13,7 +13,7 @@ import {
 import catalog from "../../server/catalog.json";
 const CHAT_DURATION = catalog.chatSeconds * 1000;
 
-const initialTopic: Topic = { round: 0, choice: 0, start: 0, revision: 0 };
+const initialTopic: Topic = { revision: 0 };
 
 export function useChat() {
   const [status, setStatus] = useState<Status>("home");
@@ -21,7 +21,7 @@ export function useChat() {
   const [notice, setNotice] = useState("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [game, setGame] = useState<Game>({ phase: "idle", revision: 0 });
-  const [topics, setTopics] = useState([initialTopic]);
+  const [topic, setTopic] = useState(initialTopic);
   const [typing, setTyping] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [clock, setClock] = useState({ remainingMs: CHAT_DURATION, runningSince: 0 });
@@ -95,7 +95,7 @@ export function useChat() {
       syncClock(CHAT_DURATION, startedAt);
       setMatch({ ...data, startedAt });
       setTimedOut(false);
-      setTopics([initialTopic]);
+      setTopic(initialTopic);
       onTyping(false);
       setMessages([]);
       setGame({ phase: "idle", revision: 0 });
@@ -136,7 +136,7 @@ export function useChat() {
     }
     function onTopic(topic: Topic) {
       if (statusRef.current === "chatting") {
-        setTopics(prev => [...prev.filter(t => t.start < topic.start), topic]);
+        setTopic(topic);
       }
     }
 
@@ -229,10 +229,8 @@ export function useChat() {
     clock,
     timedOut,
     typing,
-    topics,
-    changeTopic: (next: boolean) => socket.emit("change_topic", {
-      action: next ? "next" : "swap", revision: topics.at(-1)!.revision,
-    }),
+    topic,
+    changeTopic: () => socket.emit("change_topic", topic),
     signalTyping: (active: boolean) => socket.volatile.emit("typing", active),
     start,
     cancel,

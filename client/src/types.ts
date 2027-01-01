@@ -19,7 +19,7 @@ export type ChatScreenProps = {
   onHome: () => void;
 };
 
-export type Topic = { round: number; choice: number; start: number; revision: number };
+export type Topic = { revision: number };
 
 export type MatchInfo = {
   startedAt: number;
@@ -51,7 +51,7 @@ export type BalanceGame = {
 
 export type ClientToServerEvents = {
   game_action: (request: GameAction & { revision: number }) => void;
-  change_topic: (request: { action: "next" | "swap"; revision: number }) => void;
+  change_topic: (request: Topic) => void;
   typing: (active: boolean) => void;
   join_queue: (preference?: { cat: number }) => void;
   leave_queue: () => void;

@@ -1,5 +1,5 @@
 import { useScreenBack } from "../useScreenBack";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
 import { Masthead } from "./StartScreen";
 import { GamePanel, gameLabel } from "./GamePanel";
@@ -82,7 +82,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const [direct, setDirect] = useState(false);
   const [unread, setUnread] = useState(false);
   const follow = useRef(true);
-  const topic = chat.topics.at(-1)!;
+  const topic = chat.topic;
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useScreenBack(() => {
@@ -92,28 +92,6 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     else setIntro(false);
   });
   const log = useRef<HTMLDivElement>(null);
-  const question = topics[topic.round]?.[topic.choice];
-  const answers = messages.slice(topic.start).filter(m => !greetings.includes(m.text));
-  const mine = answers.some(m => m.sender === "me");
-  const theirs = answers.some(m => m.sender === "partner");
-  const ready = Boolean(question) && mine && theirs;
-  const swapped = (index: number) => {
-    const current = chat.topics[index];
-    const previous = chat.topics[index - 1];
-    return current.revision > (previous?.revision ?? 0) + (current.round > (previous?.round ?? 0) ? 1 : 0);
-  };
-  const records = new Map<number, string>();
-  chat.topics.forEach((item, index) => {
-    const title = topics[item.round]?.[item.choice];
-    if (!title || (item === topic && !ready)) return;
-    const end = chat.topics[index + 1]?.start ?? messages.length;
-    for (let i = item.start; i < end; i++) {
-      if (!greetings.includes(messages[i].text)) {
-        records.set(i, (swapped(index) ? "질문 변경 · " : "") + title);
-        break;
-      }
-    }
-  });
   const first = !messages.length;
   const last = messages.at(-1);
 
@@ -201,7 +179,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   useLayoutEffect(() => {
     const el = log.current;
     if (el && follow.current) el.scrollTop = el.scrollHeight;
-  }, [text, typing, ready, topic]);
+  }, [text, typing, topic]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -231,30 +209,24 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       <span aria-live="polite">{gameLabel(chat.game)}</span><span>열기　›</span>
     </button>}
 
-    {!gaming && question && !ready && <section className="topic" aria-live="polite">
-      <img src="/cats/paw.svg" alt="" />
-      <div key={topic.revision}>
-        {swapped(chat.topics.length - 1) && <small className="swap-note">질문이 바뀌었어요</small>}
-        <strong>{question}</strong>
-        <div className="hint"><span aria-label={topic.round + 1 + " / " + topics.length}>
-          {topics.map((_, i) => <i key={i} className={i <= topic.round ? "on" : ""} />)}
-          <b>{topic.round + 1}/{topics.length}</b>
-        </span>{mine ? "상대의 답을 기다려요" : theirs ? "이제 내 차례예요" : "둘 다 답하면 다음 질문이 열려요"}</div>
+    {!gaming && <section className="topic" aria-label="추천 대화 주제">
+      <div aria-live="polite" aria-atomic="true">
+        <small><img src="/cats/paw.svg" alt="" />추천 주제</small>
+        <strong key={topic.revision}>{topics[topic.revision % topics.length]}</strong>
       </div>
-      <button disabled={mine || theirs} aria-label={mine || theirs ? "답변이 있어 교체할 수 없어요" : "교체"}
-        onClick={() => changeTopic(false)}>{mine || theirs ? "답변 중" : "교체"}</button>
+      <button onClick={changeTopic}>다른 주제</button>
     </section>}
 
     {first && !gaming ? <section className={"greetings" + (direct ? " direct" : "")}>
       <CatPair className="hello" />
       {text ? <h2 className="pen">첫마디를 적고 있어요</h2> : direct ? <>
-        <h2 className="pen">먼저 답해 볼까요?</h2>
+        <h2 className="pen">자유롭게 말을 걸어 보세요</h2>
         <button className="plain" onClick={() => setDirect(false)}>추천 인사 다시 보기</button>
       </> : <>
       <h2 className="pen">첫마디가 어렵다면</h2>
-      <p>인사를 고르거나 바로 질문에 답해 보세요.</p>
+      <p>인사를 고르거나 직접 써 보세요.</p>
       {greetings.map(s => <button key={s} onClick={() => { draft(s); input.current?.focus(); }}>{s}</button>)}
-      <button className="plain" onClick={() => { setDirect(true); input.current?.focus(); }}>질문에 바로 답하기</button>
+      <button className="plain" onClick={() => { setDirect(true); input.current?.focus(); }}>직접 쓰기</button>
       </>}
     </section> : <div className="log" ref={log} role="log" aria-label="대화 내역"
       onScroll={({ currentTarget: el }) => {
@@ -264,16 +236,12 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       {!gaming ? <div className="connected"><CatPair className="mini" />
         <span>{partnerNickname}님과 연결됐어요</span>
       </div> : first && !typing && <small>게임 중에도 메시지를 주고받을 수 있어요.</small>}
-      {messages.map((message, i) => {
-        const label = records.get(i);
-        return <Fragment key={i}>
-          {!gaming && label && <p className="record">{label}</p>}
-          <div className={"line " + message.sender + "-line"}>
+      {messages.map((message, i) => (
+        <div key={i} className={"line " + message.sender + "-line"}>
           <p className={"bubble " + message.sender} aria-label={(message.sender === "me" ? myNickname : partnerNickname) + ": " + message.text}>{message.text}</p>
           <time>{timeFormat.format(message.sentAt)}</time>
-          </div>
-        </Fragment>;
-      })}
+        </div>
+      ))}
       {typing && <div className="replying" role="status">
         <Cat variant="avatar" label="입력 중인 고양이와 놀기" />
         <span className="reply-dots" aria-hidden="true"><i /><i /><i /></span>
@@ -281,12 +249,10 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       </div>}
     </div>}
     {!gaming && first && typing && <small className="initial-typing" role="status">{partnerNickname}님이 입력 중이에요</small>}
-    {unread ? <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button> : !gaming && question && ready && <button className="next" onClick={() => changeTopic(true)}>
-      {topic.round === topics.length - 1 ? "자유롭게 대화하기" : "다음 질문 보기　→"}
-    </button>}
+    {unread && <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button>}
     <form onSubmit={submit}>
       {!gaming && !gameNotice && <button type="button" className="game-open" onClick={() => setGaming(true)}>게임</button>}
-      <textarea ref={input} rows={1} enterKeyHint="send" aria-label="메시지" placeholder={first && direct ? "답을 적어 주세요" : "메시지를 적어 주세요"} value={text}
+      <textarea ref={input} rows={1} enterKeyHint="send" aria-label="메시지" placeholder="메시지를 적어 주세요" value={text}
         onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
         onKeyDown={e => {
           if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
