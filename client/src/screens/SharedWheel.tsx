@@ -17,10 +17,12 @@ export function SharedWheel({ game, play, archived, menu }: {
       game.mineReady ? "상대를 기다리는 중" : "먹고 싶은 메뉴 3개"}</h2>
     {ready ? <>
       <div className="wheel many shared-disc" aria-label="두 사람의 메뉴 룰렛">
-        <div className={"menu-disc" + (spinning ? " rolling" : "")}
-          style={{ transform: "rotate(" + (game.index == null ? 0 : 1800 - game.index * 60) + "deg)" }}>
-          {game.items.map((name, i) => <span key={i} title={name} className={over && i === game.index ? "chosen" : ""}
-            style={{ transform: "rotate(" + i * 60 + "deg) translateY(-35cqw) rotate(" + (i > 3 ? 90 : -90) + "deg)" }}>{name}</span>)}
+        <div className="wheel-clip">
+          <div className={"menu-disc" + (spinning ? " rolling" : "")}
+            style={{ transform: "rotate(" + (game.index == null ? 0 : 1800 - game.index * 60) + "deg)" }}>
+            {game.items.map((name, i) => <span key={i} title={name} className={over && i === game.index ? "chosen" : ""}
+              style={{ transform: "rotate(" + i * 60 + "deg) translateY(-35cqw) rotate(" + (i > 3 ? 90 : -90) + "deg)" }}>{name}</span>)}
+          </div>
         </div>
         <div className="hub"><Cat variant="chef" /></div>
         <img className="pin" src="/lunch/pin.svg" alt="" draggable={false} />

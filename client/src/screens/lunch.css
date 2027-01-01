@@ -48,10 +48,18 @@
 .places button::after { content: ""; position: absolute; bottom: 0; right: 0; left: 18%; height: 1px; background: #dfe2d2; }
 .places small, .places em { font-size: 12px; font-style: normal; color: var(--muted); }
 .places em { white-space: nowrap; }
-.wheel-panel { display: grid; justify-items: center; padding-block: 8px; }
+/* Keep the wheel centered when the tabs and button switch to live text. */
+.wheel-panel {
+  display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center;
+  padding-block: 8px; --tab-gap: clamp(8px, 1.8cqh, 16px);
+}
+.lunch .wheel-panel > p:not(.pen) { display: grid; align-items: center; min-height: 52px; margin-top: var(--tab-gap); }
+@container (height < 780px) {
+  .page.lunch:is(.lunch-list, .lunch-spin) { --foot: max(8cqh, 48px, calc(env(safe-area-inset-bottom) + 46px)); }
+}
 .menu-tabs {
   width: 100%; display: grid; grid-template-columns: repeat(5, 1fr);
-  gap: 4px; padding: 4px; margin-top: clamp(8px, 1.8cqh, 16px);
+  gap: 4px; padding: 4px; margin-top: var(--tab-gap);
   background: #efefe2; border-radius: 28px;
 }
 .menu-tabs button { min-height: 44px; color: var(--muted); font-size: 16px; }
@@ -84,7 +92,7 @@
 .hub .chef { width: 100%; height: 100%; }
 .hub .chef img { width: 79%; margin: auto; }
 .pin { position: absolute; width: 11.2%; top: -8%; left: 44.4%; }
-.wheel-panel strong { width: 100%; text-align: center; contain: layout; font-size: 18px; line-height: 44px; }
+.wheel-panel strong { width: 100%; min-height: 48px; display: grid; align-items: center; text-align: center; contain: layout; font-size: 18px; line-height: 23px; overflow-wrap: anywhere; }
 .lunch .stop-wheel { background: #ffbd7d; border: 2px solid; color: var(--ink); }
 .more-lunch { min-height: 48px; width: 216px; }
 .lunch.lunch-result { grid-template-rows: auto minmax(min-content,1fr) var(--action) var(--foot); }
@@ -198,7 +206,7 @@
   letter-spacing: -.04em;
 }
 .menu-disc .chosen { color: white; background: var(--ink); padding: 1px 3px; border-radius: 6px; }
-.wheel-panel .active-meal { font: 24px/44px Jua, sans-serif; }
+.wheel-panel .active-meal { font: 24px/24px Jua, sans-serif; }
 @container (height < 680px) {
   .wheel.many { width: min(100%, max(242px, 40cqh)); margin-block: 24px 10px; }
 }
@@ -208,4 +216,4 @@
 .lunch .custom-meals p:not(.pen) { margin:0; font-size:14px; color:var(--muted); }
 .lunch-custom .primary:disabled { opacity:.55; }
 @container (height < 560px) { .custom-meals > :is(h1,p) { display:none; } }
-.lunch .meal h1, .lunch .active-meal { overflow-wrap:anywhere; }
+.lunch .meal h1 { overflow-wrap:anywhere; }
