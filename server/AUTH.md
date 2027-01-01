@@ -38,10 +38,10 @@ userId는 내부 정수 PK, id는 로그인 ID이다. 시각은 epoch 밀리초�
 정책은 auth/config.mjs, 검증은 auth/service.mjs에 모았다.
 
 - id: 영문·숫자·밑줄·하이픈 3~30자. 앞뒤 공백을 제거하고 소문자로 저장한다. 대소문자로 별도 계정을 만들 수 없다.
-- pwd: Unicode 문자 기준 15~128자. 공백과 대소문자를 그대로 사용한다. 문자 종류를 강제하거나 잘라서 저장하지 않는다.
+- pwd: Unicode 문자 기준 6~128자. 공백과 대소문자를 그대로 사용한다. 문자 종류를 강제하거나 잘라서 저장하지 않는다.
 - signup/login의 Content-Type은 application/json이며 본문은 최대 4096바이트이다. 미확정 회원 속성을 추가로 보내도 저장하지 않는다.
 
-최소 비밀번호 길이는 MFA 없는 인증 지침을 참고했다. 제품 규칙이 확정되면 설정 파일과 관련 DB 길이 제약을 함께 검토한다. [OWASP 인증 지침](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html)
+회원가입 비밀번호의 최소 길이는 auth/config.mjs의 MIN_PASSWORD_LENGTH로 관리한다. DB에는 비밀번호 원문 대신 해시를 저장하므로 이번 최소 길이 변경에 DB 마이그레이션은 필요하지 않다.
 
 ### 프론트 호출 예시
 

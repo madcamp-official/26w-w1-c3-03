@@ -88,11 +88,14 @@ test("입력 타입·ID 규칙·비밀번호 길이를 검사하고 비밀번호
     { id: "good_id", pwd: "a".repeat(129) }]) {
     assert.equal((await signup(app, payload)).status, 400);
   }
+  const minimum = { id: "six_char_user", pwd: "abc123" };
+  assert.equal((await signup(app, minimum)).status, 201);
+  assert.equal((await login(app, minimum)).status, 200);
   const padded = { id: "space_user", pwd: ` ${PWD} ` };
   assert.equal((await signup(app, padded)).status, 201);
   assert.equal((await login(app, padded)).status, 200);
   assert.equal((await login(app, { id: padded.id, pwd: PWD })).status, 401);
-  assert.equal(db.prepare("SELECT count(*) AS count FROM users").get().count, 1);
+  assert.equal(db.prepare("SELECT count(*) AS count FROM users").get().count, 2);
 });
 
 test("로그인은 최근 로그인 시각과 해시된 세션을 저장하고 HttpOnly 쿠키를 발급한다", options, async (t) => {
