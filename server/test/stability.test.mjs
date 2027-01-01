@@ -135,14 +135,18 @@ test("매칭 등록 응답 누락 시 재접속하고 확인·취소·30초 만�
     connect(){ this.connected = true; this.emit("connect"); },
     disconnect(){ this.connected = false; this.emit("disconnect"); },
   });
-  socket.on("join_queue", data => joins.push(data.cat));
+  const newGames = ["baseball"];
+  socket.on("join_queue", data => {
+    joins.push(data.cat);
+    assert.equal(data.games, newGames); // 재시도할 때도 지원하는 게임을 알린다.
+  });
   let i = 0;
   function useState(v) {
     const n = i++;
     if (!(n in slots)) slots[n] = v;
     return [slots[n], x => slots[n] = typeof x === "function" ? x(slots[n]) : x];
   }
-  const ctx = { window, socket, useCallback:f => f, catalog:{chatSeconds:120}, useState,
+  const ctx = { window, socket, newGames, useCallback:f => f, catalog:{chatSeconds:120}, useState,
     useRef:v => useState({current:v})[0], useEffect:f => { const n = i++; slots[n] ??= f(); } };
   runInNewContext(source("useChat"), ctx);
   const render = () => { i = 0; return ctx.useChat(); };

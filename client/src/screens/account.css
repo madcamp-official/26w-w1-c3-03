@@ -18,7 +18,7 @@
 .account-cat { position: relative; width: min(36cqw,17cqh); height: 100%; }
 .account-cat .cat-art { position: absolute; width: 273%; left: -16%; top: -6%; clip-path: inset(0 46% 0 0); }
 .account button, .album button, .home button { -webkit-tap-highlight-color: transparent; }
-.account label { display: block; font-size: 14px; font-weight: 700; margin: 1.8cqh 0 6px; }
+.account label { display: block; font-size: 15px; margin: 1.8cqh 0 6px; }
 .account input {
   width: 100%; border: 1.5px solid #bcbfb0; border-radius: 16px; color: inherit;
   background: white; height: clamp(44px,6.5cqh,56px); padding: 0 15px; font: inherit; font-size: 16px;
@@ -29,8 +29,8 @@
 .password-field button { position: absolute; right: 5px; top: 0; height: 100%; width: 58px; font-size: 13px; }
 .account [role="status"] { color: var(--muted); font-size: 12px; margin-top: 2cqh; }
 .account .account-notice[role="status"] { color: #982f16; font-weight: bold; }
-.account-switch { color: var(--muted); font-size: 14px; font-weight: 500; min-height: 44px; }
-.account-switch u { font-weight: 700; color: var(--ink); margin-left: 6px; text-underline-offset: 3px; }
+.account-switch { color: var(--muted); font: 500 14px var(--text); min-height: 44px; }
+.account-switch u { font: 15px var(--ui); color: var(--ink); margin-left: 6px; text-underline-offset: 3px; }
 @container (height < 580px) {
   .account-hero { height: 64px; }
   .account-hero .pen { display: none; }

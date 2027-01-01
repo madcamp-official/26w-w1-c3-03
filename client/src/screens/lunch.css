@@ -41,7 +41,8 @@
 }
 .pick-options img, .places img { width: 76%; max-height: 82%; }
 .pick-options b, .places em { margin-left: auto; }
-.pick-options small, .places small { display: block; font-weight: 500; margin-top: 5px; }
+.pick-options small, .places small { display: block; margin-top: 5px; }
+.pick-options small, .places :is(small, em) { font-family: var(--text); font-weight: 500; }
 .places { padding-block: 10px; }
 .places > div { margin-top: 3cqh; }
 .places button { min-height: clamp(50px,8.9cqh,75px); position: relative; gap: 10px; }
@@ -81,7 +82,7 @@
 .wheel-clip { position: absolute; inset: 0; overflow: clip; border-radius: 50%; }
 .rotor, .slice { position: absolute; inset: 0; }
 .lunch-spin .rotor { will-change: transform; }
-.slice { background-size: contain; background-repeat: no-repeat; font: 4.8cqw Jua,sans-serif; }
+.slice { background-size: contain; background-repeat: no-repeat; font: 4.8cqw var(--ui); }
 .slice img { width: 12.8%; height: 12.8%; margin: 6% auto 1%; }
 .generic .slice { font-size: 4.9cqw; }
 .generic .slice img { width: 14.2%; height: 14.2%; }
@@ -98,7 +99,7 @@
 .lunch.lunch-result { grid-template-rows: auto minmax(min-content,1fr) var(--action) var(--foot); }
 .lunch.lunch-result section { align-self: center; padding: 10px 0; }
 .lunch .meal > .pen { margin-top: 0; color: var(--ink); }
-.lunch .meal h1 { font: min(10.5cqw,5cqh)/1.4 "Bagel Fat One",sans-serif; }
+.lunch .meal h1 { font: min(10.5cqw,5cqh)/1.4 var(--ui); }
 .lunch.generic .meal h1 { font-size: min(14cqw,6.4cqh); }
 .plate {
   width: min(23.5cqh,56cqw); aspect-ratio: 1; border: 2px solid; border-radius: 50%;
@@ -156,16 +157,16 @@
 .plate > .spark, .plate > .shine { position: absolute; width: 13%; pointer-events: none; }
 .plate > .spark { left: -10%; top: 8%; }
 .plate > .shine { right: -6%; bottom: 24%; }
-.meal strong { font: 24px Jua,sans-serif; }
+.meal strong { font: 24px var(--ui); }
 .lunch .meal p:not(.pen) { margin-top: 5px; font-weight: 700; color: var(--muted); }
 .meal-question {
   margin-top: 3cqh; background: var(--paper); border: 1.5px solid; border-radius: 20px;
-  text-align: left; padding: 1.8cqh 16px 2.6cqh; font-weight: 700;
+  text-align: left; padding: 1.8cqh 16px 2.6cqh; font: 17px/1.4 var(--ui);
 }
-.meal-question .pen { display: block; font-size: 17px; margin-bottom: 1cqh; color: var(--muted); }
+.meal-question .pen { display: block; font-size: 15px; margin-bottom: 1cqh; color: var(--muted); }
 .lunch a.primary { display: grid; place-items: center; border-radius: 40px; text-decoration: none; }
 .lunch footer { width: 100%; display: flex; justify-content: space-around; align-items: center; }
-.lunch footer .outline { background: var(--paper); width: 47%; font: 700 15px "Noto Sans KR Variable",sans-serif; }
+.lunch footer .outline { background: var(--paper); width: 47%; font: 17px var(--ui); }
 @container (width < 360px) {
   .pick-options button { gap: 7px; padding-inline: 8px; }
   .pick-options small, .places small, .lunch > small { font-size: 11px; }
@@ -186,7 +187,7 @@
   .wheel-panel strong { font-size: 16px; }
   .plate { margin-block: 1.5cqh; width: 21cqh; }
   .lunch .meal > .pen { font-size: 20px; }
-  .meal-question { margin-top: 1.5cqh; padding-block: 8px 12px; font-size: 14px; }
+  .meal-question { margin-top: 1.5cqh; padding-block: 8px 12px; font-size: 16px; }
   .generic .plate { margin-bottom: 2cqh; width: 29cqh; }
 }
 @container (height < 510px) {
@@ -202,11 +203,11 @@
   display: grid; place-items: center;
 }
 .menu-disc span {
-  grid-area: 1 / 1; white-space: nowrap; font: 4.1cqw/1 Jua, sans-serif;
+  grid-area: 1 / 1; white-space: nowrap; font: 4.1cqw/1 var(--ui);
   letter-spacing: -.04em;
 }
 .menu-disc .chosen { color: white; background: var(--ink); padding: 1px 3px; border-radius: 6px; }
-.wheel-panel .active-meal { font: 24px/24px Jua, sans-serif; }
+.wheel-panel .active-meal { font: 24px/24px var(--ui); }
 @container (height < 680px) {
   .wheel.many { width: min(100%, max(242px, 40cqh)); margin-block: 24px 10px; }
 }

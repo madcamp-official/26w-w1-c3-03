@@ -15,13 +15,6 @@
   unicode-range: U+3131-3163, U+AC00-D7A3;
 }
 @font-face {
-  font-family: "Gaegu";
-  font-weight: 700;
-  font-display: swap;
-  src: url("./gaegu.woff2") format("woff2");
-  unicode-range: U+3131-3163, U+AC00-D7A3;
-}
-@font-face {
   font-family: "Bagel Fat One";
   font-weight: 400;
   font-display: swap;

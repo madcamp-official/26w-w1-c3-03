@@ -1,4 +1,5 @@
 import { useScreenBack } from "../useScreenBack";
+import { go } from "../motion";
 import { useState } from "react";
 import type { useAlbum } from "../useAlbum";
 import { Cat, CatPair, CatProvider, ReceiverArt } from "../Cats";
@@ -22,10 +23,12 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
   const [selected, select] = useState<number | null>(initial);
   const detail = selected !== null;
   const entry = detail ? entries[selected] : null;
-  const back = () => detail ? select(null) : home();
+  const back = () => detail ? go("back", () => select(null)) : home();
   useScreenBack(back);
   function show(index: number) {
-    select(index);
+    // 만난 고양이는 카드가 뒤집히며 열리므로 화면을 밀지 않는다.
+    if (entries[index]) select(index);
+    else go("forward", () => select(index));
     if (entries[index]?.unread) markRead(index);
   }
   const action = detail ? (entry ? "도감으로 돌아가기" : "랜덤으로 연결하기　→")

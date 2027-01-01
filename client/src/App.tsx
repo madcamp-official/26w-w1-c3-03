@@ -8,8 +8,10 @@ import { ChatScreen } from "./screens/ChatScreen";
 import { StartScreen, Result } from "./screens/StartScreen";
 import { WaitingScreen } from "./screens/WaitingScreen";
 import { useChat } from "./useChat";
+import { go } from "./motion";
 import "./style.css";
 import "./transitions.css";
+import "./motion.css";
 
 // Chrome device emulation and the soft keyboard can shrink the visible
 // viewport independently of the layout viewport. Keep all screens in sync.
@@ -78,7 +80,7 @@ export function App() {
       return;
     }
     if (game.winner === game.mine) track("wins");
-    else track(game.kind === "tic" && game.winner === 0 ? "draw" : "loss");
+    else track(game.winner ? "loss" : game.kind === "tic" ? "draw" : "tie");
   }, [chat.game, chat.startedAt, track]);
   function newPair() {
     const next = randomPair(pair);
@@ -150,25 +152,36 @@ function ChatFlow({ chat, album, exchanged, pair, onNewPair }: {
 
   function rematch() {
     if (chat.joining) return;
-    chat.start(onNewPair(), album.achievements.equipped, album.sessionId);
+    go("forward", () => {
+      setShowCard(false);
+      chat.start(onNewPair(), album.achievements.equipped, album.sessionId);
+    });
   }
 
   function home() {
-    setShowCard(false);
-    chat.goHome();
-    onNewPair();
+    go("back", () => {
+      setShowCard(false);
+      chat.goHome();
+      onNewPair();
+    });
   }
 
   if (showCard) return <AlbumScreen album={album} initial={pair} home={home}
-    start={() => { setShowCard(false); rematch(); }} />;
+    start={rematch} />;
   const seconds = Math.max(0, Math.floor(chat.elapsedMs / 1000));
   const summary = {
     duration: (seconds >= 60 ? Math.floor(seconds / 60) + "분 " : "") + seconds % 60 + "초",
     discovery: exchanged && album.entries[pair]?.count === 1 ? chat.partnerNickname : undefined,
-    openCard: () => { chat.dismissAgain(); album.markRead(pair); setShowCard(true); },
+    openCard: () => go("forward", () => { chat.dismissAgain(); album.markRead(pair); setShowCard(true); }),
   };
-  if (screen === "home") return <StartScreen album={album} joining={chat.joining} notice={chat.notice} onStart={() => chat.start(pair, album.achievements.equipped, album.sessionId)} />;
-  if (screen === "waiting") return <WaitingScreen onCancel={chat.cancel} />;
+  if (screen === "home") return <StartScreen album={album} joining={chat.joining} notice={chat.notice}
+    onStart={() => go("forward", () => chat.start(pair, album.achievements.equipped, album.sessionId))} />;
+  // 전환을 준비하는 사이에 매칭되면 cancel은 아무 일도 하지 않는다. 그때는 방에서 나와 홈으로 간다.
+  if (screen === "waiting") return <WaitingScreen onCancel={() => go("back", () => {
+    chat.cancel();
+    chat.leave();
+    chat.goHome();
+  })} />;
   if (screen === "ended" && chat.notice) return <Result finished title="대화가 종료됐어요"
     detail={chat.notice} joining={chat.joining} onStart={rematch} {...summary} onHome={home} />;
   if (screen === "ended") return <Result finished={chat.left || chat.timedOut}
@@ -177,5 +190,5 @@ function ChatFlow({ chat, album, exchanged, pair, onNewPair }: {
     preferNew={!chat.timedOut} again={chat.again} partner={chat.partnerNickname} onAgain={chat.requestAgain} onDismiss={chat.dismissAgain}
     onStart={rematch} {...summary} duration={chat.timedOut ? catalog.chatSeconds / 60 + "분" : summary.duration} onHome={home} />;
 
-  return <ChatScreen chat={chat} album={album} onLeave={chat.leave} />;
+  return <ChatScreen chat={chat} album={album} onLeave={() => go("forward", chat.leave)} />;
 }

@@ -1,5 +1,6 @@
 import { useSecondsLeft } from "./useSecondsLeft";
 import { useScreenBack } from "../useScreenBack";
+import { cancelSheet, closeSheet, fadeIn, go } from "../motion";
 import { Fragment, memo, useMemo, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type Game, type ChatScreenProps } from "../types";
 import { AchievementButton, AchievementScreen } from "./AchievementScreen";
@@ -21,25 +22,28 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   game: ReturnType<typeof useChat>["game"];
   timer: ReturnType<typeof useChat>["clock"]; partnerNickname: string; partnerTitle?: string; onExit: () => void; gaming: boolean;
 }) {
-  const board = game.phase === "play" && "board" in game ? game : undefined;
-  const balance = game.phase === "play" && game.kind === "balance" ? game : undefined;
-  const turnEnd = board?.turnEndsAt ?? balance?.turnEndsAt;
+  const timed = game.phase === "play" && "turnRemainingMs" in game ? game : undefined;
+  const board = timed && "board" in timed ? timed : undefined;
+  const quiz = timed?.kind === "profile" ? timed : undefined;
+  const turnOf = board ?? (quiz?.stage === "quiz" ? quiz : undefined);
+  const turnEnd = timed?.turnEndsAt;
   const paused = !timer.runningSince && !turnEnd;
 
   const remaining = useSecondsLeft(paused ? undefined : turnEnd ?? timer.runningSince + timer.remainingMs, timer.remainingMs);
-  const limit = balance ? catalog.turnSeconds.balance : board && turnEnd ? catalog.turnSeconds[board.kind] : CHAT_SECONDS;
+  const limit = timed && turnEnd ? catalog.turnSeconds[quiz?.stage === "setup" ? "profileSetup" : timed.kind] : CHAT_SECONDS;
   const preparing = !!board && !!turnEnd && remaining > limit;
   const seconds = preparing ? remaining - limit : remaining;
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
-  const phase = preparing ? "turn" : turnEnd ? (seconds <= 3 ? "urgent" : "turn")
+  const phase = preparing ? "turn" : turnEnd ? (seconds <= (limit > 60 ? 10 : 3) ? "urgent" : "turn")
     : paused ? "paused" : seconds === 0 ? "elapsed" : seconds <= 10 ? "urgent" : seconds <= 30 ? "soon" : "normal";
   const fraction = preparing ? 1 : Math.min(1, seconds / limit);
   const showThirty = seconds <= 30 && seconds > 27;
   const showTen = seconds <= 10 && seconds > 7;
   const alert = !turnEnd && !paused && (showThirty || showTen);
-  const label = balance && turnEnd ? "선택 시간" : preparing ? "시작까지" : turnEnd && board ? (board.turn === board.mine ? "내 차례" : "상대 차례")
+  const label = preparing ? "시작까지" : timed && turnEnd
+    ? (turnOf ? (turnOf.turn === turnOf.mine ? "내 차례" : "상대 차례") : timed.kind === "balance" ? "선택 시간" : timed.kind === "wheel" ? "자동 종료" : "제한 시간")
     : paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남음" : showTen ? "10초 남음" : "남은 시간";
   const gomokuWarning = board?.kind === "gomoku" && board.turn === board.mine &&
     !!turnEnd && !preparing && seconds > 0 && seconds <= 2;
@@ -58,7 +62,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
         <path d={paused ? "M13 12v8m6-8v8" : "M16 9v7l5 3"} strokeWidth="2.5" strokeLinecap="round" />
       </svg>
       <small role="status" className={alert ? "time-warning" : undefined}>{label}</small>
-      <strong role="timer" aria-label={turnEnd ? label + " 남은 시간" : "남은 시간"}>{turnEnd ? seconds + "초" : clock}</strong>
+      <strong role="timer" aria-label={turnEnd ? label + " 남은 시간" : "남은 시간"}>{board && turnEnd ? seconds + "초" : clock}</strong>
     </div>
     {!gaming && <button className="exit" onClick={onExit}>나가기</button>}
   </header>;
@@ -155,9 +159,9 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   const { messages, myNickname, partnerNickname, typing, changeTopic, send: onSend } = chat;
   const [intro, setIntro] = useState(!chat.againId);
   const [gaming, setGaming] = useState(false);
-  const { game, play } = chat;
-  const panelChat = useMemo(() => ({ game, play, myNickname, partnerNickname }),
-    [game, play, myNickname, partnerNickname]);
+  const { game, play, games } = chat;
+  const panelChat = useMemo(() => ({ game, play, myNickname, partnerNickname, games }),
+    [game, play, myNickname, partnerNickname, games]);
   const [expanded, expand] = useState(false);
   const [menu, setMenu] = useState<number>();
   const { results, setResults, startedAt } = chat;
@@ -175,9 +179,12 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   useEffect(() => {
     const before = previous.current;
     previous.current = game;
-    if (before.phase !== "invite" || game.phase !== "idle") return setNotice("");
-    const message = before.mine === 1 && game.reason === "decline" ? "상대가 이번 초대를 거절했어요."
-      : before.mine === 2 && game.reason === "cancel" ? "상대가 초대를 취소했어요." : "";
+    const unready = before.phase === "play" && before.kind === "profile";
+    if (game.phase !== "idle") return setNotice("");
+    const message = game.reason === "wheelTimeout" ? `${catalog.turnSeconds.wheel}초 동안 진행이 없어 룰렛을 종료했어요.`
+      : unready ? "입력을 마치지 않아 게임을 시작하지 않았어요."
+      : before.phase === "invite" && before.mine === 1 && game.reason === "decline" ? "상대가 이번 초대를 거절했어요."
+      : before.phase === "invite" && before.mine === 2 && game.reason === "cancel" ? "상대가 초대를 취소했어요." : "";
     setNotice(message);
     if (!message) return;
     const timeout = window.setTimeout(() => setNotice(""), 3000);
@@ -221,17 +228,25 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
 
   function returnToBoard() {
     input.current?.blur();
-    expand(false);
+    go("expand", () => expand(false));
   }
   const closePanel = useCallback(() => {
-    returnToBoard();
-    setMenu(undefined);
-    setGaming(false);
+    input.current?.blur();
+    go("panel", () => {
+      expand(false);
+      setMenu(undefined);
+      setGaming(false);
+    });
   }, []);
   function openGame() {
-    setMenu(game.phase === "over" ? game.revision : undefined);
-    setGaming(true);
+    go("panel", () => {
+      setMenu(game.phase === "over" ? game.revision : undefined);
+      setGaming(true);
+    });
   }
+  useEffect(() => {
+    if (game.phase === "idle" && game.reason === "wheelTimeout") closePanel();
+  }, [game, closePanel]);
   const [introTaps, setIntroTaps] = useState(0);
   const [drafting, setDrafting] = useState(false);
   const [sendingGreeting, setSendingGreeting] = useState(false);
@@ -257,12 +272,12 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     }
   }, [incoming]);
   useScreenBack(() => {
-    if (achievements.current?.open) achievements.current.close();
-    else if (historyDialog.current?.open) historyDialog.current.close();
+    if (achievements.current?.open) closeSheet(achievements.current);
+    else if (historyDialog.current?.open) closeSheet(historyDialog.current);
     else if (pickerOpen) setPicking(false);
     else if (expanded) returnToBoard();
     else if (gaming) closePanel();
-    else if (dialog.current?.open) dialog.current.close();
+    else if (dialog.current?.open) closeSheet(dialog.current);
     else if (dialog.current) dialog.current.showModal();
     else setIntro(false);
   });
@@ -272,8 +287,9 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     if (game.phase !== "over") return;
     const label = game.kind === "wheel" ? game.items[game.index!]
       : game.kind === "balance" ? "일치율 " + score(game)
+      : !game.winner ? "무승부"
       : game.reason === "timeout" ? (game.winner === game.mine ? "시간승" : "시간패")
-      : !game.winner ? "무승부" : game.winner === game.mine ? "승리!" : "패배";
+      : game.winner === game.mine ? "승리!" : "패배";
     setResults(prev => prev.at(-1)?.session === startedAt && prev.at(-1)?.game.revision === game.revision ? prev :
       [...prev, { session: startedAt, game, kind: game.kind, index: messages.length, label }]);
   }, [game, messages.length, startedAt, setResults]);
@@ -291,7 +307,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
         </button>
         {latest && <button className="rematch" onClick={() => {
           play({ action: "invite", kind: r.kind });
-          setGaming(true);
+          go("panel", () => setGaming(true));
         }}>한 판 더</button>}
       </article>);
       groups.set(r.index, group);
@@ -317,6 +333,10 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   const last = messages.at(-1);
 
   const chatPage = useRef<HTMLElement>(null);
+  const [repeated] = useState(!!chat.againId); // 같은 상대와 이어진 방은 연결 화면 없이 바로 열린다.
+  useLayoutEffect(() => {
+    if (repeated) fadeIn(chatPage.current);
+  }, [repeated]);
   const pairOrigin = useRef<DOMRect | null>(null);
   const enterChat = useCallback(() => {
     // 대기 → 매칭 애니메이션 중에 눌러도 현재 보이는 크기부터 이어 간다.
@@ -437,11 +457,11 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       onExit={() => dialog.current?.showModal()} />
     {!gaming && <AchievementButton chat album={album} open={() => setShowAchievements(true)} />}
     {showAchievements && <dialog className="achievement-dialog" ref={achievements} aria-label="나의 업적"
-      onClose={() => setShowAchievements(false)}>
-      <AchievementScreen chat album={album} home={() => achievements.current?.close()} />
+      onCancel={cancelSheet} onClose={() => setShowAchievements(false)}>
+      <AchievementScreen chat album={album} home={() => closeSheet(achievements.current)} />
     </dialog>}
     {(gaming || game.phase === "play") &&
-      <GamePanel key={game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={panelChat} close={closePanel} startMenu={menu === game.revision} />}
+      <GamePanel key={"match" in game ? "match" + game.match : game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={panelChat} close={closePanel} startMenu={menu === game.revision} />}
     {notice && (!gaming || expanded) && <small className="invite-feedback" role="status">{notice}</small>}
     {gaming && <>
       <button type="button" className="chat-handle"
@@ -463,7 +483,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     {gameNotice && (incoming ? <div className="game-notice incoming">
       <strong role="status">{names[game.kind]} 초대<InviteTime game={game} /></strong>
       <button onClick={() => play({ action: "cancel" })}>다음에</button>
-      <button onClick={() => { play({ action: "accept" }); setGaming(true); }}>같이 하기</button>
+      <button onClick={() => { play({ action: "accept" }); go("panel", () => setGaming(true)); }}>같이 하기</button>
     </div> : <button className="game-notice" onClick={openGame}>
       {revealed ? <RoundSummary game={game} /> : <span>{gameLabel(game)}{game.phase === "invite" && <InviteTime game={game} />}</span>}<span>열기　›</span>
     </button>)}
@@ -518,16 +538,16 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
         onMouseDown={e => e.preventDefault()} onClick={() => !cooling && setPicking(!pickerOpen)}><ReactionIcon /></button>}
       {!gaming && <button type="button" className="game-open" onClick={openGame}>게임</button>}
     </Composer>
-    <dialog className="history-dialog" ref={historyDialog} aria-label="지난 게임 결과" onClose={() => setPast(undefined)}>
+    <dialog className="history-dialog" ref={historyDialog} aria-label="지난 게임 결과" onCancel={cancelSheet} onClose={() => setPast(undefined)}>
       {past && <GamePanel key={past.revision} chat={{ ...chat, game: past }} startMenu={false} archived
-        close={() => historyDialog.current?.close()} />}
-      <button className="primary" onClick={() => historyDialog.current?.close()}>대화로 돌아가기</button>
+        close={() => closeSheet(historyDialog.current)} />}
+      <button className="primary" onClick={() => closeSheet(historyDialog.current)}>대화로 돌아가기</button>
     </dialog>
-    <dialog ref={dialog} aria-labelledby="leave-title">
+    <dialog ref={dialog} aria-labelledby="leave-title" onCancel={cancelSheet}>
       <h2 id="leave-title">대화를 끝낼까요?</h2>
       <p>대화는 서버에 저장돼요.<br />나가면 두 사람의 대화가 끝나요.</p>
-      <button className="primary" onClick={() => dialog.current?.close()}>계속 대화하기</button>
-      <button className="plain" onClick={onLeave}>나가기</button>
+      <button className="primary" onClick={() => closeSheet(dialog.current)}>계속 대화하기</button>
+      <button className="plain" onClick={() => { dialog.current?.close(); onLeave(); }}>나가기</button>
     </dialog>
   </main>;
 }
