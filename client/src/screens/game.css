@@ -99,9 +99,9 @@
 }
 .players .stone { width: 20px; flex: none; }
 .stone.p2, .p2 .stone, .gomoku .piece.p2 { background: white; }
-.gomoku .selected .stone { background: var(--green); }
+.gomoku .selected .stone { opacity: .5; }
 .gomoku .won .stone { outline: 2px solid #cf5024; }
-.gomoku .star.p0::after, .last .stone::after, .selected .stone::after {
+.gomoku .star.p0::after, .last .stone::after {
   content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ink);
 }
 .last.p1 .stone::after { background: var(--orange); }
@@ -124,20 +124,16 @@
 }
 .board.gomoku, .board.gomoku button { touch-action: none; }
 .board.gomoku button:active { transform: none; }
-.gomoku .guide { background: #93bb556b; border-radius: 0; }
-.loupe {
-  position: absolute; transform: translate(-50%, -125%); pointer-events: none;
-  width: 66px; height: 66px; border: 2px solid; border-radius: 18px; overflow: hidden;
-  display: grid; grid-template: repeat(3,1fr) / repeat(3,1fr); background: var(--wood);
-  box-shadow: 0 3px 10px #3526153d;
+.board.gomoku button { -webkit-tap-highlight-color: transparent; border-radius: 50%; }
+.board.gomoku button:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+.gomoku-controls {
+  width: 100%; display: flex; align-items: center; justify-content: space-between;
+  gap: 8px; font: clamp(15px,4.5cqw,18px) Jua,sans-serif;
 }
-.loupe > span {
-  display: grid; place-items: center;
-  background: linear-gradient(var(--grid),var(--grid)) center/1px 100% no-repeat,
-    linear-gradient(var(--grid),var(--grid)) center/100% 1px no-repeat;
+.gomoku-controls button {
+  flex: none; min-width: 62px; height: 42px; border: 1px solid var(--muted);
+  color: var(--muted); font: 700 14px "Noto Sans KR Variable",sans-serif;
 }
-.loupe .outside { background: var(--paper); }
-.loupe > :nth-child(5) { background-color: var(--green); outline: 2px solid; border-radius: 50%; }
 .ink-mark { width: 88%; fill: none; stroke: currentColor; stroke-width: 7; stroke-linecap: round; }
 .tic .last:not(.won) { background: #fff1ce; box-shadow: inset 0 0 0 3px #ffac54; }
 .win-line { position: absolute; inset: 0; pointer-events: none; stroke: #448553; stroke-linecap: round; stroke-width: 2.6; }

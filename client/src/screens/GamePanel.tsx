@@ -1,4 +1,4 @@
-import { useState, type PointerEvent } from "react";
+import { useRef, useState } from "react";
 import { CatPair, CatArt } from "../Cats";
 import type { BalanceGame, Game, GameKind } from "../types";
 import type { useChat } from "../useChat";
@@ -107,26 +107,14 @@ function WinLine({ line }: { line: number[] }) {
   </svg>;
 }
 
-function Loupe({ at, board }: { at: number; board: number[] }) {
-  const row = Math.floor(at / 15), col = at % 15;
-  return <span className="loupe" aria-hidden="true"
-    style={{ left: (5.2 + col * 6.4) + "%", top: (5.2 + row * 6.4) + "%" }}>
-    {Array.from({ length: 9 }, (_, i) => {
-      const r = row + Math.floor(i/3) - 1, c = col + i%3 - 1;
-      const value = r < 0 || r >= 15 || c < 0 || c >= 15 ? -1 : board[r*15+c];
-      return <span key={i} className={value < 0 ? "outside" : "p" + value}>
-        {value > 0 && <span className="stone"/>}
-      </span>;
-    })}
-  </span>;
-}
+const DOUBLE_TAP_MS = 450;
 
 type Props = { chat: ReturnType<typeof useChat>; close: () => void; startMenu: boolean };
 
 export function GamePanel({ chat, close, startMenu }: Props) {
   const { game, play, myNickname, partnerNickname } = chat;
   const [at, select] = useState<number>();
-  const [hover, aim] = useState<number>();
+  const lastTap = useRef<{ index: number; time: number } | null>(null);
   const [resigning, resign] = useState(false);
   const [menu, showMenu] = useState(startMenu && game.phase === "over");
 
@@ -167,27 +155,28 @@ export function GamePanel({ chat, close, startMenu }: Props) {
   const over = game.phase === "over";
   const mine = game.mine;
   const turn = !over && game.turn === mine;
-  function track(e: PointerEvent<HTMLDivElement>) {
-    if (tic || !turn || !e.isPrimary) return;
-    const el = e.currentTarget;
-    if (e.type === "pointerdown" && e.button === 0) el.setPointerCapture(e.pointerId);
-    if (!el.hasPointerCapture(e.pointerId)) return;
-    const rect = el.getBoundingClientRect();
-    const cell = (offset: number) => Math.max(0, Math.min(14, Math.floor((offset / rect.width - .02) * 15 / .96)));
-    const index = cell(e.clientY - rect.top) * 15 + cell(e.clientX - rect.left);
-    if (e.type === "pointerup") {
-      select(!tic && "board" in game && !game.board[index] ? index : undefined);
-      aim(undefined);
-    } else aim(index);
+  function choose(index: number, keyboard: boolean) {
+    if (tic) return select(index);
+    if (!turn || resigning) return;
+    const now = performance.now();
+    const prev = lastTap.current;
+    // 터치 환경에서도 같은 교차점을 연속해서 누른 경우에만 착수한다.
+    if (at === index && (keyboard || (prev?.index === index && now - prev.time <= DOUBLE_TAP_MS))) {
+      lastTap.current = null;
+      play({ action: "move", at: index });
+      return;
+    }
+    lastTap.current = keyboard ? null : { index, time: now };
+    select(index);
   }
-  const target = hover ?? at;
   const size = tic ? 3 : 15;
   const mark = (tic ? marks : stones)[mine];
   const title = over ? !game.winner ? "비겼다냥!" : game.winner === mine ? "내가 이겼다냥!" : "아쉽게 졌다냥!"
     : turn ? tic ? "내 차례다냥!" : "어디에 둘까냥?" : "상대 차례다냥!";
   const hint = over ? game.reason === "resign" ? "기권으로 끝났어요." : game.winner ? (game.winner === mine ? "내가" : "상대가") + (tic ? " 먼저 세 칸을 이었어요!" : " 다섯 돌을 이었어요!") : "빈자리가 없어요."
-    : !turn ? partnerNickname + "의 수를 기다려요." : target === undefined ? (tic ? "빈칸을 골라 주세요." : "드래그해서 자리를 골라 보세요.")
-    : tic ? "점선 칸에 " + mark + "를 놓을까요?" : (Math.floor(target / 15)+1) + "행 " + (target%15+1) + "열 · " + (game.board[target] ? "이미 돌이 있어요" : mark + "을 둘까요?");
+    : !turn ? partnerNickname + "의 수를 기다려요." : !tic ? "같은 자리를 빠르게 두 번 눌러요."
+    : at === undefined ? "빈칸을 골라 주세요." : "점선 칸에 " + mark + "를 놓을까요?";
+  const compact = !tic && !over && !resigning;
   return <section className="game-panel match-board">
     <div className="game-title">{over && <span className="result-face"><CatArt expression={game.winner === mine ? 3 : game.winner ? 5 : 2} /></span>}<p className="pen">{name}　/　{over ? "결과" : size + " x " + size}</p><h2 role="status">{title}</h2></div>
     <div className="players">
@@ -197,25 +186,26 @@ export function GamePanel({ chat, close, startMenu }: Props) {
       </div>)}
     </div>
     <div className="board-space">
-    <div onPointerDown={track} onPointerMove={track} onPointerUp={track} onLostPointerCapture={() => aim(undefined)}
-      className={"board " + game.kind} role="group" aria-label={name + " 게임판"}>
+    <div className={"board " + game.kind} role="group" aria-label={name + " 게임판"}>
       {game.board.map((v,i) => {
-        const selected = target === i && !v;
-        const guide = !tic && target !== undefined && (i%15 === target%15 || Math.floor(i/15) === Math.floor(target/15));
+        const selected = at === i && !v;
         const win = game.line?.includes(i);
         const star = [48,56,112,168,176].includes(i);
-        return <button key={i} disabled={!turn || (tic && !!v)} aria-disabled={!turn || !!v} aria-pressed={selected}
+        return <button key={i} disabled={!turn || !!v || (!tic && resigning)} aria-pressed={selected}
           aria-label={Math.floor(i / size) + 1 + "행 " + (i % size + 1) + "열 " + ((tic ? marks : stones)[v] || "빈칸")}
           className={"p" + (v || (selected ? mine : 0)) + (win ? " won" : "") + (selected ? " selected" : "") +
-            (guide ? " guide" : "") + (star ? " star" : "") + (game.last === i ? " last" : "")}
-          onClick={e => { if (!v && (tic || !e.detail)) select(i); }}>
+            (star ? " star" : "") + (game.last === i ? " last" : "")}
+          onClick={e => { choose(i, e.detail === 0); }}>
           {tic ? <InkMark value={v || (selected ? mine : 0)} /> : (v || selected) ? <span className="stone" /> : null}
         </button>;
       })}
       {tic && !!game.line?.length && <WinLine line={game.line} />}
-      {!tic && hover !== undefined && <Loupe at={hover} board={game.board} />}
     </div>
     </div>
+    {compact ? <div className="gomoku-controls">
+      <span role="status">{hint}</span>
+      <button onClick={() => { lastTap.current = null; select(undefined); resign(true); }}>기권</button>
+    </div> : <>
     <p role="status">{resigning ? "기권하면 이번 판은 패배로 끝나요." : hint}</p>
     <div className="game-actions">
       {over ? <>
@@ -227,9 +217,10 @@ export function GamePanel({ chat, close, startMenu }: Props) {
       </> : <>
         <button onClick={() => at === undefined ? resign(true) : select(undefined)}>{at === undefined ? "기권" : "다시 선택"}</button>
         <button disabled={!turn || at === undefined} onClick={() => at !== undefined && play({ action: "move", at })}>
-          {!turn ? "기다리는 중" : tic ? mark + " 놓기" : "여기에 두기"}
+          {!turn ? "기다리는 중" : mark + " 놓기"}
         </button>
       </>}
     </div>
+    </>}
   </section>;
 }
