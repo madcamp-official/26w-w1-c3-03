@@ -61,20 +61,41 @@ function animateGoal(button: HTMLButtonElement, id: Goal) {
 
 const tabs = ["기본", "히든", "칭호"] as const;
 const ids = Object.keys(goals) as Goal[];
-export function AchievementScreen({ album, home }: { album: ReturnType<typeof useAlbum>; home: () => void }) {
-  useScreenBack(home);
+type Album = ReturnType<typeof useAlbum>;
+const total = ids.reduce((n, id) => n + goals[id].levels.length, 0);
+function earnedCount(counts: Album["achievements"]["counts"]) {
+  return ids.reduce((n, id) => n + goals[id].levels.filter(v => counts[id] >= v).length, 0);
+}
+
+export function AchievementButton({ album, open, disabled, chat = false }: {
+  album: Album; open: () => void; disabled?: boolean; chat?: boolean;
+}) {
+  const { counts, equipped } = album.achievements;
+  const earned = earnedCount(counts);
+  return <button type="button" className={chat ? "chat-achievements" : "achieve-open"}
+    disabled={disabled} onClick={open} aria-haspopup={chat ? "dialog" : undefined}>
+    <Trophy />
+    <span>{chat ? "내 업적" : "업적"} <b>{earned}/{total}</b></span>
+    {equipped && <small>{titles[equipped]}</small>}
+    {chat && <span aria-hidden="true">›</span>}
+  </button>;
+}
+
+export function AchievementScreen({ album, home, chat = false }: { album: Album; home: () => void; chat?: boolean }) {
+  useScreenBack(chat ? undefined : home);
   const { counts, error, track, options, equipped, equip } = album.achievements;
   const [tab, setTab] = useState<typeof tabs[number]>("기본");
   const touched = useRef(new Set<Goal>());
   const hidden = tab === "히든";
   const items = hidden ? options.filter(item => item.id in secrets)
     : [...options].sort((a, b) => Number(b.earned) - Number(a.earned));
-  const earned = ids.reduce((n, id) => n + goals[id].levels.filter(v => counts[id] >= v).length, 0);
-  const total = ids.reduce((n, id) => n + goals[id].levels.length, 0);
+  const earned = earnedCount(counts);
   const score = tab === "기본" ? earned : items.filter(item => item.earned).length;
   const max = tab === "기본" ? total : items.length;
-  return <main className="page achievements">
-    <header className="mast"><button onClick={home}>‹　홈으로</button><b>flow cat</b></header>
+  const Page = chat ? "section" : "main";
+  return <Page className="page achievements">
+    <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : "홈으로"}</button>
+      {chat ? <span>대화 시간은 계속 흘러요</span> : <b>flow cat</b>}</header>
     <div className="achievement-heading"><h1>나의 업적</h1>
       <strong aria-label={tab + " " + max + "개 중 " + score + "개 획득"}>★　{score} / {max}</strong>
     </div>
@@ -135,5 +156,5 @@ export function AchievementScreen({ album, home }: { album: ReturnType<typeof us
     </section>}
     <small role="status">{error || album.error ? "업적 저장 상태를 확인해 주세요." :
       tab === "칭호" ? "장착한 칭호는 이 기기에 저장돼요." : album.username ? "업적은 내 계정에 저장돼요." : "로그인하면 업적도 계정에 저장돼요."}</small>
-  </main>;
+  </Page>;
 }

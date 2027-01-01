@@ -20,12 +20,15 @@ function setup(t) {
 }
 
 test("초대 유예 10초 뒤 시계만 재개하고 늦게 수락한 경우도 남은 시간을 보존한다", t => {
-  const { act, tick, events, clock } = setup(t);
+  const { act, tick, events, clock, game } = setup(t);
   act(0, "invite");
+  assert.equal(game.view(0).pauseLeftMs, 10000);
   tick(9999);
+  assert.equal(game.view(1).pauseLeftMs, 1);
   assert.equal(clock.expiresAt, Infinity);
   tick(1);
   assert.equal(events.at(-1)[1].invitePaused, false);
+  assert.equal(events.at(-1)[0].pauseLeftMs, 0);
   assert.equal(clock.expiresAt, Date.now() + 120000);
   tick(3500);
   act(1, "accept");

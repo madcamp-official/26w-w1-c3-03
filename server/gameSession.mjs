@@ -34,7 +34,10 @@ export function createGameSession(clock, emit) {
   function view(player) {
     const state = game.view(player);
     if (turnUntil) state.turnRemainingMs = Math.max(0, turnUntil - Date.now());
-    if (state.phase === "invite") state.invitePaused = !!inviteUntil;
+    if (state.phase === "invite") {
+      state.invitePaused = !!inviteUntil;
+      state.pauseLeftMs = Math.max(0, inviteUntil - Date.now());
+    }
     if (review) {
       state.ready = review.ready[player];
       state.partnerReady = review.ready[1 - player];

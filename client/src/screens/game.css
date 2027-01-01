@@ -99,7 +99,9 @@
 }
 .players .stone { width: 20px; flex: none; }
 .stone.p2, .p2 .stone, .gomoku .piece.p2 { background: white; }
-.gomoku .selected .stone { opacity: .5; }
+.gomoku .selected .stone {
+  opacity: .9; outline: 2px solid #345c36; box-shadow: 0 0 0 3px #f5ffd5;
+}
 .gomoku .won .stone { outline: 2px solid #cf5024; }
 .gomoku .star.p0::after, .last .stone::after {
   content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--ink);
@@ -214,7 +216,7 @@
 .gaming .line .avatar { width: 28px; height: 28px; }
 .gaming .partner-line .bubble { max-width: calc(100% - 94px); }
 .gaming .bubble { padding-block: 4px; }
-.gaming.expanded .game-panel { display: none; }
+.gaming.expanded > .game-panel { display: none; }
 .gaming.expanded .log { flex: 1; min-height: 0; }
 .gaming.expanded .chat-handle { height: 40px; background: var(--green); }
 @container (height < 760px) {
@@ -326,8 +328,8 @@
 .chat.gaming form .reaction-toggle[aria-disabled="true"] { opacity: .45; }
 .chat.gaming form:has(.reaction-toggle) > button:last-child { width: 55px; }
 .reaction-picker {
-  position: absolute; bottom: 4px; left: 14px; right: 14px; padding: 10px;
-  display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px;
+  position: absolute; bottom: 4px; left: 14px; right: 14px; padding: 6px;
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px;
   max-height: calc(100cqh - 130px); overflow-y: auto;
   border: 2px solid var(--ink); border-radius: 22px; background: var(--paper); box-shadow: 0 4px 0 #17191426;
 }
@@ -335,12 +337,28 @@
   grid-column: span 2; min-height: 42px; padding: 4px 6px; background: #fff3d5;
   border: 1.5px solid var(--ink); border-radius: 14px; font-size: 14px; word-break: keep-all;
 }
-.reaction-picker .emoji { grid-column: auto; font-size: 24px; line-height: 1; background: var(--green); }
+.reaction-picker .more-reactions { grid-column: 7; grid-row: 1; font-size: 20px; }
+.reaction-picker button:not(.emoji, .more-reactions) { grid-column: span 2; }
+.reaction-picker button:not(.emoji, .more-reactions):nth-child(3n+2) { grid-column: span 3; }
+.reaction-picker .emoji { grid-column: auto; padding: 0; font-size: clamp(18px, 6cqw, 23px); line-height: 1; background: var(--green); }
 @container (height < 550px) {
   .reaction-picker { gap: 5px; padding: 7px; }
   .reaction-picker button { min-height: 36px; font-size: 13px; }
-  .reaction-picker .emoji { font-size: 21px; }
+  .reaction-picker .emoji { font-size: 18px; }
 }
 @container (height < 235px) {
   .reaction-anchor, .chat.gaming form .reaction-toggle { display: none; }
+}
+
+.invite-feedback { text-align: center; background: #f2f5df; padding: 5px; font-size: 13px; }
+.invite-time { display: block; font-size: 12px; line-height: 1.35; font-weight: 500; }
+.game-notice:has(.invite-time) { min-height: 48px; }
+.round-summary { display: grid; text-align: center; font-size: 12px; line-height: 1.4; word-break: keep-all; }
+.round-summary b { font-size: 13px; }
+.chat .chat-handle:has(.round-summary) { flex-direction: column; height: auto; gap: 2px; padding: 4px; }
+.game-notice:has(.round-summary) { padding: 5px 10px; gap: 6px; }
+.game-notice > span:last-child { flex: none; }
+@container (width < 360px) {
+  .reaction-picker { left: 6px; right: 6px; gap: 3px; padding: 5px; }
+  .reaction-picker button { padding-inline: 2px; font-size: 12px; min-height: 36px; }
 }

@@ -183,7 +183,7 @@ function ChatFlow({ chat, album, exchanged, pair, finished, setFinished, onNewPa
     detail="대화가 끝나서 더 보낼 수 없어요." joining={chat.joining}
     onStart={rematch} {...summary} onHome={home} />;
 
-  return <ChatScreen chat={chat}
+  return <ChatScreen chat={chat} album={album}
     onLeave={() => { setFinished(true); chat.leave(); }}
   />;
 }
