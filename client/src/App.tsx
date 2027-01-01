@@ -8,8 +8,10 @@ import { ChatScreen } from "./screens/ChatScreen";
 import { StartScreen, Result } from "./screens/StartScreen";
 import { WaitingScreen } from "./screens/WaitingScreen";
 import { useChat } from "./useChat";
+import { go } from "./motion";
 import "./style.css";
 import "./transitions.css";
+import "./motion.css";
 
 // Chrome device emulation and the soft keyboard can shrink the visible
 // viewport independently of the layout viewport. Keep all screens in sync.
@@ -41,9 +43,8 @@ function useVisibleViewport() {
 
 export function App() {
   const [pair, setPair] = useState(() => randomPair());
-  const [finished, setFinished] = useState(false);
   const chat = useChat();
-  const inRoom = !chat.joining && (chat.status === "chatting" || chat.status === "ended" || finished);
+  const inRoom = !chat.joining && (chat.status === "chatting" || chat.status === "ended");
   function catIndex(name: string) {
     const index = catalog.cats.findIndex(([cat]) => cat === name);
     return inRoom && index >= 0 ? index : pair;
@@ -53,6 +54,9 @@ export function App() {
   const exchanged = chat.messages.some(m => m.sender === "me" && !m.reaction) &&
     chat.messages.some(m => m.sender === "partner" && !m.reaction);
   const album = useAlbum(exchanged && inRoom, current);
+  const { updateTitle } = chat;
+  const { equipped } = album.achievements;
+  useEffect(() => updateTitle(equipped), [updateTitle, equipped]);
   const { track, badge } = album.achievements;
   const { refresh } = album;
   useEffect(() => {
@@ -70,12 +74,13 @@ export function App() {
     const id = chat.startedAt + ":" + game.revision;
     if (lastResult.current === id) return;
     lastResult.current = id;
+    if (game.kind === "wheel") return;
     if (game.kind === "balance") {
       if (game.matches === game.rounds) track("perfect");
       return;
     }
     if (game.winner === game.mine) track("wins");
-    else track(game.kind === "tic" && game.winner === 0 ? "draw" : "loss");
+    else track(game.winner ? "loss" : game.kind === "tic" ? "draw" : "tie");
   }, [chat.game, chat.startedAt, track]);
   function newPair() {
     const next = randomPair(pair);
@@ -84,7 +89,7 @@ export function App() {
   }
   return <CatProvider pair={current} caller={catIndex(chat.myNickname)}>
     <TrackAchievement.Provider value={track}>
-      <ChatFlow chat={chat} album={album} exchanged={exchanged} pair={current} finished={finished} setFinished={setFinished} onNewPair={newPair} />
+      <ChatFlow chat={chat} album={album} exchanged={exchanged} pair={current} onNewPair={newPair} />
       {badge && <div key={badge} className="achievement-toast" role="status">★ {badge}</div>}
     </TrackAchievement.Provider>
   </CatProvider>;
@@ -135,10 +140,9 @@ function useMatchTransition(status: ReturnType<typeof useChat>["status"]) {
   }, [status]);
 }
 
-function ChatFlow({ chat, album, exchanged, pair, finished, setFinished, onNewPair }: {
+function ChatFlow({ chat, album, exchanged, pair, onNewPair }: {
   album: ReturnType<typeof useAlbum>; exchanged: boolean;
-  chat: ReturnType<typeof useChat>; pair: number; finished: boolean;
-  setFinished: (value: boolean) => void; onNewPair: () => number;
+  chat: ReturnType<typeof useChat>; pair: number; onNewPair: () => number;
 }) {
   useVisibleViewport();
   // 서버의 waiting 응답을 기다리는 동안에도 대기 화면을 유지한다.
@@ -148,42 +152,43 @@ function ChatFlow({ chat, album, exchanged, pair, finished, setFinished, onNewPa
 
   function rematch() {
     if (chat.joining) return;
-    setFinished(false);
-    chat.start(onNewPair(), album.achievements.equipped, album.sessionId);
+    go("forward", () => {
+      setShowCard(false);
+      chat.start(onNewPair(), album.achievements.equipped, album.sessionId);
+    });
   }
 
   function home() {
-    setShowCard(false);
-    setFinished(false);
-    chat.goHome();
-    onNewPair();
+    go("back", () => {
+      setShowCard(false);
+      chat.goHome();
+      onNewPair();
+    });
   }
 
   if (showCard) return <AlbumScreen album={album} initial={pair} home={home}
-    start={() => { setShowCard(false); rematch(); }} />;
+    start={rematch} />;
   const seconds = Math.max(0, Math.floor(chat.elapsedMs / 1000));
   const summary = {
     duration: (seconds >= 60 ? Math.floor(seconds / 60) + "분 " : "") + seconds % 60 + "초",
     discovery: exchanged && album.entries[pair]?.count === 1 ? chat.partnerNickname : undefined,
-    openCard: () => { album.markRead(pair); setShowCard(true); },
+    openCard: () => go("forward", () => { chat.dismissAgain(); album.markRead(pair); setShowCard(true); }),
   };
-  if (screen === "home") {
-    if (finished && !chat.notice) return <Result finished title="대화를 마쳤어요"
-      detail="이 방에는 다시 들어올 수 없어요." joining={chat.joining}
-      {...summary} onHome={home} onStart={rematch} />;
-    return <StartScreen album={album} joining={chat.joining} notice={chat.notice} onStart={() => chat.start(pair, album.achievements.equipped, album.sessionId)} />;
-  }
-  if (screen === "waiting") return <WaitingScreen onCancel={chat.cancel} />;
+  if (screen === "home") return <StartScreen album={album} joining={chat.joining} notice={chat.notice}
+    onStart={() => go("forward", () => chat.start(pair, album.achievements.equipped, album.sessionId))} />;
+  // 전환을 준비하는 사이에 매칭되면 cancel은 아무 일도 하지 않는다. 그때는 방에서 나와 홈으로 간다.
+  if (screen === "waiting") return <WaitingScreen onCancel={() => go("back", () => {
+    chat.cancel();
+    chat.leave();
+    chat.goHome();
+  })} />;
   if (screen === "ended" && chat.notice) return <Result finished title="대화가 종료됐어요"
     detail={chat.notice} joining={chat.joining} onStart={rematch} {...summary} onHome={home} />;
-  if (screen === "ended" && chat.timedOut) return <Result finished title="대화 시간이 끝났어요"
+  if (screen === "ended") return <Result finished={chat.left || chat.timedOut}
+    title={chat.timedOut ? "대화 시간이 끝났어요" : chat.left ? "대화를 마쳤어요" : chat.partnerNickname + "님이 나갔어요"}
     detail="이 방에는 다시 들어올 수 없어요." joining={chat.joining}
-    onStart={rematch} {...summary} duration={catalog.chatSeconds / 60 + "분"} onHome={home} />;
-  if (screen === "ended") return <Result title={chat.partnerNickname + "님이 나갔어요"}
-    detail="대화가 끝나서 더 보낼 수 없어요." joining={chat.joining}
-    onStart={rematch} {...summary} onHome={home} />;
+    again={chat.again} partner={chat.partnerNickname} onAgain={chat.requestAgain} onDismiss={chat.dismissAgain}
+    onStart={rematch} {...summary} duration={chat.timedOut ? catalog.chatSeconds / 60 + "분" : summary.duration} onHome={home} />;
 
-  return <ChatScreen chat={chat}
-    onLeave={() => { setFinished(true); chat.leave(); }}
-  />;
+  return <ChatScreen chat={chat} album={album} onLeave={() => go("forward", chat.leave)} />;
 }

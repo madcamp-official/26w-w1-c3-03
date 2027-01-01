@@ -1,7 +1,12 @@
+import titles from "../../../server/titles.json";
+import { useSecondsLeft } from "./useSecondsLeft";
+import type { Again } from "../types";
 import { useScreenBack } from "../useScreenBack";
+import { closeSheet, go } from "../motion";
+import { preloadLunch } from "../preload";
 import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
-import { AchievementScreen, Trophy } from "./AchievementScreen";
+import { AchievementButton, AchievementScreen } from "./AchievementScreen";
 import type { useAlbum } from "../useAlbum";
 import { AlbumButton, AlbumScreen } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
@@ -23,19 +28,20 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, setScreen] = useState<"home" | "album" | "account" | "lunch" | "achievements">("home");
+  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "achievements">("home");
+  const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
   const logoutDialog = useRef<HTMLDialogElement>(null);
-  const [confirmingLogout, setConfirmingLogout] = useState(false);
+  const [confirmingLogout, setConfirmingLogout] = useState(""); // 창이 닫히는 동안에도 보여 줄 아이디
   const [loggingOut, setLoggingOut] = useState(false);
   function openAccount() {
     if (!username) return setScreen("account");
     logoutDialog.current?.showModal();
-    setConfirmingLogout(true);
+    setConfirmingLogout(username);
   }
   function cancelLogout() {
-    if (!loggingOut) logoutDialog.current?.close();
+    if (!loggingOut) closeSheet(logoutDialog.current);
   }
   async function logout() {
     if (loggingOut || !username) return;
@@ -44,7 +50,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       await album.logout();
     } finally {
       setLoggingOut(false);
-      logoutDialog.current?.close();
+      closeSheet(logoutDialog.current);
     }
   }
   useScreenBack(screen === "home" && (!notice || dismissed)
@@ -59,15 +65,19 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   }
   if (notice && !dismissed) {
     return <Result title="연결이 끊겼어요" detail={notice} action="다시 연결하기"
-      onStart={onStart} onHome={() => setDismissed(true)} joining={joining} />;
+      onStart={onStart} onHome={() => go("back", () => setDismissed(true))} joining={joining} />;
   }
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
   if (screen === "achievements") return <AchievementScreen album={album} home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
-    start={() => { setScreen("home"); onStart(); }} />;
+    start={() => go("forward", () => { changeScreen("home"); onStart(); })} />;
   return <main className="page home">
-    <header className="mast"><b>flow cat</b>
+    <header className="mast">
+      <div className="home-identity">
+        <b title={username || undefined}>{username ? "@" + username : "게스트"}</b>
+        {album.achievements.equipped && <span>★ {titles[album.achievements.equipped]}</span>}
+      </div>
       <button className="account-open" disabled={joining || busy} aria-haspopup={username ? "dialog" : undefined} onClick={openAccount}>{username ? "로그아웃" : "로그인"}</button>
       <AlbumButton album={album} disabled={joining || busy} open={() => setScreen("album")} />
     </header>
@@ -76,12 +86,10 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
       <div className="home-links">
-        <button className="lunch-open" disabled={joining || busy} onClick={() => setScreen("lunch")}>
+        <button className="lunch-open" onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>
           <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 뭐 먹지? 룰렛<span aria-hidden="true">›</span>
         </button>
-        <button className="achieve-open" disabled={joining || busy} onClick={() => setScreen("achievements")}>
-          <Trophy />업적
-        </button>
+        <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("achievements")} />
       </div>
     </div>
     <button className="primary" onClick={onStart} disabled={joining || busy}>
@@ -89,12 +97,12 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     </button>
     <small role="status">{notice || accountError || (isAdmin
       ? <a style={{ color: "inherit", fontWeight: 700 }} href="/api/auth/admin">{username}님 · 관리자 페이지 →</a>
-      : username ? `${username}님 · 대화는 서버에 저장돼요.` : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
+      : username ? "대화는 서버에 저장돼요." : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
     <dialog ref={logoutDialog} aria-labelledby="logout-title" aria-describedby="logout-description"
-      onCancel={event => { if (loggingOut) event.preventDefault(); }}
-      onClose={() => setConfirmingLogout(false)}>
+      onCancel={event => { event.preventDefault(); cancelLogout(); }}
+      onClose={() => setConfirmingLogout("")}>
       <h2 id="logout-title">로그아웃할까요?</h2>
-      <p id="logout-description">{username}님 계정에서 로그아웃해요.<br />익명 채팅은 계속 이용할 수 있어요.</p>
+      <p id="logout-description">{confirmingLogout}님 계정에서 로그아웃해요.<br />익명 채팅은 계속 이용할 수 있어요.</p>
       <button className="primary" disabled={loggingOut} onClick={cancelLogout}>취소</button>
       <button className="plain" disabled={loggingOut} onClick={logout}>{loggingOut ? "처리 중…" : "로그아웃"}</button>
     </dialog>
@@ -102,6 +110,10 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
 }
 
 type ResultProps = {
+  again?: (Again & { until: number }) | null;
+  partner?: string;
+  onAgain?: () => void;
+  onDismiss?: () => void;
   duration?: string;
   discovery?: string;
   openCard?: () => void;
@@ -115,22 +127,60 @@ type ResultProps = {
   onHome: () => void;
 };
 
-export function Result({duration, discovery, openCard, title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
+export function Result({again, partner, onAgain, onDismiss, duration, discovery, openCard, title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
   useScreenBack(waiting ? undefined : onHome);
-  return <main className={"page result" + (waiting ? " prolonged" : "")}>
+  const seconds = useSecondsLeft(again?.until);
+  const active = again && seconds > 0;
+  const sent = again?.state === "sent";
+  const received = again?.state === "received";
+  const note = !again ? detail : again.state === "closed" ? "다시 대화할 수 없어요."
+    : !active ? "다시 대화할 시간이 지났어요." : null;
+  return <main className={"page result" + (waiting ? " prolonged" : "") + (active ? " again" : "")}>
     <Masthead />
-    <section role="status"><h1>{title}</h1><p>{duration && <>{duration} 동안 함께했어요.<br /></>}{detail}</p></section>
+    <section role="status">
+      <h1>{received && active ? "한 번 더 이야기할까요?" : title}</h1>
+      <p>{duration && <>{duration} 동안 함께했어요.{note && <br />}</>}{note}</p>
+    </section>
     <div>
       {(finished || duration) ? <Farewell /> :
         <Cat variant="portrait" label={waiting ? "대기 중인 고양이와 놀기" : "고양이와 놀기"} />}
       {discovery ? <button className="discovery" onClick={openCard}>
         <b>NEW</b> {discovery} 도감 카드 보기　→
-      </button> : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>몰입 냥이<InlineDots />?</> : "몰입 냥이…?"}</p>}
+      </button> : active ? null : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>몰입 냥이<InlineDots />?</> : "몰입 냥이…?"}</p>}
     </div>
-    <button className="primary" disabled={joining} onClick={onStart}>
-      {joining ? <>연결 중<InlineDots /></> : action ?? "새 상대 찾기"}
-    </button>
-    <button className="plain" onClick={onHome}>홈으로</button>
+    {active ? <>
+      <section className="again-offer" aria-labelledby="again-title">
+        <header>
+          <h2 id="again-title" role="status">{received ? partner + "님의 2분 대화 요청"
+            : sent ? partner + "님의 답을 기다려요" : partner + "님과 2분 더 대화할까요?"}</h2>
+          <span role="timer" aria-label="응답 남은 시간">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" />
+            </svg>{seconds}초
+          </span>
+        </header>
+        <div className="again-actions">
+          {received && <button className="again-secondary" onClick={onDismiss}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+            거절
+          </button>}
+          {sent ? <button className="again-secondary" onClick={onDismiss}>요청 취소</button> :
+            <button className="again-primary" onClick={onAgain}>
+              {received && <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 12 5 5L20 6" /></svg>}
+              {received ? "수락" : "한 번 더 요청하기"}
+            </button>}
+        </div>
+      </section>
+      <nav aria-label="다른 선택">
+        <button onClick={onStart}>새 상대 찾기</button>
+        <button onClick={onHome}>홈으로</button>
+      </nav>
+    </> : <>
+      <button className="primary" disabled={joining} onClick={onStart}>
+        {joining ? <>연결 중<InlineDots /></> : action ?? "새 상대 찾기"}
+      </button>
+      <button className="plain" onClick={onHome}>홈으로</button>
+    </>}
   </main>;
 }
 

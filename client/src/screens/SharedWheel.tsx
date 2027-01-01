@@ -1,0 +1,54 @@
+import { useState } from "react";
+import type { GameAction, SharedWheelGame } from "../types";
+import { MenuPicker } from "./MenuPicker";
+import { Cat } from "../Cats";
+
+export function SharedWheel({ game, play, archived, menu }: {
+  game: SharedWheelGame; play: (action: GameAction) => void; archived?: boolean; menu: () => void;
+}) {
+  const [items, change] = useState<string[]>([]);
+  const ready = game.items.length === 6;
+  const over = game.phase === "over";
+  const spinning = !over && game.index !== undefined;
+  const winner = over && game.index !== undefined ? game.items[game.index] : "";
+  const shared = winner && game.items.filter(value => value.toLowerCase() === winner.toLowerCase()).length === 2;
+  return <section className="game-panel food-game">
+    <h2 role="status">{over ? winner + "!" : spinning ? "과연 오늘은?" : ready ? "둘이 고른 여섯 칸" :
+      game.mineReady ? "상대를 기다리는 중" : "먹고 싶은 메뉴 3개"}</h2>
+    {ready ? <>
+      <div className="wheel many shared-disc" aria-label="두 사람의 메뉴 룰렛">
+        <div className="wheel-clip">
+          <div className={"menu-disc" + (spinning ? " rolling" : "")}
+            style={{ transform: "rotate(" + (game.index == null ? 0 : 1800 - game.index * 60) + "deg)" }}>
+            {game.items.map((name, i) => <span key={i} title={name} className={over && i === game.index ? "chosen" : ""}
+              style={{ transform: "rotate(" + i * 60 + "deg) translateY(-35cqw) rotate(" + (i > 3 ? 90 : -90) + "deg)" }}>{name}</span>)}
+          </div>
+        </div>
+        <div className="hub"><Cat variant="chef" /></div>
+        <img className="pin" src="/lunch/pin.svg" alt="" draggable={false} />
+      </div>
+      <small>{over ? shared ? "둘 다 고른 메뉴예요!" : "오늘은 이걸로 먹자냥!" :
+        spinning ? "같은 메뉴가 두 화면에 나와요" : "둘 다 고른 메뉴는 당첨 확률이 두 배!"}</small>
+    </> : game.mineReady ? <>
+      <Cat variant="chef" />
+      <strong>{items.join(" · ")}</strong>
+      <small>둘 다 확정하면 룰렛이 열려요.</small>
+    </> : <>
+      <small className="selection-note">{items.length ? items.join(" · ") :
+        game.partnerReady ? "상대가 다 골랐어요!" : "각자 3개씩, 겹치는 메뉴는 두 칸이에요."}</small>
+      <MenuPicker selected={items} change={change} limit={3} />
+    </>}
+    {!archived && <div className="game-actions">
+      {over ? <>
+        <button onClick={menu}>게임 선택</button>
+        <button onClick={() => play({ action: "invite", kind: "wheel" })}>다시 고르기</button>
+      </> : <>
+        {!spinning && <button onClick={() => play({ action: "resign" })}>그만하기</button>}
+        {ready ? <button disabled={spinning} onClick={() => play({ action: "spin" })}>{spinning ? "돌아가는 중…" : "같이 돌리기"}</button> :
+          <button disabled={game.mineReady || items.length !== 3} onClick={() => play({ action: "submitMenus", items })}>
+            {game.mineReady ? "선택 완료" : "메뉴 확정 " + items.length + "/3"}
+          </button>}
+      </>}
+    </div>}
+  </section>;
+}

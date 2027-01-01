@@ -1,95 +1,84 @@
-import { forbiddenMoves, gomokuWin } from "./renju.mjs";
 import { createBalance } from "./balance.mjs";
+import { createBaseball } from "./games/baseball.mjs";
+import { createBoard } from "./games/board.mjs";
+import { createProfile } from "./games/profile.mjs";
+import { createWheel } from "./games/wheel.mjs";
+import { createWord } from "./games/word.mjs";
 
+// 배포 전에 열어 둔 화면이 모르는 게임. 두 사람의 화면이 모두 지원할 때만 초대할 수 있다.
+const newGames = new Map([["baseball", createBaseball], ["word", createWord], ["profile", createProfile]]);
+
+// 클라이언트가 보낸 목록에서 두 사람이 함께 할 수 있는 새 게임만 고른다.
+export function sharedGames(...lists) {
+  return [...newGames.keys()].filter(kind => lists.every(list => Array.isArray(list) && list.includes(kind)));
+}
+
+// 초대, 수락, 취소, 기권과 버전을 관리하고 나머지는 게임별 파일에 맡긴다.
 // 한 채팅방에서 두 참가자의 순서는 바뀌지 않는다. 소켓 ID는 게임에 노출하지 않는다.
-export function createGame() {
+//
+// 게임별 파일이 제공하는 것 (참가자 번호는 0과 1, state.host는 초대한 사람)
+//   start(match)                수락했을 때 더할 상태. match는 그때의 버전이고 한 판 동안 바뀌지 않는다.
+//   act(state, player, request, now)
+//                               거부하면 null, 아니면 { state, bump }. bump가 참이면 버전을 올린다.
+//   resign(state, player)       기권한 뒤의 상태. 그만둘 수 없으면 null
+//   timeout(state)              서버가 예약한 시간이 지난 뒤의 상태. 바꿀 것이 없으면 null, 예약이 없는 게임은 생략한다.
+//   view(state, player)         이 참가자에게 보낼 상태. 숨길 값은 여기서 뺀다.
+export function createGame(extra = []) {
   let state = { revision: 0, phase: "idle" };
-  const balance = createBalance();
+  const games = new Map([
+    ["tic", createBoard("tic")],
+    ["gomoku", createBoard("gomoku")],
+    ["balance", createBalance()],
+    ["wheel", createWheel()],
+    ...extra.map(kind => [kind, newGames.get(kind)()]),
+  ]);
 
-  function update(player, request) {
+  function update(player, request, now = Date.now()) {
     if (request?.revision !== state.revision) return false;
-    const { phase, host, board, turn, kind, revision } = state;
-    const next = revision + 1;
+    const { phase, host, kind } = state;
+    const game = games.get(kind);
+    const revision = state.revision + 1;
     switch (request.action) {
       case "invite":
         if (phase !== "idle" && phase !== "over") return false;
-        if (!["tic", "gomoku", "balance"].includes(request.kind)) return false;
-        state = { phase: "invite", kind: request.kind, host: player, revision: next };
-        break;
+        if (!games.has(request.kind)) return false;
+        state = { phase: "invite", kind: request.kind, host: player, revision };
+        return true;
       case "cancel":
         if (phase !== "invite") return false;
-        state = { phase: "idle", reason: player === host ? "cancel" : "decline", revision: next };
-        break;
+        state = { phase: "idle", reason: player === host ? "cancel" : "decline", revision };
+        return true;
       case "accept":
         if (phase !== "invite" || player === host) return false;
-        if (kind === "balance") {
-          state = { ...state, ...balance.start(), phase: "play", revision: next };
-          break;
-        }
-        state = { ...state, phase: "play", turn: 1, board: Array(kind === "tic" ? 9 : 225).fill(0), revision: next };
-        break;
-      case "resign":
-        if (phase !== "play") return false;
-        if (kind === "balance") {
-          state = { ...state, phase: "over", revision: next }; // 승패 없이 그만둔다.
-          break;
-        }
-        state = { ...state, phase: "over", winner: player === host ? 2 : 1, reason: "resign", revision: next };
-        delete state.forbidden;
-        break;
-      case "pick":
-        // 둘이 동시에 골라도 모두 반영되도록 한 문제 안에서는 버전을 올리지 않는다.
-        return phase === "play" && kind === "balance" && balance.pick(state, player, request.at);
-      case "next": {
-        const result = phase === "play" && kind === "balance" && balance.next(state);
+        state = { ...state, ...game.start(revision), phase: "play", revision };
+        return true;
+      case "resign": {
+        const result = phase === "play" && game.resign(state, player);
         if (!result) return false;
-        state = { ...state, ...result, revision: next };
-        break;
+        state = { ...result, revision };
+        return true;
       }
-      case "move": {
-        const at = request.at;
-        if (phase !== "play" || kind === "balance" || turn !== (player === host ? 1 : 2)
-          || !Number.isInteger(at) || board[at] !== 0) return false;
-        if (kind === "gomoku" && ((state.last === undefined && at !== 112) || state.forbidden?.[at])) return false;
-        board[at] = turn;
-        const line = kind === "gomoku" ? gomokuWin(board, at) : ticLine(board, at);
-        state = { ...state, revision: next, last: at, turn: 3 - turn };
-        if (kind === "gomoku") {
-          delete state.forbidden;
-          if (turn === 2 && !line.length) state.forbidden = forbiddenMoves(board);
-        }
-        if (line.length || !board.some((v, i) => !v && !state.forbidden?.[i])) {
-          Object.assign(state, { phase: "over", winner: line.length ? turn : 0, line });
-        }
-        break;
+      default: {
+        const result = phase === "play" && game.act(state, player, request, now);
+        if (!result) return false;
+        state = result.bump ? { ...result.state, revision } : result.state;
+        return true;
       }
-      default: return false;
     }
-    return true;
   }
 
   function view(player) {
-    const { host, ...game } = state.picks ? balance.view(state, player) : state;
-    return host === undefined ? game : { ...game, mine: player === host ? 1 : 2 };
+    const playing = state.phase === "play" || state.phase === "over";
+    const { host, ...visible } = playing ? games.get(state.kind).view(state, player) : state;
+    return host === undefined ? visible : { ...visible, mine: player === host ? 1 : 2 };
   }
-  return { update, view };
-}
 
-function ticLine(board, at) {
-  const size = 3;
-  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
-    const line = [at];
-    for (const sign of [-1, 1]) {
-      let x = at % size, y = Math.floor(at / size);
-      while (true) {
-        x += dx * sign;
-        y += dy * sign;
-        const index = y * size + x;
-        if (x < 0 || x >= size || y < 0 || y >= size || board[index] !== board[at]) break;
-        line.push(index);
-      }
-    }
-    if (line.length === size) return line;
+  // 서버 시계만 호출한다. 클라이언트의 game_action으로는 시간패나 룰렛 종료를 선언할 수 없다.
+  function timeout() {
+    const result = state.phase === "play" && games.get(state.kind).timeout?.(state);
+    if (!result) return false;
+    state = { ...result, revision: state.revision + 1 };
+    return true;
   }
-  return [];
+  return { update, view, timeout };
 }

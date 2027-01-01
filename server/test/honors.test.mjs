@@ -20,6 +20,8 @@ test("히든 업적은 중복 전송과 다른 기기의 이전 기록에도 유
   assert.deepEqual(save({ secrets: ["explore", "explore"] }).secrets, ["explore"]);
   assert.deepEqual(save({ source: "b".repeat(32), secrets: ["draw"] }).secrets, ["draw", "explore"]);
   assert.deepEqual({ ...save({}) }, { clicks: 0, wins: 0, spins: 0, secrets: ["draw", "explore"] });
+  assert.deepEqual(save({secrets:["rebound","buffet","buffet"]}).secrets, ["buffet","draw","explore","rebound"]);
+  assert.deepEqual(save({}).secrets, ["buffet","draw","explore","rebound"]);
   assert.equal(syncAchievements(db, "b", base).secrets, undefined);
 });
 
@@ -40,9 +42,27 @@ test("연승과 같은 메뉴 기록은 중간에 끊기면 다시 세고, 연�
   let now = 0;
   const source = readFileSync(new URL("../../client/src/achievements.ts", import.meta.url), "utf8");
   const code = stripTypeScriptTypes(source).replace(/^import [^;]+;/gm, "").replaceAll("export ", "");
-  const { discover, newRun, titleList } = runInNewContext(code + "\n({ discover, newRun, titleList })", {
+  const { discover, newRun, titleList, challengeList } = runInNewContext(code + "\n({ discover, newRun, titleList, challengeList })", {
     createContext() {}, performance: { now: () => now },
   });
+  const attempts = newRun();
+  const play = event => discover(attempts, event);
+  assert.equal(play("loss"), undefined);
+  assert.equal(play("loss"), undefined);
+  assert.equal(play("wins"), "rebound");
+  assert.equal(play("wins"), undefined);
+  assert.equal(play("wins"), "streak");
+  for (const name of ["라면", "김밥", "초밥", "된장국", "초밥"]) {
+    assert.equal(discover(attempts, "spins", name), undefined);
+  }
+  assert.equal(discover(attempts, "spins", "우동"), "buffet");
+  assert.equal(discover(newRun(), "spins", "우동"), undefined);
+  const almost = challengeList({chats:49, clicks:24, spins:49, wins:19, secrets:["draw","rapid","rapid"]}, [1,2]);
+  assert.equal(almost.length,8);
+  assert.ok(almost.every(c => !c.earned));
+  const all = challengeList({chats:50, clicks:25, spins:50, wins:20, secrets:["draw","rapid","explore"]}, [40,2,2,2,2,2]);
+  assert.ok(all.every(c => c.earned && c.value === c.target));
+  assert.equal(new Set(all.map(c => c.id)).size,8);
   const run = newRun();
   const act = (event, menu) => discover(run, event, menu);
   for (const action of ["wins", "wins", "loss", "wins", "wins"]) assert.equal(act(action), undefined);
@@ -56,5 +76,16 @@ test("연승과 같은 메뉴 기록은 중간에 끊기면 다시 세고, 연�
   for (let i = 0; i < 9; i++) assert.equal(act("clicks"), undefined);
   assert.equal(act("clicks"), "rapid");
   const items = titleList({ chats: 1, clicks: 99, wins: 9, spins: 30, secrets: ["draw"] }, false);
-  assert.deepEqual(Array.from(items.filter(item => item.earned), item => item.id), ["first", "chef", "draw"]);
+  assert.deepEqual(Array.from(items.filter(item => item.earned), item => item.id),
+    ["first", "paw", "rookie", "taster", "chef", "draw"]);
+  const catalog = JSON.parse(readFileSync(new URL("../titles.json", import.meta.url), "utf8"));
+  const complete = titleList({ chats: 20, clicks: 300, wins: 30, spins: 30 }, true);
+  assert.deepEqual(Array.from(complete, item => item.id).sort(), Object.keys(catalog).sort());
+  assert.equal(complete.filter(item => item.earned && !("target" in item)).length, 14);
+  assert.deepEqual(Array.from(complete.filter(item => item.earned && "target" in item), item => item.id),
+    ["variety", "strategist"]);
+  for (const wins of [9, 10]) {
+    const list = titleList({ chats: 20, clicks: 100, wins, spins: 30 }, false);
+    assert.equal(list.find(item => item.id === "allround").earned, wins === 10);
+  }
 });

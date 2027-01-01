@@ -25,8 +25,16 @@ export type Reaction = { sender: "me" | "partner"; index: number };
 
 export type Topic = { revision: number; topicIndex?: number };
 
+export type Again = {
+  id: string;
+  state: "available" | "sent" | "received" | "expired" | "closed";
+  remainingMs?: number;
+};
+
 export type MatchInfo = {
+  againId?: string;
   partnerTitle?: string;
+  games?: NewGameKind[]; // 두 화면이 모두 지원하는 새 게임. 없으면 기존 게임만 할 수 있다.
   startedAt: number;
   topicOffset?: number;
   myNickname: string;
@@ -35,40 +43,78 @@ export type MatchInfo = {
 
 // 이벤트 이름이나 형식을 바꾸려면 세 명이 먼저 합의한다. (CLAUDE.md의 이벤트 명세)
 export type BoardKind = "tic" | "gomoku";
-export type GameKind = BoardKind | "balance";
+// 배포 전에 열어 둔 화면이 모르는 게임. 서버에 지원 목록으로 보낸다.
+export const newGames = ["baseball", "word", "profile"] as const;
+export type NewGameKind = typeof newGames[number];
+export type GameKind = BoardKind | "balance" | "wheel" | NewGameKind;
 export type GameAction = { action: "invite"; kind: GameKind }
   | { action: "move" | "pick"; at: number }
-  | { action: "accept" | "cancel" | "resign" | "next" };
+  | { action: "submitMenus"; items: string[] }
+  | { action: "guess"; text: string }
+  | { action: "answers"; answers: Record<ProfileItem, string> }
+  | { action: "spin" }
+  | { action: "accept" | "cancel" | "resign" };
+export type SharedWheelGame = {
+  phase: "play" | "over"; kind: "wheel"; items: string[]; index?: number; mineReady: boolean; partnerReady: boolean;
+};
 export type Game = { revision: number } & (
   { phase: "idle"; reason?: "cancel" | "decline" } |
   { mine: 1 | 2 } & (
-    { phase: "invite"; kind: GameKind; invitePaused?: boolean } |
+    { phase: "invite"; kind: GameKind; invitePaused?: boolean; pauseLeftMs?: number; resumeAt?: number } |
     { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;
-      winner?: number; line?: number[]; reason?: "resign" } |
-    BalanceGame
+      turnRemainingMs?: number; turnEndsAt?: number;
+      winner?: number; line?: number[]; reason?: "resign" | "timeout" } |
+    SharedWheelGame | BalanceGame | GuessGame | ProfileGame
   )
 );
+// 숫자야구의 marks는 [스트라이크, 볼], 단어 맞추기는 칸마다 2(초록), 1(노랑), 0(회색)이다.
+export type GuessKind = "baseball" | "word";
+export type Guess = { text: string; marks: number[] };
+// 정답과 상대의 기록은 끝난 뒤에만 온다. match는 한 판 동안 바뀌지 않는다.
+export type GuessGame = {
+  phase: "play" | "over"; kind: GuessKind; match: number;
+  guesses: Guess[]; partnerCount: number;
+  turnRemainingMs?: number; turnEndsAt?: number;
+  answer?: string; partnerGuesses?: Guess[];
+  winner?: number; reason?: "resign" | "timeout";
+};
+// 상대 맞추기. 상대가 입력한 정답은 끝난 뒤에도 오지 않는다. item과 turn은 퀴즈 중에만 온다.
+export type ProfileItem = "gender" | "class" | "mbti" | "name";
+export type ProfileGame = {
+  phase: "play" | "over"; kind: "profile"; match: number;
+  stage: "setup" | "quiz"; ready?: boolean; partnerReady?: boolean;
+  item?: ProfileItem; turn?: number;
+  // player는 답한 사람, text가 null이면 시간 안에 답하지 못한 것이다.
+  results: { player: 1 | 2; item: ProfileItem; text: string | null; correct: boolean }[];
+  turnRemainingMs?: number; turnEndsAt?: number;
+  winner?: number; reason?: "resign";
+};
 // partnerPick은 둘 다 고르기 전까지 null이다.
 export type BalanceGame = {
   phase: "play" | "over"; kind: "balance"; options: [string, string];
-  ready?: boolean; partnerReady?: boolean; advanceInMs?: number; advanceAt?: number;
-  review?: { options: string[]; myPick: number; partnerPick: number }[];
+  timedOut?: boolean; turnRemainingMs?: number; turnEndsAt?: number;
+  advanceInMs?: number; advanceAt?: number;
+  review?: { options: string[]; myPick: number | null; partnerPick: number | null }[];
   round: number; rounds: number; answered: number; matches: number;
   myPick: number | null; partnerPicked: boolean; partnerPick: number | null;
 };
 
 export type ClientToServerEvents = {
+  set_title: (id: string | null) => void;
   game_action: (request: GameAction & { revision: number }) => void;
   reaction: (index: number) => void;
   change_topic: (request: { revision: number }) => void;
   typing: (active: boolean) => void;
-  join_queue: (preference?: { cat: number; title?: string; sessionId?: string }) => void;
+  chat_again: (request: { id: string; accept: boolean }) => void;
+  join_queue: (preference?: { canRepeat?: boolean; cat: number; title?: string; sessionId?: string; games?: readonly NewGameKind[] }) => void;
   leave_queue: () => void;
   send_message: (data: { text: string }) => void;
   leave_room: () => void;
 };
 
 export type ServerToClientEvents = {
+  chat_again: (offer: Again) => void;
+  partner_title: (title: string | null) => void;
   game_state: (game: Game, remainingMs: number) => void;
   reaction: (reaction: Reaction) => void;
   topic_changed: (topic: Topic) => void;

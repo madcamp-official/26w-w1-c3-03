@@ -17,8 +17,7 @@
   .home .intro { font-size: 14px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .home, .waiting, .result, .album, .account, .lunch, .waiting-line,
-  .lunch > section, .account form, .album-grid, .album-unknown {
+  .home, .waiting, .result, .album, .account, .lunch, .waiting-line, .album-unknown {
     animation: screen-in .22s ease-out backwards;
   }
   @keyframes screen-in { from { opacity: .35; translate: 0 5px; } }

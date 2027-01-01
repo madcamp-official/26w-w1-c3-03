@@ -1,0 +1,11 @@
+.menu-picker { display: flex; flex-direction: column; width: 100%; min-height: 135px; }
+.menu-entry, .menu-count { display:flex; gap: 6px; align-items:center; justify-content:space-between; }
+.menu-entry input { flex:1; min-width:0; border-radius: 24px; background:white; color:var(--ink); border:1.5px solid; padding: 8px 14px; font: 500 16px var(--text); }
+.menu-entry button { background:var(--green); border:1.5px solid; padding:0 18px; height:40px; }
+.menu-count { padding-inline: 6px; font-size:13px; color:var(--muted); }
+.menu-count button { min-height:34px; font-size:13px; text-decoration: underline; }
+.menu-grid { overflow-y:auto; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; align-content:start; padding:2px 3px 10px; }
+.menu-grid button { border:1px solid #cfcfbd; background:white; border-radius:16px; font-size:14px; min-height:40px; padding:4px; overflow-wrap:anywhere; }
+.menu-grid button[aria-pressed=true] { border:1.5px solid var(--ink); background:var(--green); }
+.menu-grid button[aria-pressed=true]::before { content:"✓ "; }
+.menu-picker button:disabled { opacity:.55; }

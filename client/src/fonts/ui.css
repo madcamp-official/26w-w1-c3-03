@@ -1,5 +1,5 @@
-/* Keep these after Fontsource. Other glyphs (including free-form chat)
-   continue to use the original faces. Regenerate with scripts/subset_fonts.py. */
+/* Keep these after Fontsource. Free-form chat can fall back to the
+   full Noto Sans KR family. Regenerate with scripts/subset_fonts.py. */
 @font-face {
   font-family: "Noto Sans KR Variable";
   font-weight: 100 900;
@@ -12,13 +12,6 @@
   font-weight: 400;
   font-display: swap;
   src: url("./jua.woff2") format("woff2");
-  unicode-range: U+3131-3163, U+AC00-D7A3;
-}
-@font-face {
-  font-family: "Gaegu";
-  font-weight: 700;
-  font-display: swap;
-  src: url("./gaegu.woff2") format("woff2");
   unicode-range: U+3131-3163, U+AC00-D7A3;
 }
 @font-face {

@@ -42,12 +42,14 @@ async function requestAlbum(owner: string, change: { action: "load"; guest: Albu
 
 export function useAlbum(matched: boolean, pair: number) {
   const [entries, setEntries] = useState(loadGuest);
-  const achievements = useAchievements(entries.reduce((n, e) => n + (e?.count ?? 0), 0), entries.length > 0 && entries.every(e => !!e?.count));
+  const achievements = useAchievements(entries.reduce((n, e) => n + (e?.count ?? 0), 0), entries.length > 0 && entries.every(e => !!e?.count),
+    entries.map(e => e?.count ?? 0));
   const { sync, reset, flush } = achievements;
   const [username, setUsername] = useState<string | null>(null);
   const [isAdmin, setAdmin] = useState(false);
   const [sessionId, setSessionId] = useState<string>();
   const [busy, setBusy] = useState(true);
+  const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
   const recorded = useRef(false);
   const revision = useRef(0);
@@ -66,12 +68,11 @@ export function useAlbum(matched: boolean, pair: number) {
     setEntries(empty());
   }, []);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (sessionReady?: () => void) => {
     // Only a newer refresh or logout can take ownership of the loading indicator.
     const current = ++revision.current;
     setBusy(true);
     try {
-      await pending.current;
       for (let check = 0; check < 2; check++) {
         if (current !== revision.current) return;
         const { data: session } = await requestJson("/api/auth/me", "session");
@@ -82,6 +83,10 @@ export function useAlbum(matched: boolean, pair: number) {
         setAdmin(session.isAdmin === true);
         setSessionId(session.sessionId);
         void sync(session.username);
+        setBusy(false);
+        setSyncing(!!session.username);
+        sessionReady?.();
+        sessionReady = undefined;
         if (!session.username) {
           setEntries(guest.current);
           break;
@@ -101,6 +106,7 @@ export function useAlbum(matched: boolean, pair: number) {
           if (current !== revision.current) return;
           if (!sessionChanged(error)) throw error;
           forgetAccount();
+          setBusy(true);
           if (check > 0) throw error;
         }
       }
@@ -108,7 +114,11 @@ export function useAlbum(matched: boolean, pair: number) {
     } catch {
       if (current === revision.current) setError("계정 정보를 불러오지 못했어요. 새로고침해 주세요.");
     } finally {
-      if (current === revision.current) setBusy(false);
+      if (current === revision.current) {
+        setBusy(false);
+        setSyncing(false);
+      }
+      sessionReady?.();
     }
   }, [sync, forgetAccount]);
 
@@ -149,12 +159,13 @@ export function useAlbum(matched: boolean, pair: number) {
   }, [refresh, forgetAccount]);
 
   async function login() {
-    await refresh();
+    await new Promise<void>(resolve => { void refresh(resolve); });
     channel.current?.postMessage("login");
   }
 
   async function logout() {
     ++revision.current;
+    setSyncing(false);
     setBusy(true);
     try {
       await Promise.all([pending.current, flush()]);
@@ -218,5 +229,5 @@ export function useAlbum(matched: boolean, pair: number) {
     if (entries[index]?.unread) change("read", index);
   }
   return { entries, markRead, count: entries.filter(Boolean).length, fresh: entries.findIndex(e => e?.unread),
-    username, isAdmin, sessionId, busy, error, login, logout, refresh, achievements };
+    username, isAdmin, sessionId, busy, syncing, error, login, logout, refresh, achievements };
 }

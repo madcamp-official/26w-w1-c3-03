@@ -1,0 +1,93 @@
+/* 화면 이동, 창, 탭의 움직임을 모은 파일. 화면 이동은 motion.ts의 go()가 data-nav를 붙이는 동안에만 동작한다. */
+:root {
+  --glide: cubic-bezier(.22,.72,.22,1);
+  --nav-time: .34s;
+}
+
+/* 채팅의 업적 창에서도 탭 내용이 들어올 때 가로 스크롤이 생기지 않게 한다. */
+.page.achievements { overflow-x: hidden; }
+
+/* 탭의 선택 표시가 눌린 탭으로 미끄러진다. */
+.honor-tabs, .menu-tabs { position: relative; --at: 0; }
+.honor-tabs { --tabs: 4; --gap: 0px; }
+.menu-tabs { --tabs: 5; --gap: 4px; }
+:is(.honor-tabs, .menu-tabs)::before {
+  content: ""; position: absolute; top: 4px; bottom: 4px; left: 4px;
+  width: calc((100% - 8px - (var(--tabs) - 1) * var(--gap)) / var(--tabs));
+  translate: calc(var(--at) * (100% + var(--gap))) 0;
+  border-radius: 40px;
+}
+.honor-tabs::before { background: var(--ink); }
+.menu-tabs::before { background: var(--green); box-shadow: inset 0 0 0 1.5px var(--ink); }
+:is(.honor-tabs, .menu-tabs):has(> :nth-child(2)[aria-pressed="true"]) { --at: 1; }
+:is(.honor-tabs, .menu-tabs):has(> :nth-child(3)[aria-pressed="true"]) { --at: 2; }
+:is(.honor-tabs, .menu-tabs):has(> :nth-child(4)[aria-pressed="true"]) { --at: 3; }
+:is(.honor-tabs, .menu-tabs) > button { position: relative; }
+:is(.honor-tabs, .menu-tabs) > button[aria-pressed="true"] { background: none; box-shadow: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: transform .14s ease-out, background-color .18s, color .18s; }
+  :is(.honor-tabs, .menu-tabs)::before { transition: translate .28s var(--glide); }
+
+  /* 화면 전체 이동. 데스크톱에서도 휴대폰 틀 밖으로 나가지 않는다. */
+  :root[data-nav] { view-transition-name: none; }
+  :root[data-nav] #root { view-transition-name: screen; }
+  ::view-transition-group(*) {
+    animation-duration: var(--nav-time);
+    animation-timing-function: var(--glide);
+  }
+  ::view-transition-group(screen) { overflow: clip; border-radius: 17px; }
+  :root[data-nav="forward"]::view-transition-old(screen) { animation-name: nav-under; }
+  :root[data-nav="forward"]::view-transition-new(screen) { animation-name: nav-over; }
+  :root[data-nav="back"]::view-transition-old(screen) { animation-name: nav-over; animation-direction: reverse; animation-timing-function: cubic-bezier(.78,0,.78,.28); z-index: 1; }
+  :root[data-nav="back"]::view-transition-new(screen) { animation-name: nav-under; animation-direction: reverse; animation-timing-function: cubic-bezier(.78,0,.78,.28); }
+  @keyframes nav-over { from { transform: translateX(100%); } }
+  @keyframes nav-under { to { transform: translateX(-28%); opacity: .6; } }
+
+  /* 채팅 안의 게임판. 수를 둘 때마다 게임판이 새로 만들어지므로 .game-panel에 직접 animation을 걸지 않는다. */
+  :root:is([data-nav="panel"], [data-nav="expand"]) {
+    & .chat > .game-panel { view-transition-name: game-panel; background: var(--paper); }
+    & .chat > .chat-handle { view-transition-name: chat-handle; }
+    & .chat > :is(.log, .greetings) { view-transition-name: chat-log; }
+    & .chat > form { view-transition-name: chat-form; }
+  }
+  ::view-transition-group(game-panel), ::view-transition-group(chat-log) { overflow: clip; }
+  ::view-transition-group(chat-log) { background: var(--paper); }
+  ::view-transition-old(chat-log), ::view-transition-new(chat-log) {
+    height: 100%; object-fit: none; object-position: 50% 100%;
+  }
+  ::view-transition-new(game-panel):only-child { animation-name: panel-rise; }
+  ::view-transition-old(game-panel):only-child { animation-name: panel-drop; }
+  /* 게임판은 제자리에 있고, 그 위를 덮은 대화창이 비켜난다. */
+  :root[data-nav="expand"]::view-transition-new(game-panel):only-child,
+  :root[data-nav="expand"]::view-transition-old(game-panel):only-child { animation-name: none; }
+  @keyframes panel-rise { from { transform: translateY(100%); } }
+  @keyframes panel-drop { to { transform: translateY(100%); } }
+
+  /* 아래에서 올라오는 창. 모바일은 transform으로 자리를 잡으므로 translate만 움직인다. */
+  dialog { --sheet-from: 0 36px; --sheet-opacity: 0; }
+  dialog[open] { animation: sheet-in .34s var(--glide); }
+  dialog[open]::backdrop { animation: backdrop-in .28s ease-out; }
+  dialog[data-closing] { animation: sheet-out .22s ease-in both; }
+  dialog[data-closing]::backdrop { animation: backdrop-out .22s ease-in both; }
+  @keyframes sheet-in { from { translate: var(--sheet-from); opacity: var(--sheet-opacity); } }
+  @keyframes sheet-out { to { translate: var(--sheet-from); opacity: var(--sheet-opacity); } }
+  @keyframes backdrop-in { from { opacity: 0; } }
+  @keyframes backdrop-out { to { opacity: 0; } }
+
+  /* 업적 탭의 내용은 고른 탭 방향에서 들어온다. 처음 열 때는 화면 이동만 보인다. */
+  .achievements[data-slide] > :is(ul, .honor-panel) { animation: tab-in .28s var(--glide); }
+  .achievements[data-slide="back"] { --tab-from: -40px; }
+  @keyframes tab-in { from { translate: var(--tab-from, 40px) 0; opacity: 0; } }
+
+  .reaction-picker { transform-origin: 24px 100%; animation: picker-in .2s var(--glide); }
+  @keyframes picker-in { from { transform: translateY(10px) scale(.94); opacity: 0; } }
+  .game-notice, .invite-feedback { animation: notice-in .26s var(--glide); }
+  @keyframes notice-in { from { translate: 0 -10px; opacity: 0; } }
+  .chat > .next { animation: next-in .22s var(--glide); }
+  @keyframes next-in { from { translate: 0 10px; opacity: 0; } }
+}
+@media (prefers-reduced-motion: no-preference) and (max-width: 540px) {
+  ::view-transition-group(screen) { border-radius: 0; }
+  dialog { --sheet-from: 0 100%; --sheet-opacity: 1; }
+}

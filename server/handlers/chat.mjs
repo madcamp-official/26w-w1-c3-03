@@ -1,3 +1,4 @@
+import { publicTitle } from "../achievements.mjs";
 import { USER_STATUS } from "../state.mjs";
 import { closeRoom } from "../services/rooms.mjs";
 import catalog from "../catalog.json" with { type: "json" };
@@ -17,6 +18,19 @@ export function registerChatHandlers(socket, context) {
     if (now >= room.expiresAt) return closeRoom(socket, context);
     return room;
   }
+
+  socket.on("set_title", id => {
+    const title = publicTitle(id);
+    if ((id !== null && !title) || title === socket.data.title) return;
+    if (state.users.get(socket.id)?.status === USER_STATUS.WAITING) {
+      socket.data.title = title;
+      return;
+    }
+    const room = currentRoom();
+    if (!room) return;
+    socket.data.title = title;
+    socket.to(room.id).emit("partner_title", title ?? null);
+  });
 
   socket.on("game_action", request => {
     const now = Date.now();
@@ -69,6 +83,13 @@ export function registerChatHandlers(socket, context) {
     store.saveMessage(room, socket.id, text, sentAt);
     socket.emit("new_message", { sender: "me", text, sentAt });
     partnerSocket.emit("new_message", { sender: "partner", text, sentAt });
+  });
+
+  socket.on("chat_again", request => {
+    const offer = socket.data.again;
+    if (offer && offer.id === request?.id && typeof request.accept === "boolean") {
+      offer.reply(socket, request.accept);
+    }
   });
 
   socket.on("leave_room", () => {

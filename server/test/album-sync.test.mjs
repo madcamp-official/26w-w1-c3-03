@@ -81,14 +81,35 @@ test("일시 장애만 3회 재시도하고 마지막 실패의 작업·상태·
   }
 });
 
+test("도감 응답을 기다리지 않고 홈을 열고 뒤늦은 응답은 다른 계정에 적용하지 않는다", async () => {
+  let release;
+  let username = "alice";
+  const {render} = client(async path => {
+    if (path.endsWith("/me")) return response({username});
+    if (username === "alice") await new Promise(resolve => { release = resolve; });
+    return response({entries:[{count:9,unread:true}]});
+  });
+  await render().login();
+  assert.equal(render().busy,false);
+  assert.equal(render().syncing,true);
+  assert.equal(render().username,"alice");
+  username = null;
+  await render().refresh();
+  release();
+  await tick();
+  assert.equal(render().entries[0],null);
+  assert.equal(render().username,null);
+  assert.equal(render().syncing,false);
+});
+
 test("계정 전환 후 조회가 실패해도 이전 도감을 노출하지 않는다", async () => {
   let username = "alice";
   const {render} = client(async path => path.endsWith("/me") ? response({username})
     : username === "alice" ? response({entries:[{count:7,unread:true}]}) : response({},503));
-  await render().login();
+  await render().refresh();
   assert.equal(render().entries[0].count,7);
   username = "bob";
-  await render().login();
+  await render().refresh();
   assert.equal(render().username,"bob");
   assert.equal(render().entries[0],null);
   assert.equal(render().busy,false);
@@ -105,9 +126,9 @@ test("세션 갱신 도중 읽음 처리가 끝나도 로딩이 해제된다", a
     if (JSON.parse(opts.body).action === "read") unread = false;
     return response({entries:[{count:1,unread}]});
   });
-  await render().login();
+  await render().refresh();
   block = true;
-  const refresh = render().login();
+  const refresh = render().refresh();
   await tick();
   render().markRead(0);
   release();
@@ -128,7 +149,7 @@ test("읽음 처리 409는 새 계정으로 재전송하지 않고 401은 비회
     }
     return response({entries:[{count:username === "alice" ? 7 : 2,unread:true}]});
   });
-  await render().login();
+  await render().refresh();
   username = "bob";
   render().markRead(0);
   await tick();
@@ -147,7 +168,7 @@ test("조회 중 연속으로 계정이 바뀌어도 세션 재확인은 한 번
   let checks = 0;
   const {render} = client(async path => path.endsWith("/me")
     ? response({username:"user"+ ++checks}) : response({},409));
-  await render().login();
+  await render().refresh();
   assert.equal(checks,2);
   assert.equal(render().username,null);
   assert.equal(render().busy,false);
