@@ -255,7 +255,7 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
     </form>
     <dialog ref={dialog} aria-labelledby="leave-title">
       <h2 id="leave-title">대화를 끝낼까요?</h2>
-      <p>두 사람의 대화 내용이 모두 사라져요.<br />이 방에는 다시 들어올 수 없어요.</p>
+      <p>대화는 서버에 저장돼요.<br />이 방에는 다시 들어올 수 없어요.</p>
       <button className="primary" onClick={() => dialog.current?.close()}>계속 대화하기</button>
       <button className="plain" onClick={onLeave}>나가기</button>
     </dialog>

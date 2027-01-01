@@ -108,8 +108,10 @@ export function useChat() {
   }
 
   function cancel() {
-    if (statusRef.current !== "waiting") return;
-    socket.emit("leave_queue");
+    if (statusRef.current !== "waiting" && !joiningRef.current) return;
+    changeJoining(false);
+    if (socket.connected) socket.emit("leave_queue");
+    else socket.disconnect();
     changeStatus("home");
   }
 

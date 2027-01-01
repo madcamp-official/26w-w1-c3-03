@@ -1,0 +1,125 @@
+import { useEffect, useRef, useState } from "react";
+import { CatArt, CatProvider, ReceiverArt } from "../Cats";
+import "./album.css";
+
+const cats = [
+  ["버터", "느긋한 게 제일 좋아", "#ffe58d"],
+  ["크림", "햇살 아래서 꾸벅꾸벅", "#ffe0bb"],
+  ["삼색이", "한쪽 귀를 쫑긋!", "#deefac"],
+  ["소금", "오늘도 뽀송뽀송", "#cbe5f9"],
+  ["보리", "고소한 간식이 좋아", "#ffccc3"],
+  ["먹물", "밤에 더 잘 들려요", "#e1d9fb"],
+  ["서리", "시원한 창가가 내 자리", "#ceebf4"],
+  ["밤톨", "꼬리 끝이 간질간질", "#ffbd7d"],
+  ["연유", "달콤한 간식은 못 참지", "#f4ddbf"],
+  ["후추", "재채기가 나올 것 같아!", "#ffe58d"],
+  ["비", "비 오는 날이 좋아", "#bfddf4"],
+  ["쿠키", "바삭한 하루를 보내자", "#ffe4ca"],
+];
+
+type Entry = { first: number; count: number; unread: boolean };
+type Album = Array<Entry | null>;
+const key = "catline.album.v1";
+
+function loadAlbum(): Album {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return cats.map((_, i) => {
+      const entry = saved?.[i];
+      return Number.isFinite(entry?.first) && Number.isInteger(entry.count) && entry.count > 0
+        ? entry : null;
+    });
+  } catch {
+    return cats.map(() => null);
+  }
+}
+
+export function useAlbum(matched: boolean, pair: number) {
+  const [entries, setEntries] = useState(loadAlbum);
+  const recorded = useRef(false);
+  useEffect(() => {
+    if (!matched) {
+      recorded.current = false;
+      return;
+    }
+    if (recorded.current) return;
+    recorded.current = true;
+    const first = Date.now();
+    setEntries(previous => previous.map((entry, i) => {
+      if (i !== pair) return entry;
+      return entry ? { ...entry, count: entry.count + 1 } : { first, count: 1, unread: true };
+    }));
+  }, [matched, pair]);
+
+  useEffect(() => {
+    try { localStorage.setItem(key, JSON.stringify(entries)); }
+    catch { /* 저장소가 차단된 브라우저에서는 현재 탭에서만 유지한다. */ }
+  }, [entries]);
+
+  function markRead(index: number) {
+    setEntries(prev => prev.map((e, i) => i === index && e?.unread ? { ...e, unread: false } : e));
+  }
+  return { entries, markRead, count: entries.filter(Boolean).length, fresh: entries.findIndex(e => e?.unread) };
+}
+
+type Collection = ReturnType<typeof useAlbum>;
+
+export function AlbumButton({ album, open, disabled }: { album: Collection; open: () => void; disabled: boolean }) {
+  return <button className="album-link" onClick={open} disabled={disabled}>
+    <img src="/cats/paw.svg" alt="" />냥이 도감
+    <strong>{album.count} / {cats.length}</strong>
+    {album.fresh >= 0 && <i role="img" aria-label="새 고양이 있음" />}
+  </button>;
+}
+
+export function AlbumScreen({ album, home, start }: { album: Collection; home: () => void; start: () => void }) {
+  const { entries, count, fresh, markRead } = album;
+  const [selected, select] = useState<number | null>(null);
+  const detail = selected !== null;
+  const entry = detail ? entries[selected] : null;
+  const back = () => detail ? select(null) : home();
+  function show(index: number) {
+    select(index);
+    if (entries[index]?.unread) markRead(index);
+  }
+  const action = detail ? (entry ? "도감으로 돌아가기" : "랜덤으로 연결하기　→")
+    : !count ? "첫 고양이 만나러 가기　→" : fresh >= 0 ? "새로 만난 " + cats[fresh][0] + " 보기　→" : "새 친구 만나러 가기　→";
+
+  return <main className="page album">
+    <header className="mast"><button onClick={back}>‹　{detail ? "도감" : "홈으로"}</button>냥이 도감</header>
+    <div className="album-body" key={selected ?? "list"}>
+      {!detail ? <>
+        <div className="album-heading"><h1>만난 냥이들</h1><b>{count} / {cats.length}</b></div>
+        <div className="album-progress">{cats.map(([name], i) => <i key={name} className={i < count ? "filled" : ""} />)}</div>
+        {!count ? <div className="album-empty">
+          <CatArt />
+          <h2>첫 친구는 누구일까?</h2>
+          <p>랜덤 채팅에서 처음 만난 고양이가<br />여기 한 마리씩 모여요.</p>
+        </div> : <div className="album-grid">
+          {cats.map(([name,, color], i) => <button key={name} onClick={() => show(i)}>
+            <span className="album-face" style={{ background: entries[i] ? color : undefined }}>
+              {entries[i] ? <CatProvider pair={i}><ReceiverArt /></CatProvider> : "?"}
+            </span>
+            {entries[i]?.unread && <b>NEW</b>}
+            {entries[i] ? name : <small>아직 몰라요</small>}
+          </button>)}
+        </div>}
+      </> : entry ? <article className="album-card" style={{ background: cats[selected][2] }}>
+        <div>CAT　No. {String(selected + 1).padStart(2, "0")}<b>수집 완료</b></div>
+        <h1>{cats[selected][0]}</h1>
+        <p className="pen">{cats[selected][1]}</p>
+        <div className="album-portrait"><CatProvider pair={selected}><ReceiverArt /></CatProvider></div>
+        <footer>
+          <div><small>처음 만난 날</small>{new Date(entry.first).toLocaleDateString("ko-KR")}</div>
+          <div><small>만난 횟수</small>{entry.count}번</div>
+        </footer>
+      </article> : <div className="album-unknown">
+        <h1>누구게?</h1><p>아직 만난 적 없는 친구예요.</p>
+        <div className="portrait"><CatArt expression={6} /></div>
+        <p>새로운 상대와 연결되면<br />빈칸이 채워질 수 있어요.</p>
+      </div>}
+    </div>
+    <button className="primary" onClick={entry ? back : !detail && fresh >= 0 ? () => show(fresh) : start}>{action}</button>
+    <small>도감은 이 브라우저에만 저장돼요.</small>
+  </main>;
+}
