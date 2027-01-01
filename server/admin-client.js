@@ -232,7 +232,10 @@ async function post(action, body) {
 el("logout").onclick = async () => {
   try {
     await post("logout", {});
-    try { localStorage.removeItem("catline.album.v1"); } catch { /* Storage may be disabled. */ }
+    try {
+      localStorage.removeItem("catline.album.v1");
+      localStorage.removeItem("catline.achievements.v1");
+    } catch { /* Storage may be disabled. */ }
     if (typeof BroadcastChannel === "function") {
       const session = new BroadcastChannel("catline.session");
       session.postMessage("logout");

@@ -1,3 +1,4 @@
+import { TrackAchievement } from "./achievements";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 // Figma의 조합 번호 순서. 눈을 바꿀 때 기존 동공만 주변 털색으로 덮는다.
@@ -65,6 +66,7 @@ const leftReactions = [
 const rightReactions = ["heart", "notes", "fish", "question"] as const;
 
 function useCatReaction<T>(choices: readonly T[], duration = 900, greet = false) {
+  const track = useContext(TrackAchievement);
   const previous = useRef(greet ? 0 : -1);
   const [reaction, setReaction] = useState<T | null>(greet ? choices[0] : null);
   useEffect(() => {
@@ -74,6 +76,7 @@ function useCatReaction<T>(choices: readonly T[], duration = 900, greet = false)
   }, [reaction, duration]);
 
   function play() {
+    track("clicks");
     const last = previous.current;
     const draw = Math.floor(Math.random() * (choices.length - (last < 0 ? 0 : 1)));
     const index = last >= 0 && draw >= last ? draw + 1 : draw;

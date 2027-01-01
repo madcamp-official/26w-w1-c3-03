@@ -1,6 +1,7 @@
 import { useScreenBack } from "../useScreenBack";
 import { Cat } from "../Cats";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { TrackAchievement } from "../achievements";
 import { categories, colors, createSnackPicker, menuChoices, places, recordDraw, remainingChoices, type DrawHistory, type Category, type Choice, type LunchGroup } from "./lunchData";
 import "./lunch.css";
 
@@ -113,6 +114,7 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }:
 type View = "picker" | "list" | "spin" | "result";
 
 export function LunchScreen({ home }: { home: () => void }) {
+  const track = useContext(TrackAchievement);
   const [view, show] = useState<View>("list");
   const [group, select] = useState<LunchGroup | null>(null);
   const [category, setCategory] = useState<Category>("전체");
@@ -143,6 +145,7 @@ export function LunchScreen({ home }: { home: () => void }) {
   }, [view]);
 
   function finish(i: number) {
+    if (view === "spin") track("spins");
     const selected = choices[i];
     setWinner({ item: selected, index: i });
     if (!group) setHistory(prev => recordDraw(prev, category, selected));

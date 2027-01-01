@@ -6,6 +6,15 @@ CREATE TABLE IF NOT EXISTS accounts (
   password_hash BLOB NOT NULL
 ) STRICT;
 
+CREATE TABLE IF NOT EXISTS achievement_counts (
+  username TEXT NOT NULL COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE,
+  source TEXT NOT NULL,
+  clicks INTEGER NOT NULL,
+  wins INTEGER NOT NULL,
+  spins INTEGER NOT NULL,
+  PRIMARY KEY (username, source)
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS cat_album (
   username TEXT NOT NULL COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE,
   cat INTEGER NOT NULL,

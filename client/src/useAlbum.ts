@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import catalog from "../../server/catalog.json";
+import { useAchievements } from "./achievements";
 
 type Entry = { first: number; count: number; unread: boolean };
 type Album = Array<Entry | null>;
@@ -34,6 +35,8 @@ async function requestAlbum(owner: string, change: { action: "load"; guest: Albu
 
 export function useAlbum(matched: boolean, pair: number) {
   const [entries, setEntries] = useState(loadGuest);
+  const achievements = useAchievements(entries.reduce((n, e) => n + (e?.count ?? 0), 0));
+  const { sync, reset, flush } = achievements;
   const [username, setUsername] = useState<string | null>(null);
   const [isAdmin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -56,12 +59,16 @@ export function useAlbum(matched: boolean, pair: number) {
       setUsername(session.username);
       setAdmin(session.isAdmin === true);
       if (session.username) {
-        const saved = await requestAlbum(session.username, { action: "load", guest: guest.current });
+        const [saved] = await Promise.all([
+          requestAlbum(session.username, { action: "load", guest: guest.current }),
+          sync(session.username),
+        ]);
         if (current !== revision.current) return;
         guest.current = empty();
         clearGuest();
         setEntries(saved);
       } else {
+        await sync(null);
         setEntries(guest.current);
       }
       setError("");
@@ -70,7 +77,7 @@ export function useAlbum(matched: boolean, pair: number) {
     } finally {
       if (current === revision.current) setBusy(false);
     }
-  }, []);
+  }, [sync]);
 
   useEffect(() => {
     void refresh();
@@ -114,12 +121,13 @@ export function useAlbum(matched: boolean, pair: number) {
   async function logout() {
     setBusy(true);
     try {
-      await pending.current;
+      await Promise.all([pending.current, flush()]);
       const response = await fetch("/api/auth/logout", {
         method: "POST", headers: { "Content-Type": "application/json" },
       });
       if (!response.ok) throw new Error();
       ++revision.current;
+      reset();
       clearGuest();
       guest.current = empty();
       setEntries(guest.current);
@@ -165,5 +173,5 @@ export function useAlbum(matched: boolean, pair: number) {
     if (entries[index]?.unread) change("read", index);
   }
   return { entries, markRead, count: entries.filter(Boolean).length, fresh: entries.findIndex(e => e?.unread),
-    username, isAdmin, busy, error, login, logout };
+    username, isAdmin, busy, error, login, logout, achievements };
 }

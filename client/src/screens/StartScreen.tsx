@@ -1,6 +1,7 @@
 import { useScreenBack } from "../useScreenBack";
 import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
+import { AchievementScreen, Trophy } from "./AchievementScreen";
 import type { useAlbum } from "../useAlbum";
 import { AlbumButton, AlbumScreen } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
@@ -22,7 +23,7 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, setScreen] = useState<"home" | "album" | "account" | "lunch">("home");
+  const [screen, setScreen] = useState<"home" | "album" | "account" | "lunch" | "achievements">("home");
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
   const logoutDialog = useRef<HTMLDialogElement>(null);
@@ -61,6 +62,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       onStart={onStart} onHome={() => setDismissed(true)} joining={joining} />;
   }
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
+  if (screen === "achievements") return <AchievementScreen album={album} home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
     start={() => { setScreen("home"); onStart(); }} />;
@@ -73,9 +75,14 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <CatPair onPlay={played} />
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
-      <button className="lunch-open" disabled={joining || busy} onClick={() => setScreen("lunch")}>
-        <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 뭐 먹지? 룰렛<span aria-hidden="true">›</span>
-      </button>
+      <div className="home-links">
+        <button className="lunch-open" disabled={joining || busy} onClick={() => setScreen("lunch")}>
+          <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 뭐 먹지? 룰렛<span aria-hidden="true">›</span>
+        </button>
+        <button className="achieve-open" disabled={joining || busy} onClick={() => setScreen("achievements")}>
+          <Trophy />업적
+        </button>
+      </div>
     </div>
     <button className="primary" onClick={onStart} disabled={joining || busy}>
       {joining ? <>연결 중<InlineDots /></> : "랜덤으로 연결하기　→"}

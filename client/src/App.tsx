@@ -1,8 +1,9 @@
 import catalog from "../../server/catalog.json";
 import { useAlbum } from "./useAlbum";
+import { TrackAchievement } from "./achievements";
 import { AlbumScreen } from "./screens/AlbumScreen";
 import { CatProvider, randomPair } from "./Cats";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChatScreen } from "./screens/ChatScreen";
 import { StartScreen, Result } from "./screens/StartScreen";
 import { WaitingScreen } from "./screens/WaitingScreen";
@@ -48,13 +49,29 @@ export function App() {
     return inRoom && index >= 0 ? index : pair;
   }
   const current = catIndex(chat.partnerNickname);
+  const exchanged = chat.messages.some(m => m.sender === "me") &&
+    chat.messages.some(m => m.sender === "partner");
+  const album = useAlbum(exchanged && inRoom, current);
+  const { track, badge } = album.achievements;
+  const lastWin = useRef("");
+  useEffect(() => {
+    const game = chat.game;
+    if (game.phase !== "over" || !("winner" in game) || game.winner !== game.mine) return;
+    const id = chat.startedAt + ":" + game.revision;
+    if (lastWin.current === id) return;
+    lastWin.current = id;
+    track("wins");
+  }, [chat.game, chat.startedAt, track]);
   function newPair() {
     const next = randomPair(pair);
     setPair(next);
     return next;
   }
   return <CatProvider pair={current} caller={catIndex(chat.myNickname)}>
-    <ChatFlow chat={chat} pair={current} finished={finished} setFinished={setFinished} onNewPair={newPair} />
+    <TrackAchievement.Provider value={track}>
+      <ChatFlow chat={chat} album={album} exchanged={exchanged} pair={current} finished={finished} setFinished={setFinished} onNewPair={newPair} />
+      {badge && <div className="achievement-toast" role="status">★ {badge}</div>}
+    </TrackAchievement.Provider>
   </CatProvider>;
 }
 
@@ -103,7 +120,8 @@ function useMatchTransition(status: ReturnType<typeof useChat>["status"]) {
   }, [status]);
 }
 
-function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
+function ChatFlow({ chat, album, exchanged, pair, finished, setFinished, onNewPair }: {
+  album: ReturnType<typeof useAlbum>; exchanged: boolean;
   chat: ReturnType<typeof useChat>; pair: number; finished: boolean;
   setFinished: (value: boolean) => void; onNewPair: () => number;
 }) {
@@ -111,9 +129,6 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
   // 서버의 waiting 응답을 기다리는 동안에도 대기 화면을 유지한다.
   const screen = chat.joining ? "waiting" : chat.status;
   useMatchTransition(screen);
-  const exchanged = chat.messages.some(m => m.sender === "me") &&
-    chat.messages.some(m => m.sender === "partner");
-  const album = useAlbum(exchanged && (screen === "chatting" || screen === "ended" || finished), pair);
   const [showCard, setShowCard] = useState(false);
 
   function rematch() {

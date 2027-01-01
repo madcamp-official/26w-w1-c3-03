@@ -2,6 +2,7 @@ import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { serveAdmin, updateAdmin } from "./admin.mjs";
 import { syncAlbum } from "./album.mjs";
+import { syncAchievements } from "./achievements.mjs";
 
 const derive = promisify(scrypt);
 const hash = token => createHash("sha256").update(token).digest("hex");
@@ -68,6 +69,11 @@ export function withAuth(db, fallback, getActivity) {
         if (action === "album") {
           if (!session) return fail(401, "로그인이 필요해요.");
           if (body?.owner !== session.username) return fail(409, "로그인 계정이 변경됐어요.");
+          if (body.action === "achievements") {
+            const counts = syncAchievements(db, session.username, body.progress);
+            if (!counts) return fail(400, "업적 정보를 확인해 주세요.");
+            return send(200, counts);
+          }
           const entries = syncAlbum(db, session.username, body);
           if (!entries) return fail(400, "도감 정보를 확인해 주세요.");
           return send(200, { entries });
