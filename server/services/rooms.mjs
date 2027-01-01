@@ -43,6 +43,7 @@ export function createRoom(firstSocket, secondSocket, context) {
   sockets.forEach((socket, index) => {
     socket.emit("matched", {
       startedAt: room.startedAt,
+      topicOffset: room.conversation.topicOffset,
       myNickname: room.participants[index].nickname,
       partnerNickname: room.participants[1 - index].nickname,
     });

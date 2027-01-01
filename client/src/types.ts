@@ -23,6 +23,7 @@ export type Topic = { revision: number };
 
 export type MatchInfo = {
   startedAt: number;
+  topicOffset: number;
   myNickname: string;
   partnerNickname: string;
 };

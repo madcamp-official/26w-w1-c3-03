@@ -217,7 +217,7 @@ erDiagram
 | 클라이언트 → 서버 | `send_message` | `{ text }` | 메시지를 보낸다. |
 | 클라이언트 → 서버 | `leave_room` | 없음 | 대화방에서 나간다. |
 | 서버 → 클라이언트 | `waiting` | 없음 | 대기열에 등록됐다. |
-| 서버 → 클라이언트 | `matched` | `{ myNickname, partnerNickname, startedAt }` | 방 생성 시각(ms)부터 2분을 센다. |
+| 서버 → 클라이언트 | `matched` | `{ myNickname, partnerNickname, startedAt, topicOffset }` | 매칭마다 첫 추천 주제 번호를 무작위로 뽑아 두 사람에게 전달한다. 방 생성 시각(ms)부터 2분을 센다. |
 | 클라이언트 → 서버 | `change_topic` | `{ revision }` | 누구나 현재 버전(초깃값 0)으로 다른 주제를 요청할 수 있다. |
 | 서버 → 클라이언트 | `topic_changed` | `{ revision }` | 두 사람에게 새 버전을 전달한다. 추천 주제는 목록 순서대로 순환한다. |
 | 양방향 | `typing` | boolean | 입력 여부만 상대에게 전달한다. 초안은 전송하지 않는다. |

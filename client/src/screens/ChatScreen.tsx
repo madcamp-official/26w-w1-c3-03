@@ -212,7 +212,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     {!gaming && <section className="topic" aria-label="추천 대화 주제">
       <div aria-live="polite" aria-atomic="true">
         <small><img src="/cats/paw.svg" alt="" />추천 주제</small>
-        <strong key={topic.revision}>{topics[topic.revision % topics.length]}</strong>
+        <strong key={topic.revision}>{topics[(chat.topicOffset + topic.revision) % topics.length]}</strong>
       </div>
       <button onClick={changeTopic}>다른 주제</button>
     </section>}

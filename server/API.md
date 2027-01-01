@@ -72,7 +72,7 @@ const socket = io({
 | 클라이언트 → 서버 | `send_message` | `{ text: string }` | 현재 방에 메시지 전송 |
 | 클라이언트 → 서버 | `leave_room` | 없음 | 현재 방 종료 |
 | 서버 → 클라이언트 | `waiting` | 없음 | 대기 등록 완료 |
-| 서버 → 클라이언트 | `matched` | `{ myNickname: string, partnerNickname: string }` | 매칭 완료 |
+| 서버 → 클라이언트 | `matched` | `{ myNickname: string, partnerNickname: string, startedAt: number, topicOffset: number }` | 매칭 완료 |
 | 서버 → 클라이언트 | `new_message` | `{ sender: "me" 또는 "partner", text: string, sentAt: number }` | 메시지 수신 |
 | 서버 → 클라이언트 | `room_expired` | 종료 시각(ms) | 대국 시간을 제외한 120초가 지나면 양쪽 대화를 종료하고 재매칭을 허용한다. |
 | 서버 → 클라이언트 | `partner_left` | 없음 | 상대 퇴장 또는 연결 해제 |
@@ -131,6 +131,8 @@ socket.on("matched", ({ myNickname, partnerNickname }) => {
 // B가 수신
 { myNickname: "느긋한 고래", partnerNickname: "졸린 수달" }
 ```
+
+위 예시에서는 별명만 표시했다. 서버는 방마다 첫 추천 주제의 인덱스(`topicOffset`)를 무작위로 뽑아 두 사람에게 같은 값으로 보낸다. 주제를 바꾸면 `(topicOffset + revision) % topics.length` 순서로 표시한다.
 
 별명 값은 예시이며 서버에서 매번 선택한다. 응답에는 방 ID나 연결 ID를 포함하지 않는다.
 

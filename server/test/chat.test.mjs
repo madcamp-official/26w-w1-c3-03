@@ -1,3 +1,4 @@
+import catalog from "../catalog.json" with { type: "json" };
 import assert from "node:assert/strict";
 import { once } from "node:events";
 import { test } from "node:test";
@@ -59,6 +60,7 @@ test("waiting 다음에 matched를 보내고 서로 다른 별명으로 두 명�
   assert.equal(typeof firstInfo.myNickname, "string");
   assert.deepEqual(secondInfo, {
     startedAt: firstInfo.startedAt,
+    topicOffset: firstInfo.topicOffset,
     myNickname: firstInfo.partnerNickname,
     partnerNickname: firstInfo.myNickname,
   });
@@ -300,6 +302,9 @@ test("시작 시각과 추천 주제를 공유하고 메시지와 무관하게 �
   const { app, clients: [a, b] } = await setup(t, 2);
   const [first, second] = await matchPair(app, a, b);
   assert.equal(first.startedAt, second.startedAt);
+  assert.equal(first.topicOffset, second.topicOffset);
+  assert.ok(Number.isInteger(first.topicOffset));
+  assert.ok(first.topicOffset >= 0 && first.topicOffset < catalog.topics.length);
   assert.ok(Number.isFinite(first.startedAt));
   const left = recordEvents(a, "topic_changed");
   const right = recordEvents(b, "topic_changed");

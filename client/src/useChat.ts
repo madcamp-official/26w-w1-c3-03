@@ -28,6 +28,7 @@ export function useChat() {
   const [timedOut, setTimedOut] = useState(false);
   const [match, setMatch] = useState<MatchInfo>({
     startedAt: 0,
+    topicOffset: 0,
     myNickname: "",
     partnerNickname: "",
   });

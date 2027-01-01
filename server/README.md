@@ -122,7 +122,7 @@ node --watch server/index.mjs
 | 클라이언트 → 서버 | send_message | `{ text }` |
 | 클라이언트 → 서버 | leave_room | 없음 |
 | 서버 → 클라이언트 | waiting | 없음 |
-| 서버 → 클라이언트 | matched | `{ myNickname, partnerNickname }` |
+| 서버 → 클라이언트 | matched | `{ myNickname, partnerNickname, startedAt, topicOffset }` |
 | 서버 → 클라이언트 | new_message | `{ sender: "me" 또는 "partner", text, sentAt }` |
 | 서버 → 클라이언트 | partner_left | 없음 |
 

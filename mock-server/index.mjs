@@ -49,6 +49,7 @@ io.on("connection", (socket) => {
       });
       socket.emit("matched", {
         startedAt,
+        topicOffset: conversation.topicOffset,
         myNickname: mine,
         partnerNickname: names[matchIndex++ % names.length],
       });
