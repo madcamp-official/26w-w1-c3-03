@@ -18,7 +18,7 @@ const QUESTIONS = [
   ["투명 인간", "순간 이동"],
 ];
 
-// 둘이 동시에 고르는 밸런스 게임. 참가자는 0과 1이다.
+// 둘이 동시에 고르는 텔레파시 게임. 참가자는 0과 1이다.
 export function createBalance() {
   let deck = [];
 

@@ -4,16 +4,16 @@ import type { BalanceGame, Game, GameKind } from "../types";
 import type { useChat } from "../useChat";
 import "./game.css";
 
-const names = { tic: "틱택토", gomoku: "오목", balance: "밸런스 게임" };
+const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임" };
 const choices: { kind: GameKind; rule: string }[] = [
   { kind: "tic", rule: "같은 표시 세 개를 이으면 승리!" },
   { kind: "gomoku", rule: "바둑돌 다섯 개를 이으면 승리!" },
-  { kind: "balance", rule: "짜장 vs 짬뽕, 우린 얼마나 통할까?" },
+  { kind: "balance", rule: "짜장 vs 짬뽕, 같은 걸 고르면 성공!" },
 ];
 const rules = {
   tic: "가로, 세로, 대각선으로 세 칸을 이어요.",
   gomoku: "가로, 세로, 대각선으로 돌 다섯 개를 이어요.",
-  balance: "다섯 문제를 동시에 고르고 비교해요.",
+  balance: "다섯 문제에서 서로 같은 걸 골라 봐요.",
 };
 const marks = ["", "X", "O"];
 const stones = ["", "흑돌", "백돌"];
@@ -44,12 +44,12 @@ function Balance({ game, chat, showMenu }: {
   const over = game.phase === "over";
   const open = myPick !== null && partnerPick !== null;
   const title = over ? answered ? `${answered}개 중 ${matches}개 통했다냥!` : "다음에 또 하자냥!"
-    : open ? myPick === partnerPick ? "통했다냥!" : "서로 다르다냥!"
-    : myPick === null ? "하나만 골라냥!" : "두근두근하다냥!";
+    : open ? myPick === partnerPick ? "통했다냥!" : "안 통했다냥!"
+    : myPick === null ? "마음을 읽어라냥!" : "두근두근하다냥!";
   const hint = over ? answered ? "한 판 더 하면 새 문제가 나와요." : "아직 함께 고른 문제가 없어요."
     : open ? "지금까지 " + matches + "개 통했어요."
     : myPick !== null ? partnerNickname + "의 선택을 기다려요."
-    : partnerPicked ? partnerNickname + "는 벌써 골랐어요." : "둘 다 고르면 결과가 나와요.";
+    : partnerPicked ? partnerNickname + "님은 벌써 골랐어요." : partnerNickname + "님은 뭘 고를까요?";
   return <section className="game-panel match-board">
     <div className="game-title"><p className="pen">{names.balance}　/　{over ? "결과" : round + " / " + rounds}</p><h2 role="status">{title}</h2></div>
     {!over && <div className="balance-options" role="group" aria-label="선택지">
