@@ -150,6 +150,10 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     setMenu(undefined);
     setGaming(false);
   }
+  function openGame() {
+    setMenu(game.phase === "over" ? game.revision : undefined);
+    setGaming(true);
+  }
   const [introTaps, setIntroTaps] = useState(0);
   const [text, setText] = useState("");
   const [sendingGreeting, setSendingGreeting] = useState(false);
@@ -343,7 +347,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       <strong role="status">{names[game.kind]} 초대<small>{taglines[game.kind]}</small></strong>
       <button onClick={() => play({ action: "cancel" })}>다음에</button>
       <button onClick={() => { play({ action: "accept" }); setGaming(true); }}>같이 하기</button>
-    </div> : <button className="game-notice" onClick={() => setGaming(true)}>
+    </div> : <button className="game-notice" onClick={openGame}>
       <span aria-live="polite">{gameLabel(chat.game)}</span><span>열기　›</span>
     </button>)}
 
@@ -400,7 +404,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       {canReact && <button type="button" ref={reactionToggle} className="reaction-toggle" aria-disabled={cooling} aria-label="빠른 반응"
         aria-expanded={pickerOpen} aria-controls={pickerOpen ? "reaction-picker" : undefined}
         onMouseDown={e => e.preventDefault()} onClick={() => !cooling && setPicking(!pickerOpen)}><ReactionIcon /></button>}
-      {!gaming && !gameNotice && <button type="button" className="game-open" onClick={() => { setMenu(game.revision); setGaming(true); }}>게임</button>}
+      {!gaming && <button type="button" className="game-open" onClick={openGame}>게임</button>}
       <textarea ref={input} onFocus={() => { if (gaming && !inlineChat) expand(true); }} rows={1} enterKeyHint="send" aria-label="메시지" placeholder="메시지를 적어 주세요" value={text}
         onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
         onKeyDown={e => {
