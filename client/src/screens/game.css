@@ -108,7 +108,10 @@
 .last.p2 .stone::after { background: #cf5024; }
 @container (height < 760px) {
   .game-panel { padding-block: 7px; gap: 6px; }
-  .game-title { display: flex; align-items: center; gap: 12px; }
+  .game-title {
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+    gap: 2px 12px; max-width: 100%; word-break: keep-all;
+  }
   .game-panel h2 { font-size: 23px; }
   .game-panel .pen, .match-board > p { font-size: 17px; }
   .game-panel.lobby .pair { width: min(43cqw,20cqh); }
