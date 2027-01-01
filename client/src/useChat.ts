@@ -8,6 +8,11 @@ import {
   type Topic,
 } from "./types";
 
+// ChatScreen의 타이머 표시(CHAT_SECONDS)와 같은 시간이어야 한다.
+const CHAT_DURATION = 120_000;
+// 상대의 타이머가 조금 먼저 끝나 partner_left가 와도 시간 종료로 본다.
+const TIMEOUT_TOLERANCE = 2_000;
+
 const initialTopic: Topic = { round: 0, choice: 0, start: 0, revision: 0 };
 
 export function useChat() {
@@ -18,6 +23,7 @@ export function useChat() {
   const [topics, setTopics] = useState([initialTopic]);
   const [typing, setTyping] = useState(false);
   const [endedAt, setEndedAt] = useState(0);
+  const [timedOut, setTimedOut] = useState(false);
   const [match, setMatch] = useState<MatchInfo>({
     startedAt: 0,
     myNickname: "",
@@ -27,6 +33,7 @@ export function useChat() {
   // 이벤트가 연달아 오면 렌더링 전에 다음 이벤트가 처리될 수 있다.
   // 그래서 최신 값은 ref에서 읽고, 화면에는 state로 보여준다.
   const statusRef = useRef<Status>("home");
+  const startedAtRef = useRef(0);
   const preference = useRef(0);
   const joiningRef = useRef(false); // 시작을 누른 뒤 waiting을 받을 때까지 true
 
@@ -70,7 +77,10 @@ export function useChat() {
         if (joiningRef.current) socket.emit("join_queue", { cat: preference.current });
         return;
       }
-      setMatch(data);
+      // 휴대폰 시계가 서버와 다르면 대화가 일찍 끝날 수 있어 받은 시각부터 센다.
+      startedAtRef.current = Date.now();
+      setMatch({ ...data, startedAt: startedAtRef.current });
+      setTimedOut(false);
       setTopics([initialTopic]);
       onTyping(false);
       setMessages([]);
@@ -85,7 +95,13 @@ export function useChat() {
 
     function onPartnerLeft() {
       if (statusRef.current !== "chatting") return;
-      setEndedAt(Date.now());
+      const end = startedAtRef.current + CHAT_DURATION;
+      if (Date.now() >= end - TIMEOUT_TOLERANCE) {
+        setTimedOut(true);
+        setEndedAt(end);
+      } else {
+        setEndedAt(Date.now());
+      }
       changeStatus("ended");
     }
 
@@ -125,6 +141,33 @@ export function useChat() {
       socket.disconnect();
     };
   }, []);
+
+  // 2분이 지나면 방에서 나가고 대화를 끝낸다.
+  useEffect(() => {
+    if (status !== "chatting") return;
+    const end = match.startedAt + CHAT_DURATION;
+    let timeout: number;
+    // 탭이 숨겨져 타이머가 늦게 실행돼도 실제 경과 시간으로 확인한다.
+    function check() {
+      window.clearTimeout(timeout);
+      if (statusRef.current !== "chatting") return;
+      const remaining = end - Date.now();
+      if (remaining > 0) {
+        timeout = window.setTimeout(check, remaining);
+        return;
+      }
+      socket.emit("leave_room");
+      setTimedOut(true);
+      setEndedAt(end);
+      changeStatus("ended");
+    }
+    check();
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [status, match.startedAt]);
 
   // "대화 시작"과 "새 상대 찾기"가 함께 쓴다.
   function start(cat: number) {
@@ -177,6 +220,7 @@ export function useChat() {
     messages,
     ...match,
     endedAt,
+    timedOut,
     typing,
     topics,
     changeTopic: (next: boolean) => socket.emit("change_topic", {
