@@ -69,7 +69,11 @@ io.on("connection", (socket) => {
 
   socket.on("game_action", request => {
     if (!play(0, request)) return;
-    const { phase, turn, revision, board } = game.view(1);
+    const { kind, phase, turn, revision, board, myPick } = game.view(1);
+    if (kind === "balance" && phase === "play") {
+      if (myPick === null) later(() => play(1, { revision, action: "pick", at: Math.round(Math.random()) }), REPLY_DELAY);
+      return;
+    }
     if (phase !== "invite" && !(phase === "play" && turn === 2)) return;
     later(() => {
       const at = board?.findIndex(cell => !cell);

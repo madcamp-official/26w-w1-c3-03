@@ -1,6 +1,9 @@
+import { createBalance } from "./balance.mjs";
+
 // 한 채팅방에서 두 참가자의 순서는 바뀌지 않는다. 소켓 ID는 게임에 노출하지 않는다.
 export function createGame() {
   let state = { revision: 0, phase: "idle" };
+  const balance = createBalance();
 
   function update(player, request) {
     if (request?.revision !== state.revision) return false;
@@ -9,7 +12,7 @@ export function createGame() {
     switch (request.action) {
       case "invite":
         if (phase !== "idle" && phase !== "over") return false;
-        if (!["tic", "gomoku"].includes(request.kind)) return false;
+        if (!["tic", "gomoku", "balance"].includes(request.kind)) return false;
         state = { phase: "invite", kind: request.kind, host: player, revision: next };
         break;
       case "cancel":
@@ -18,15 +21,32 @@ export function createGame() {
         break;
       case "accept":
         if (phase !== "invite" || player === host) return false;
+        if (kind === "balance") {
+          state = { ...state, ...balance.start(), phase: "play", revision: next };
+          break;
+        }
         state = { ...state, phase: "play", turn: 1, board: Array(kind === "tic" ? 9 : 225).fill(0), revision: next };
         break;
       case "resign":
         if (phase !== "play") return false;
+        if (kind === "balance") {
+          state = { ...state, phase: "over", revision: next }; // 승패 없이 그만둔다.
+          break;
+        }
         state = { ...state, phase: "over", winner: player === host ? 2 : 1, reason: "resign", revision: next };
         break;
+      case "pick":
+        // 둘이 동시에 골라도 모두 반영되도록 한 문제 안에서는 버전을 올리지 않는다.
+        return phase === "play" && kind === "balance" && balance.pick(state, player, request.at);
+      case "next": {
+        const result = phase === "play" && kind === "balance" && balance.next(state);
+        if (!result) return false;
+        state = { ...state, ...result, revision: next };
+        break;
+      }
       case "move": {
         const at = request.at;
-        if (phase !== "play" || turn !== (player === host ? 1 : 2)
+        if (phase !== "play" || kind === "balance" || turn !== (player === host ? 1 : 2)
           || !Number.isInteger(at) || board[at] !== 0) return false;
         board[at] = turn;
         const line = winningLine(board, at, kind === "tic" ? 3 : 15);
@@ -42,7 +62,7 @@ export function createGame() {
   }
 
   function view(player) {
-    const { host, ...game } = state;
+    const { host, ...game } = state.picks ? balance.view(state, player) : state;
     return host === undefined ? game : { ...game, mine: player === host ? 1 : 2 };
   }
   return { update, view };

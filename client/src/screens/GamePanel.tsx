@@ -1,10 +1,20 @@
 import { useState } from "react";
 import { CatPair } from "../Cats";
-import type { Game, GameKind } from "../types";
+import type { BalanceGame, Game, GameKind } from "../types";
 import type { useChat } from "../useChat";
 import "./game.css";
 
-const names = { tic: "틱택토", gomoku: "오목" };
+const names = { tic: "틱택토", gomoku: "오목", balance: "밸런스 게임" };
+const choices: { kind: GameKind; rule: string }[] = [
+  { kind: "tic", rule: "같은 표시 세 개를 이으면 승리!" },
+  { kind: "gomoku", rule: "바둑돌 다섯 개를 이으면 승리!" },
+  { kind: "balance", rule: "짜장 vs 짬뽕, 우린 얼마나 통할까?" },
+];
+const rules = {
+  tic: "가로, 세로, 대각선으로 세 칸을 이어요.",
+  gomoku: "가로, 세로, 대각선으로 돌 다섯 개를 이어요.",
+  balance: "다섯 문제를 동시에 고르고 비교해요.",
+};
 const marks = ["", "X", "O"];
 const stones = ["", "흑돌", "백돌"];
 
@@ -13,14 +23,54 @@ export function gameLabel(game: Game) {
   const name = names[game.kind];
   if (game.phase === "invite") return name + (game.mine === 1 ? " · 응답 대기" : " 초대 도착");
   if (game.phase === "over") return name + " · 결과";
+  if (game.kind === "balance") return name + (game.myPick === null ? " · 골라 주세요"
+    : game.partnerPicked ? " · 결과 공개" : " · 상대 기다리는 중");
   return name + (game.turn === game.mine ? " · 내 차례" : " · 상대 차례");
 }
 
 function Preview({ kind }: { kind: GameKind }) {
+  if (kind === "balance") return <span aria-hidden="true" className="game-preview balance">VS</span>;
   return <span aria-hidden="true" className={"game-preview " + kind}>
     {(kind === "tic" ? [1,2,2,1] : [1,2,0,0,1,0,2,0,1]).map((v,i) =>
       <span key={i} className={"piece p" + v}>{kind === "tic" && marks[v]}</span>)}
   </span>;
+}
+
+function Balance({ game, chat, showMenu }: {
+  game: BalanceGame; chat: Props["chat"]; showMenu: () => void;
+}) {
+  const { options, round, rounds, answered, matches, myPick, partnerPicked, partnerPick } = game;
+  const { play, partnerNickname } = chat;
+  const over = game.phase === "over";
+  const open = myPick !== null && partnerPick !== null;
+  const title = over ? answered ? `${answered}개 중 ${matches}개 통했다냥!` : "다음에 또 하자냥!"
+    : open ? myPick === partnerPick ? "통했다냥!" : "서로 다르다냥!"
+    : myPick === null ? "하나만 골라냥!" : "두근두근하다냥!";
+  const hint = over ? answered ? "한 판 더 하면 새 문제가 나와요." : "아직 함께 고른 문제가 없어요."
+    : open ? "지금까지 " + matches + "개 통했어요."
+    : myPick !== null ? partnerNickname + "의 선택을 기다려요."
+    : partnerPicked ? partnerNickname + "는 벌써 골랐어요." : "둘 다 고르면 결과가 나와요.";
+  return <section className="game-panel match-board">
+    <div className="game-title"><p className="pen">{names.balance}　/　{over ? "결과" : round + " / " + rounds}</p><h2 role="status">{title}</h2></div>
+    {!over && <div className="balance-options" role="group" aria-label="선택지">
+      {options.map((option, i) => <button key={option} disabled={myPick !== null} aria-pressed={myPick === i}
+        onClick={() => play({ action: "pick", at: i })}>
+        {option}
+        {open && <small>{[myPick === i && "나", partnerPick === i && partnerNickname].filter(Boolean).join(" · ")}</small>}
+      </button>)}
+    </div>}
+    {over && <CatPair />}
+    <p role="status">{hint}</p>
+    <div className="game-actions">
+      {over ? <>
+        <button onClick={showMenu}>게임 선택</button>
+        <button onClick={() => play({ action: "invite", kind: "balance" })}>한 판 더</button>
+      </> : <>
+        <button onClick={() => play({ action: "resign" })}>그만하기</button>
+        <button disabled={!open} onClick={() => play({ action: "next" })}>{round === rounds ? "결과 보기" : "다음 문제"}</button>
+      </>}
+    </div>
+  </section>;
 }
 
 type Props = { chat: ReturnType<typeof useChat>; close: () => void };
@@ -35,10 +85,10 @@ export function GamePanel({ chat, close }: Props) {
     <div><p className="pen">{partnerNickname}님과 함께</p><h2>뭐 하고 놀까냥?</h2></div>
     <CatPair />
     <div className="game-choices">
-      {(["tic", "gomoku"] as const).map(kind =>
+      {choices.map(({ kind, rule }) =>
         <button key={kind} onClick={() => play({ action: "invite", kind })}>
           <Preview kind={kind} />
-          <span><b>{names[kind]}</b>{kind === "tic" ? "같은 표시 세 개를 이으면 승리!" : "바둑돌 다섯 개를 이으면 승리!"}</span>
+          <span><b>{names[kind]}</b>{rule}</span>
         </button>)}
     </div>
     <small role="status">{game.phase === "idle" && game.reason
@@ -46,7 +96,6 @@ export function GamePanel({ chat, close }: Props) {
       : "게임을 고르면 " + partnerNickname + "에게 초대를 보내요."}</small>
   </section>;
 
-  const tic = game.kind === "tic";
   const name = names[game.kind];
   if (game.phase === "invite") {
     const sent = game.mine === 1;
@@ -55,7 +104,7 @@ export function GamePanel({ chat, close }: Props) {
         <h2>{sent ? "답을 기다리고 있어요" : name + " 한 판 할래?"}</h2></div>
       <CatPair />
       <div className="game-ticket"><Preview kind={game.kind} /><b>{name}</b>
-        가로, 세로, 대각선으로 {tic ? "세 칸" : "돌 다섯 개"}을 이어요.</div>
+        {rules[game.kind]}</div>
       <div className="game-actions">
         <button onClick={() => { play({ action: "cancel" }); close(); }}>{sent ? "초대 취소" : "다음에 할래"}</button>
         <button onClick={() => sent ? close() : play({ action: "accept" })}>{sent ? "채팅으로" : "같이 하기"}</button>
@@ -63,6 +112,9 @@ export function GamePanel({ chat, close }: Props) {
     </section>;
   }
 
+  if (game.kind === "balance") return <Balance game={game} chat={chat} showMenu={() => showMenu(true)} />;
+
+  const tic = game.kind === "tic";
   const over = game.phase === "over";
   const mine = game.mine;
   const turn = !over && game.turn === mine;

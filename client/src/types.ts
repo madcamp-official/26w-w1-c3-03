@@ -28,18 +28,26 @@ export type MatchInfo = {
 };
 
 // 이벤트 이름이나 형식을 바꾸려면 세 명이 먼저 합의한다. (CLAUDE.md의 이벤트 명세)
-export type GameKind = "tic" | "gomoku";
+export type BoardKind = "tic" | "gomoku";
+export type GameKind = BoardKind | "balance";
 export type GameAction = { action: "invite"; kind: GameKind }
-  | { action: "move"; at: number }
-  | { action: "accept" | "cancel" | "resign" };
+  | { action: "move" | "pick"; at: number }
+  | { action: "accept" | "cancel" | "resign" | "next" };
 export type Game = { revision: number } & (
   { phase: "idle"; reason?: "cancel" | "decline" } |
-  { kind: GameKind; mine: 1 | 2 } & (
-    { phase: "invite" } |
-    { phase: "play" | "over"; board: number[]; turn: number; last?: number;
-      winner?: number; line?: number[]; reason?: "resign" }
+  { mine: 1 | 2 } & (
+    { phase: "invite"; kind: GameKind } |
+    { phase: "play" | "over"; kind: BoardKind; board: number[]; turn: number; last?: number;
+      winner?: number; line?: number[]; reason?: "resign" } |
+    BalanceGame
   )
 );
+// partnerPick은 둘 다 고르기 전까지 null이다.
+export type BalanceGame = {
+  phase: "play" | "over"; kind: "balance"; options: [string, string];
+  round: number; rounds: number; answered: number; matches: number;
+  myPick: number | null; partnerPicked: boolean; partnerPick: number | null;
+};
 
 export type ClientToServerEvents = {
   game_action: (request: GameAction & { revision: number }) => void;

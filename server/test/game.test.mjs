@@ -140,3 +140,64 @@ test("틱택토 무승부 후 초대 거절 및 취소", () => {
   assert.ok(act(1, "cancel"));
   assert.equal(game.view(0).reason, "cancel");
 });
+
+test("밸런스 게임은 둘 다 고른 뒤에만 공개하고 다섯 문제 뒤에 끝난다", () => {
+  const { game, act } = start("balance");
+  const seen = new Set();
+  for (let round = 1; round <= 5; round++) {
+    const { revision, options } = game.view(0);
+    seen.add(options.join());
+    assert.equal(game.view(0).round, round);
+    for (const at of [-1,2,0.5,"0",null,undefined]) assert.equal(act(0, "pick", at), false);
+    assert.equal(act(0, "next"), false);
+    assert.equal(act(0, "move", 0), false);
+    // 상대가 먼저 골라도 같은 버전으로 보낸 선택을 받는다.
+    assert.ok(game.update(0, { action: "pick", at: 1, revision }));
+    assert.equal(act(0, "pick", 0), false);
+    const hidden = game.view(1);
+    assert.equal(hidden.partnerPicked, true);
+    assert.equal(hidden.partnerPick, null);
+    assert.equal("picks" in hidden, false);
+    assert.ok(game.update(1, { action: "pick", at: round % 2, revision }));
+    assert.equal(game.view(0).partnerPick, round % 2);
+    assert.equal(game.view(1).partnerPick, 1);
+    // 둘이 함께 다음을 눌러도 한 문제만 넘어간다.
+    assert.ok(game.update(1, { action: "next", revision }));
+    assert.equal(game.update(0, { action: "next", revision }), false);
+  }
+  const result = game.view(0);
+  assert.equal(result.phase, "over");
+  assert.equal(result.answered, 5);
+  assert.equal(result.matches, 3);
+  assert.equal(seen.size, 5);
+
+  // 다른 게임으로 바꾸면 이전 게임의 값이 남지 않는다.
+  assert.ok(game.update(1, { action: "invite", kind: "tic", revision: result.revision }));
+  assert.deepEqual(game.view(0), { phase: "invite", kind: "tic", mine: 2, revision: result.revision + 1 });
+  assert.ok(act(0, "accept"));
+  assert.equal(act(1, "pick", 0), false);
+  assert.ok(act(1, "move", 0));
+});
+
+test("밸런스 게임 중에는 채팅 시계가 멈추고 그만두면 다시 흐른다", { timeout: 10000 }, async t => {
+  const app = await startServer(t);
+  const [a, b] = await Promise.all([connectClient(t, app.url), connectClient(t, app.url)]);
+  await matchPair(app, a, b);
+  const states = recordEvents(b, "game_state");
+  const [room] = app.state.rooms.values();
+  const send = (client, revision, action, at) =>
+    dispatch(app, client, "game_action", { revision, action, kind: "balance", at });
+  await send(a, 0, "invite");
+  await send(b, 1, "accept");
+  assert.equal(room.expiresAt, Infinity);
+  await send(a, 2, "pick", 0);
+  await flushClients(app, a, b);
+  assert.equal(states.at(-1).partnerPicked, true);
+  assert.equal(states.at(-1).partnerPick, null);
+  await send(b, 2, "resign");
+  await flushClients(app, a, b);
+  assert.ok(Number.isFinite(room.expiresAt));
+  assert.equal(states.at(-1).phase, "over");
+  assert.equal(states.at(-1).answered, 0);
+  assert.equal("winner" in states.at(-1), false);
+});
