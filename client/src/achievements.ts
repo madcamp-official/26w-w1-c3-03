@@ -11,7 +11,7 @@ export const goals = {
 export type Goal = keyof typeof goals;
 type Action = Exclude<Goal, "chats">;
 export const secrets = {
-  rebound: ["두 번 넘어져도 다시 한 판!", "한 세션에서 오목·틱택토 2연패 이상 직후 승리하기"],
+  rebound: ["두 번 넘어져도 다시 한 판!", "한 세션에서 승패가 있는 게임 2연패 이상 직후 승리하기"],
   buffet: ["같은 메뉴만 고르지 말고 한 상 차려 봐요.", "한 세션에서 서로 다른 룰렛 결과 5개 뽑기"],
   explore: ["네 친구가 숨어 있어요.", "한 화면에서 업적 아이콘 4개 모두 누르기"],
   rapid: ["고양이에게 장난을 걸어 봐요.", "3초 안에 고양이 10번 누르기"],
@@ -23,7 +23,7 @@ export const secrets = {
 };
 export type Secret = keyof typeof secrets;
 type Title = keyof typeof titles;
-type Event = Action | "loss" | "draw" | "explore" | "night" | "perfect";
+type Event = Action | "loss" | "draw" | "tie" | "explore" | "night" | "perfect";
 type Track = (event: Event, menu?: string) => void;
 
 // Recompute from existing account or guest records so earlier progress counts too.
@@ -35,7 +35,7 @@ function challengeList(counts: Counts & { chats: number }, encounters: number[])
     ["variety", "냥이 25번 누르기 · 대화 5번 · 룰렛 5번 · 게임 2승", hobbies.filter(Boolean).length, 4],
     ["detective", "히든 업적 3개 발견하기", new Set(counts.secrets).size, 3],
     ["club", "고양이 6종을 각각 2번 이상 만나기", encounters.filter(n => n >= 2).length, 6],
-    ["strategist", "틱택토와 오목에서 합계 20승하기", counts.wins, 20],
+    ["strategist", "승패가 있는 게임에서 합계 20승하기", counts.wins, 20],
     ["host", "서로 한마디씩 나눈 대화방 50개 만들기", counts.chats, 50],
     ["gourmet", "룰렛 결과 50번 확인하기", counts.spins, 50],
   ] as const;
@@ -87,7 +87,8 @@ function discover(run: ReturnType<typeof newRun>, event: Event, menu?: string): 
     run.wins++;
     if (rebound) return "rebound";
     if (run.wins >= 3) return "streak";
-  } else if (event === "loss" || event === "draw") {
+  } else if (event === "loss" || event === "draw" || event === "tie") {
+    // 무승부는 연승과 연패를 모두 끊는다. 히든 업적은 틱택토 무승부(draw)만 준다.
     run.wins = 0;
     run.losses = event === "loss" ? run.losses + 1 : 0;
     if (event === "draw") return "draw";
