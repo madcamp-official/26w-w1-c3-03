@@ -5,6 +5,7 @@
 - **2분 채팅:** 고양이 이름을 별명으로 받아 2분 동안 대화한다.
 - **미니게임:** 채팅하면서 틱택토, 오목, 텔레파시 게임을 한다. 게임 중에는 채팅 시간이 멈춘다.
 - **냥이 도감:** 대화를 나눈 상대의 고양이를 모은다. 모두 12종이다.
+- **업적과 칭호:** 대화, 게임, 룰렛 등으로 업적을 달성하고, 얻은 칭호를 다음 상대에게 보여 준다.
 - **메뉴 룰렛:** 점심, 저녁, 술과 안주, KAIST 근처 식당을 골라 준다.
 
 > 프로젝트 초기 이름이 Campfire여서 패키지 이름, DB 파일 이름, 서버 로그에는 `campfire`가 남아 있다.
@@ -95,26 +96,28 @@
 
 | 게임 | 규칙 |
 |---|---|
-| 틱택토 | 3×3 판에서 세 칸을 먼저 이으면 이긴다. 같은 빈칸을 시간 제한 없이 두 번 누르거나 더블 클릭한다. 빈칸을 고른 뒤 아래 버튼으로 확정할 수도 있다. |
-| 오목 | 15×15 판 중앙에 흑이 먼저 둔다. 흑은 정확히 다섯 돌, 백은 다섯 돌 이상을 이으면 이긴다. 흑의 33·44·장목은 빨간 X로 표시해 착수를 막는다. 흑이 동시에 오목을 완성하면 승리가 우선한다. 같은 자리를 두 번 누르거나 "여기에 두기"를 누르면 돌을 놓는다. |
+| 틱택토 | 3×3 판에서 세 칸을 먼저 이으면 이긴다. 같은 빈칸을 빠르게 두 번 누르거나, 빈칸을 고른 뒤 "X 놓기"(또는 "O 놓기")를 눌러 둔다. |
+| 오목 | 15×15 판 중앙에 흑이 먼저 둔다. 흑은 정확히 다섯 돌, 백은 다섯 돌 이상을 이으면 이긴다. 흑의 33·44·장목은 빨간 X로 표시해 착수를 막는다. 흑이 동시에 오목을 완성하면 승리가 우선한다. 같은 자리를 빠르게 두 번 누르거나, 자리를 고른 뒤 "여기에 두기"를 누르면 돌을 놓는다. |
 | 텔레파시 게임 | "짜장 vs 짬뽕" 같은 문제 60개 중 무작위로 나온 다섯 개에서 상대와 같은 것을 고른다. 둘 다 골라야 선택이 공개되고, 마지막에 일치율을 보여 준다. 승패는 없다. |
 
 - 틱택토와 오목은 초대한 사람이 X 또는 흑돌로 먼저 둔다.
 - 게임이 진행되는 동안 채팅 시간이 멈추고, 게임이 끝나면 남은 시간부터 다시 흐른다. 초대 대기 중에는 최대 10초간 시간이 멈춘다. 이후에는 초대가 유지되며 시간이 흐른다. 최종 결과를 보는 동안에도 시간이 흐른다.
 - 게임판 아래 채팅창에서 바로 메시지를 주고받을 수 있고, 채팅창을 펼칠 수도 있다. 게임판을 접고 채팅으로 돌아가도 게임은 계속된다.
-- 입력창 옆 **고양이 버튼**을 누르면 이모지나 "👏 나이스" 같은 짧은 반응을 바로 보낼 수 있다. 내 반응과 상대 반응 모두 대화창에 말풍선으로 남고, DB에는 저장하지 않는다.
-- 게임 결과는 대화창에 카드로 남고, DB에는 저장하지 않는다.
+- 게임판을 연 채 게임 중이거나 결과를 볼 때 입력창 옆 **고양이 버튼**을 누르면 이모지나 "👏 나이스" 같은 짧은 반응 12종을 바로 보낼 수 있다. 내 반응과 상대 반응 모두 대화창에 말풍선으로 남고, DB에는 저장하지 않는다.
+- 게임 결과는 대화창에 카드로 남아 대화 중에 다시 볼 수 있고, DB에는 저장하지 않는다.
 
 ### 부가 기능
 
 | 기능 | 설명 |
 |---|---|
-| 냥이 도감 | 서로 한마디씩 주고받으면 상대의 고양이가 등록된다. 처음 만난 날과 만난 횟수를 볼 수 있다. 로그인하지 않으면 브라우저에, 로그인하면 계정에 저장된다. 로그인할 때 브라우저의 도감을 계정에 합치고, 로그아웃하면 브라우저의 도감을 비운다. |
+| 냥이 도감 | 서로 한마디씩 주고받으면 상대의 고양이가 등록된다. 빠른 반응은 한마디로 치지 않는다. 처음 만난 날과 만난 횟수를 볼 수 있다. 로그인하지 않으면 브라우저에, 로그인하면 계정에 저장된다. 로그인할 때 브라우저의 도감을 계정에 합치고, 로그아웃하면 브라우저의 도감을 비운다. |
+| 업적 | 고양이 누르기, 대화, 게임 승리(틱택토와 오목), 룰렛 네 가지에 각각 3단계 목표가 있다. 힌트만 보고 찾아내는 히든 업적도 7종 있다. 도감처럼 로그인하지 않으면 브라우저에, 로그인하면 계정에 저장된다. |
+| 칭호 | 일반 6종과 히든 업적으로 얻는 7종이 있다. 하나를 장착하면 다음 상대의 대화 화면에서 내 별명 아래에 표시된다. 장착한 칭호는 계정이 아니라 기기에 저장된다. |
 | 메뉴 룰렛 | 전체 36개, 점심 18개, 저녁 18개, 술 18종 중에서 고른다. 한 번 나온 메뉴는 종류별로 모두 나올 때까지 빠진다. 룰렛 화면을 나가면 뽑은 기록은 초기화된다. 술은 종류마다 안주 5개를 겹치지 않게 추천한다. |
 | 맛집 룰렛 | 학식과 태울관, 카이마루 푸드코트, 교내 간편식, 어은동, 궁동에서 각각 식당 6곳을 돌린다. 식당 정보 링크와 대화 질문도 보여 준다. |
 | 고양이 반응 | 고양이를 누르면 표정과 그림이 바뀐다. |
 | 회원가입·로그인 | 선택 사항이다. 로그인해도 채팅은 익명이며, 채팅 기록은 계정과 연결되지 않는다. |
-| 관리자 페이지 | 실시간 현황, 일별·시간대별 이용 통계, 회원 목록, 관리 작업 기록을 본다. 통계를 CSV로 저장하고, 회원의 로그인을 해제하고, 자기 비밀번호를 바꿀 수 있다. |
+| 관리자 페이지 | 실시간 현황, 일별·시간대별 이용 통계, 회원 목록, 관리 작업 기록, 서버 상태, 브라우저 오류를 본다. 통계를 CSV로 저장하고, 회원의 로그인을 해제하고, 자기 비밀번호를 바꿀 수 있다. |
 
 ### 지원하지 않는 기능
 
@@ -136,6 +139,7 @@ flowchart TD
     chatting["대화 + 미니게임"]
     result["결과"]
     album["냥이 도감"]
+    achievements["업적 · 칭호"]
     lunch["메뉴 · 맛집 룰렛"]
     account["로그인 · 회원가입"]
     admin["관리자 페이지"]
@@ -150,11 +154,12 @@ flowchart TD
     home <--> album
     album -->|새 친구 만나러 가기| waiting
     home <--> lunch
+    home <--> achievements
     home <--> account
     home -->|관리자만| admin
 ```
 
-휴대폰의 뒤로가기는 한 단계 위 화면으로 이동한다. 대화 중에는 먼저 게임판을 접고, 그다음 나가기 확인창을 연다.
+휴대폰의 뒤로가기는 한 단계 위 화면으로 이동한다. 대화 중에는 펼친 채팅창과 게임판을 차례로 접고, 그다음 나가기 확인창을 연다.
 
 ### 연결이 끊겼을 때
 
@@ -166,22 +171,25 @@ flowchart TD
 
 새로고침과 창 닫기도 퇴장으로 처리한다.
 
+앱의 첫 화면을 열지 못하면 한 번만 자동으로 다시 불러오고, 그래도 실패하면 안내를 보여 준다.
+
 ### 페이지별 화면 설계
 
 휴대폰 세로 화면을 기준으로 한다.
 
 | 화면 | 주요 UI 요소 | 사용자 행동 |
 |---|---|---|
-| 홈 | 고양이 그림, "랜덤으로 연결하기", 로그인, 냥이 도감, 룰렛 버튼, 대화 저장 안내 | 상대를 찾거나 부가 기능을 연다. |
+| 홈 | 고양이 그림, "랜덤으로 연결하기", 로그인, 냥이 도감, 룰렛, 업적 버튼, 대화 저장 안내 | 상대를 찾거나 부가 기능을 연다. |
 | 대기 | 대기 시간, 고양이의 한마디, "연결 취소" | 기다리거나 취소한다. |
 | 매칭 완료 | 두 사람의 고양이와 별명, "대화 시작하기" | 버튼을 누르거나 2초 뒤 자동으로 대화 화면에 들어간다. |
-| 대화 | 상대 별명, 남은 시간, 추천 주제, 추천 인사, 메시지 목록, 입력창, "게임", "나가기" | 메시지를 주고받고 게임에 초대한다. |
-| 미니게임 | 게임 선택, 초대, 게임판, 결과, 펼칠 수 있는 채팅창 | 게임을 하면서 채팅한다. "채팅방"을 누르면 게임판을 접는다. |
+| 대화 | 상대 별명과 칭호, 남은 시간, 추천 주제, 추천 인사, 메시지 목록, 입력창, "게임", "나가기" | 메시지를 주고받고 게임에 초대한다. |
+| 미니게임 | 게임 선택, 초대, 게임판, 결과, 빠른 반응, 펼칠 수 있는 채팅창 | 게임을 하면서 채팅한다. "채팅방"을 누르면 게임판을 접는다. |
 | 결과 | 종료 이유, 대화한 시간, 새로 만난 고양이, "새 상대 찾기", "홈으로" | 다음 상대를 찾거나 홈으로 간다. |
 | 냥이 도감 | 모은 수, 고양이 목록, 고양이별 카드 | 만난 고양이를 살펴본다. |
+| 업적 | "기본", "히든", "칭호" 탭, 단계별 진행도 | 진행도를 확인하고 칭호를 장착한다. |
 | 룰렛 | 종류 선택, 룰렛, 결과와 대화 질문 | 룰렛을 돌리고 원하는 순간에 멈춘다. |
 | 로그인 · 회원가입 | 아이디, 비밀번호 입력창 | 가입한 뒤 로그인한다. |
-| 관리자 | 실시간 현황, "이용 통계", "회원 관리", "계정 보안" 탭 | 통계를 확인하고 회원의 로그인 상태를 관리한다. |
+| 관리자 | 실시간 현황, "이용 통계", "회원 관리", "계정 보안", "서버 상태", "브라우저 오류" 탭 | 통계와 오류를 확인하고 회원의 로그인 상태를 관리한다. |
 
 <!-- TODO(B): 와이어프레임 이미지 또는 Figma 링크 -->
 
@@ -201,6 +209,10 @@ erDiagram
     accounts ||--o| account_activity : "이력"
     accounts ||--o{ cat_album : "수집"
     accounts ||--o{ album_imports : "도감 합치기"
+    accounts ||--o{ album_encounters : "만남 요청"
+    accounts ||--o{ achievement_counts : "업적 횟수"
+    accounts ||--o{ achievement_secrets : "히든 업적"
+    client_errors ||--o| album_error_details : "도감 오류"
 
     rooms {
         INTEGER id PK
@@ -249,12 +261,52 @@ erDiagram
         TEXT digest PK
         TEXT username FK
     }
+    album_encounters {
+        TEXT username PK, FK
+        TEXT request_id PK
+        INTEGER created_at
+    }
+    achievement_counts {
+        TEXT username PK, FK
+        TEXT source PK
+        INTEGER clicks
+        INTEGER wins
+        INTEGER spins
+    }
+    achievement_secrets {
+        TEXT username PK, FK
+        TEXT secret PK
+    }
     admin_events {
         INTEGER id PK
         INTEGER created_at
         TEXT actor
         TEXT action
         TEXT target
+    }
+    client_errors {
+        INTEGER id PK
+        INTEGER created_at
+        TEXT kind
+        INTEGER retry
+        TEXT build
+        TEXT browser
+        INTEGER line
+        INTEGER column_no
+    }
+    album_error_details {
+        INTEGER error_id PK, FK
+        TEXT operation
+        INTEGER status
+        TEXT reason
+        INTEGER retries
+    }
+    server_events {
+        INTEGER id PK
+        INTEGER created_at
+        TEXT area
+        TEXT operation
+        TEXT code
     }
 ```
 
@@ -334,6 +386,31 @@ erDiagram
 | `digest` | TEXT | PK | 아이디와 도감 내용으로 만든 SHA-256 해시 |
 | `username` | TEXT | FK → `accounts.username`, NOT NULL | 회원 아이디 |
 
+**album_encounters** — 최근에 처리한 만남 요청. 재전송된 요청을 두 번 세지 않도록 7일간 보관한다. `username`과 `request_id`를 묶어 기본 키로 쓴다.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| `username` | TEXT | PK, FK → `accounts.username`, NOT NULL | 회원 아이디 |
+| `request_id` | TEXT | PK, NOT NULL | 브라우저가 만남마다 만드는 임의 값 |
+| `created_at` | INTEGER | NOT NULL | 요청을 처리한 시각 |
+
+**achievement_counts** — 회원의 업적 횟수. `username`과 `source`를 묶어 기본 키로 쓰고, 회원별 합계로 달성 여부를 정한다. 대화 횟수는 `cat_album`의 만남 횟수로 센다.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| `username` | TEXT | PK, FK → `accounts.username`, NOT NULL | 회원 아이디 |
+| `source` | TEXT | PK, NOT NULL | 횟수를 센 브라우저가 만든 임의 값. 로그인 중에는 탭마다 다르다. |
+| `clicks` | INTEGER | NOT NULL | 고양이를 누른 횟수 |
+| `wins` | INTEGER | NOT NULL | 틱택토와 오목에서 이긴 횟수 |
+| `spins` | INTEGER | NOT NULL | 룰렛을 돌린 횟수 |
+
+**achievement_secrets** — 회원이 찾은 히든 업적. `username`과 `secret`을 묶어 기본 키로 쓴다.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| `username` | TEXT | PK, FK → `accounts.username`, NOT NULL | 회원 아이디 |
+| `secret` | TEXT | PK, NOT NULL | 히든 업적 ID |
+
 **admin_events** — 관리 작업 기록
 
 | 필드 | 타입 | 제약 | 설명 |
@@ -344,11 +421,44 @@ erDiagram
 | `action` | TEXT | NOT NULL | `grant`(권한 부여), `demote`(권한 회수), `revoke`(로그인 해제), `password`(비밀번호 변경) |
 | `target` | TEXT | NOT NULL | 대상 아이디 |
 
+**client_errors** — 브라우저에서 생긴 오류. 최근 7일, 최대 5,000건만 보관한다.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| `id` | INTEGER | PK | 오류 번호 |
+| `created_at` | INTEGER | NOT NULL | 서버가 받은 시각 |
+| `kind` | TEXT | NOT NULL | 오류 유형 |
+| `retry` | INTEGER | NOT NULL | 첫 화면을 자동으로 다시 불러온 뒤 생긴 오류면 1 |
+| `build` | TEXT | NULL 가능 | 화면 번들 버전 |
+| `browser` | TEXT | NOT NULL | 브라우저 종류와 주 버전 |
+| `line`, `column_no` | INTEGER | NOT NULL | 오류가 난 줄과 열. 알 수 없으면 0이다. |
+
+**album_error_details** — 도감 오류의 상세 정보
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| `error_id` | INTEGER | PK, FK → `client_errors.id` | 오류 번호 |
+| `operation` | TEXT | NOT NULL | `load`, `meet`, `read` 중 실패한 작업 |
+| `status` | INTEGER | NOT NULL | HTTP 상태 코드. 응답이 없으면 0이다. |
+| `reason` | TEXT | NOT NULL | `network`, `timeout`, `http`, `response` |
+| `retries` | INTEGER | NOT NULL | 재시도 횟수(0~3) |
+
+**server_events** — 서버와 DB 오류. 최근 100건만 보관한다.
+
+| 필드 | 타입 | 제약 | 설명 |
+|---|---|---|---|
+| `id` | INTEGER | PK | 기록 번호 |
+| `created_at` | INTEGER | NOT NULL | 오류가 난 시각 |
+| `area` | TEXT | NOT NULL | `server` 또는 `db` |
+| `operation` | TEXT | NOT NULL | 실패한 작업 이름 |
+| `code` | TEXT | NOT NULL | 오류 코드 |
+
 ### 저장 원칙
 
 - 브라우저 ID, 비밀번호, 세션 토큰은 해시만 저장한다. 별명과 메시지 내용은 그대로 저장한다.
 - DB 저장에 실패해도 채팅은 계속된다. 서버 로그에는 작업 이름과 오류 코드만 남기고 메시지 내용은 남기지 않는다.
 - 저장한 대화를 자동으로 삭제하지 않는다. 보관 기간은 아직 정하지 않았다.
+- 오류 기록에는 메시지 내용, 아이디, 브라우저 ID를 넣지 않는다.
 
 ---
 
@@ -362,12 +472,13 @@ erDiagram
 
 | 이벤트 | 데이터 | 설명 |
 |---|---|---|
-| `join_queue` | `{ cat }` (선택) | 대기열에 들어간다. `cat`은 화면에 보이던 고양이 번호(0~11)다. |
+| `join_queue` | `{ cat, title? }` (선택) | 대기열에 들어간다. `cat`은 화면에 보이던 고양이 번호(0~11), `title`은 장착한 칭호의 ID다. |
 | `leave_queue` | 없음 | 대기를 취소한다. |
 | `send_message` | `{ text }` | 메시지를 보낸다. |
 | `typing` | boolean | 입력 중인지 알린다. |
 | `change_topic` | `{ revision }` | 다른 추천 주제를 요청한다. |
 | `game_action` | `{ revision, action, kind?, at? }` | 게임에 초대하거나 수를 둔다. |
+| `reaction` | 반응 번호(0~11) | 빠른 반응을 보낸다. 게임 중이거나 결과가 나온 상태에서만 받고, 0.7초 안에 다시 보내면 무시한다. |
 | `leave_room` | 없음 | 대화방에서 나간다. |
 
 **서버 → 클라이언트**
@@ -375,11 +486,12 @@ erDiagram
 | 이벤트 | 데이터 | 설명 |
 |---|---|---|
 | `waiting` | 없음 | 대기열에 등록됐다. |
-| `matched` | `{ myNickname, partnerNickname, startedAt, topicOffset }` | 매칭됐다. `topicOffset`은 첫 추천 주제 번호다. |
+| `matched` | `{ myNickname, partnerNickname, partnerTitle?, startedAt, topicOffset }` | 매칭됐다. `partnerTitle`은 상대가 장착한 칭호의 이름, `topicOffset`은 첫 추천 주제 번호다. |
 | `new_message` | `{ sender: "me" \| "partner", text, sentAt }` | 새 메시지. 보낸 사람에게도 전달한다. |
 | `typing` | boolean | 상대가 입력 중인지 알려 준다. |
 | `topic_changed` | `{ revision, topicIndex }` | 추천 주제가 바뀌었다. |
 | `game_state` | 게임 상태, 남은 채팅 시간(ms) | 게임 상태가 바뀌었다. 두 사람에게 각자의 관점으로 보낸다. |
+| `reaction` | `{ sender: "me" \| "partner", index }` | 빠른 반응. 보낸 사람에게도 전달한다. |
 | `room_expired` | 종료 시각(ms) | 채팅 시간이 끝났다. |
 | `partner_left` | 없음 | 상대가 나갔다. |
 
@@ -387,6 +499,7 @@ erDiagram
 - `revision`은 마지막으로 받은 버전이며, 매칭 직후에는 0이다. 서버의 현재 버전과 다르면 요청을 무시하므로, 두 사람이 동시에 주제를 바꿔도 한 번만 반영된다. 텔레파시 게임의 `pick`은 버전을 올리지 않아 두 사람의 선택이 모두 반영된다.
 - 잘못된 요청은 오류를 보내지 않고 무시한다.
 - 화면은 `new_message`를 받았을 때만 메시지를 목록에 추가한다.
+- 칭호 ID와 이름은 [server/titles.json](server/titles.json), 빠른 반응 목록은 [server/catalog.json](server/catalog.json)에 있다.
 
 **`game_action`의 동작**
 
@@ -412,30 +525,41 @@ POST 요청은 `Content-Type: application/json`으로 보낸다.
 | POST | `/api/auth/login` | 로그인. 세션 쿠키를 발급한다. | `{ username, password }` | 200 `{ username }` | 없음 |
 | GET | `/api/auth/me` | 로그인 상태 확인 | 없음 | 200 `{ username, isAdmin? }` | 선택 |
 | POST | `/api/auth/logout` | 로그아웃 | 없음 | 200 `{ username: null }` | 선택 |
-| POST | `/api/auth/album` | 도감을 불러오거나 기록한다. | `{ owner, action, guest?, cat? }` | 200 `{ entries }` | 회원 |
+| POST | `/api/auth/album` | 도감을 불러오거나 기록한다. | `{ owner, action, guest?, cat?, requestId? }` | 200 `{ entries }` | 회원 |
+| POST | `/api/auth/album` | 업적 진행도를 저장하고 합계를 받는다. | `{ owner, action: "achievements", progress }` | 200 `{ clicks, wins, spins, secrets? }` | 회원 |
 | GET | `/api/auth/admin` | 관리자 페이지 | 없음 | 200 HTML | 관리자 |
-| GET | `/api/auth/admin/dashboard` | 현황과 통계, 회원, 작업 기록 조회 | `?view=overview`, `members`, `security` | 200 공통 현황 + `view`별 데이터 | 관리자 |
+| GET | `/api/auth/admin/dashboard` | 현황과 통계, 회원, 작업 기록, 오류 조회 | `?view=overview`, `members`, `security`, `health`, `errors` | 200 공통 현황 + `view`별 데이터 | 관리자 |
 | GET | `/api/auth/admin/stats` | 접속 현황과 회원 목록 요약 | `?page=1&q=검색어` | 200 `{ online, waiting, rooms, total, count, page, pages, members }` | 관리자 |
 | POST | `/api/auth/admin/revoke` | 일반 회원의 모든 로그인 해제 | `{ username }` | 200 `{ removed }` | 관리자 |
 | POST | `/api/auth/admin/password` | 자기 비밀번호 변경. 모든 기기에서 로그아웃된다. | `{ current, next }` | 200 `{ removed }` | 관리자 |
 
 - 아이디는 영문, 숫자, 밑줄(`_`) 4~20자이고 대소문자를 구분하지 않는다. 가입할 때 비밀번호는 8~20자다. 더 긴 비밀번호를 쓰는 기존 회원과 관리자를 위해 로그인은 128자까지 받는다.
 - 로그인하지 않은 상태에서 `/api/auth/me`를 부르면 `username`이 `null`이다. `isAdmin`은 관리자에게만 있다.
-- `album`의 `owner`는 로그인한 아이디다. `action`이 `load`면 브라우저의 도감 `guest`를 계정에 합친 뒤 불러온다. `meet`은 만난 고양이를, `read`는 확인한 카드를 `cat` 번호로 기록한다.
+- `album`의 `owner`는 로그인한 아이디다. `action`이 `load`면 브라우저의 도감 `guest`를 계정에 합친 뒤 불러온다. `meet`은 만난 고양이를, `read`는 확인한 카드를 `cat` 번호로 기록한다. `meet`에 `requestId`를 함께 보내면 같은 요청이 다시 와도 한 번만 센다.
+- 업적의 `progress`는 `{ source, clicks, wins, spins, secrets? }`다. 횟수는 브라우저가 센 누적값이며, 서버는 `source`마다 가장 큰 값을 저장한다.
 - 관리자 POST 요청에는 `X-Flow-Admin: 1` 헤더도 필요하다. 관리자가 바꾸는 새 비밀번호는 12~128자다.
 - `dashboard`의 조회 기간, 필터, 정렬 값은 [server/API.md](server/API.md#관리자-페이지)에 있다.
 
-**에러 상황:** `{ "error": "안내 문구" }` 형식으로 응답한다.
+**에러 상황:** 계정 API는 `{ "error": "안내 문구" }` 형식으로 응답한다.
 
 | 상태 코드 | 상황 |
 |---|---|
-| 400 | 아이디, 비밀번호, 도감 정보 또는 조회 조건이 올바르지 않음 |
+| 400 | 아이디, 비밀번호, 도감이나 업적 정보 또는 조회 조건이 올바르지 않음 |
 | 401 | 아이디나 비밀번호가 틀림, 또는 도감이나 관리자 기능을 로그인 없이 요청함 |
 | 403 | 관리자가 아님, `X-Flow-Admin` 헤더가 없음, 또는 로그인을 해제할 수 없는 대상임 |
 | 404, 405, 415 | 없는 경로, 잘못된 요청 방식, JSON이 아닌 요청 |
 | 409 | 이미 사용 중인 아이디, 또는 `owner`가 로그인한 아이디와 다름 |
 | 429 | 같은 IP에서 1분에 30번 넘게 가입, 로그인, 관리자 비밀번호 변경을 시도함, 또는 동시에 처리 중인 요청이 많음 |
 | 503 | DB 오류 등으로 계정 기능을 쓸 수 없음 |
+
+### 운영 API (REST)
+
+| Method | Endpoint | 설명 | 요청 | 성공 응답 |
+|---|---|---|---|---|
+| GET | `/healthz` | 서버와 DB 상태 확인. DB를 쓸 수 없으면 503을 반환한다. | 없음 | 200 `{ ok: true }` |
+| POST | `/api/client-errors` | 브라우저 오류 기록. 서버 전체에서 1분에 120건까지 받는다. | `{ kind, retry, build, line, column, album? }` | 204 |
+
+`/api/client-errors`는 실패해도 본문 없이 상태 코드만 반환한다. 자세한 형식은 [server/API.md](server/API.md#관리자-페이지)에 있다.
 
 ---
 
@@ -468,21 +592,28 @@ DB를 DynamoDB로 옮기는 방안은 설계 단계이며 아직 연동하지 �
 │     ├─ App.tsx           상태에 맞는 화면 표시
 │     ├─ useChat.ts        소켓 이벤트를 화면 상태로 변환
 │     ├─ useAlbum.ts       로그인 상태와 도감 저장
+│     ├─ achievements.ts   업적과 칭호
 │     ├─ Cats.tsx          고양이 그림과 반응
-│     └─ screens/          홈, 대기, 대화, 게임, 도감, 룰렛, 계정 화면
+│     └─ screens/          홈, 대기, 대화, 게임, 도감, 업적, 룰렛, 계정 화면
 ├─ server/                 실제 서버
 │  ├─ handlers/            대기열, 채팅, 연결 해제 이벤트
 │  ├─ services/            매칭, 방 관리, 배포 대기
 │  ├─ db/                  스키마, 저장, 관리자 권한 명령
 │  ├─ test/                서버 테스트
 │  ├─ game.mjs             틱택토와 오목, 게임 진행
+│  ├─ gameSession.mjs      초대와 게임 중 채팅 시간 관리
+│  ├─ renju.mjs            오목 승리와 금수 판정
 │  ├─ balance.mjs          텔레파시 게임
 │  ├─ auth.mjs             회원가입과 로그인
 │  ├─ album.mjs            계정별 도감 저장
+│  ├─ achievements.mjs     계정별 업적 저장
 │  ├─ admin.mjs            관리자 통계와 회원 관리
-│  └─ catalog.json         채팅 시간, 고양이, 추천 인사와 주제
+│  ├─ health.mjs           서버 상태와 오류 기록
+│  ├─ clientErrors.mjs     브라우저 오류 수집
+│  ├─ titles.json          칭호 이름
+│  └─ catalog.json         채팅 시간, 고양이, 추천 인사와 주제, 빠른 반응
 ├─ mock-server/            혼자 개발할 때 쓰는 가짜 서버
-└─ scripts/                한글 글꼴 용량을 줄이는 스크립트
+└─ scripts/                한글 글꼴 용량 줄이기, 배포할 때 화면 파일 교체
 ```
 
 ### 실행 방법
@@ -496,7 +627,7 @@ npm install
 npm run dev
 ```
 
-http://localhost:5173 을 연다. 가짜 상대가 1초 뒤 매칭되어 메시지에 답하고, 게임 초대도 수락한다. `/leave`를 보내면 상대가 나간 상황을 볼 수 있다.
+http://localhost:5173 을 연다. 가짜 상대가 1초 뒤 매칭되어 메시지와 빠른 반응에 답하고, 게임 초대도 수락한다. `/leave`를 보내면 상대가 나간 상황을 볼 수 있다.
 
 **실제 서버로 두 명이 대화하기**
 
@@ -524,6 +655,7 @@ npm start
 |---|---|---|
 | `PORT` | `3000` | 서버 포트 |
 | `DB_PATH` | `server/data/campfire.sqlite` | DB 파일 경로 |
+| `TRUSTED_PROXY_IPS` | `127.0.0.1,::1` | `X-Forwarded-For`를 믿을 프록시 IP. 쉼표로 구분한다. |
 
 `.env` 파일은 자동으로 읽지 않는다. 파일로 관리하려면 [server/.env.example](server/.env.example)을 `server/.env`로 복사하고 `node --env-file=server/.env server/index.mjs`로 실행한다.
 
@@ -535,6 +667,8 @@ npm start
 
 - 화면만 바뀌었으면 서버를 재시작하지 않는다.
 - 서버나 패키지가 바뀌었으면 새 매칭을 잠시 멈추고, 진행 중인 대화가 끝나기를 최대 150초 기다린 뒤 재시작한다.
+- 열려 있던 화면이 깨지지 않도록 이전 화면 파일을 최소 48시간 남겨 둔다.
+- 배포한 뒤 `/healthz`와 새 화면이 정상으로 응답하는지 확인한다.
 
 필요한 Secrets와 Variables는 워크플로 파일 위쪽 주석에 정리되어 있다.
 
