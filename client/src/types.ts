@@ -38,7 +38,7 @@ export type Game = { revision: number } & (
   { phase: "idle"; reason?: "cancel" | "decline" } |
   { mine: 1 | 2 } & (
     { phase: "invite"; kind: GameKind } |
-    { phase: "play" | "over"; kind: BoardKind; board: number[]; turn: number; last?: number;
+    { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;
       winner?: number; line?: number[]; reason?: "resign" } |
     BalanceGame
   )

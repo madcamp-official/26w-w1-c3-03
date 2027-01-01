@@ -1,3 +1,4 @@
+import { forbiddenMoves, gomokuWin } from "./renju.mjs";
 import { createBalance } from "./balance.mjs";
 
 // 한 채팅방에서 두 참가자의 순서는 바뀌지 않는다. 소켓 ID는 게임에 노출하지 않는다.
@@ -34,6 +35,7 @@ export function createGame() {
           break;
         }
         state = { ...state, phase: "over", winner: player === host ? 2 : 1, reason: "resign", revision: next };
+        delete state.forbidden;
         break;
       case "pick":
         // 둘이 동시에 골라도 모두 반영되도록 한 문제 안에서는 버전을 올리지 않는다.
@@ -48,10 +50,15 @@ export function createGame() {
         const at = request.at;
         if (phase !== "play" || kind === "balance" || turn !== (player === host ? 1 : 2)
           || !Number.isInteger(at) || board[at] !== 0) return false;
+        if (kind === "gomoku" && ((state.last === undefined && at !== 112) || state.forbidden?.[at])) return false;
         board[at] = turn;
-        const line = winningLine(board, at, kind === "tic" ? 3 : 15);
+        const line = kind === "gomoku" ? gomokuWin(board, at) : ticLine(board, at);
         state = { ...state, revision: next, last: at, turn: 3 - turn };
-        if (line.length || !board.includes(0)) {
+        if (kind === "gomoku") {
+          delete state.forbidden;
+          if (turn === 2 && !line.length) state.forbidden = forbiddenMoves(board);
+        }
+        if (line.length || !board.some((v, i) => !v && !state.forbidden?.[i])) {
           Object.assign(state, { phase: "over", winner: line.length ? turn : 0, line });
         }
         break;
@@ -68,7 +75,8 @@ export function createGame() {
   return { update, view };
 }
 
-function winningLine(board, at, size) {
+function ticLine(board, at) {
+  const size = 3;
   for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1]]) {
     const line = [at];
     for (const sign of [-1, 1]) {
@@ -81,7 +89,7 @@ function winningLine(board, at, size) {
         line.push(index);
       }
     }
-    if (line.length >= (size === 3 ? 3 : 5)) return line;
+    if (line.length === size) return line;
   }
   return [];
 }

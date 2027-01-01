@@ -116,14 +116,14 @@ test("오목 네 방향과 줄 경계, 잘못된 좌표", () => {
     const { game, act } = start("gomoku");
     for (const at of [-1,225,1.2,"2",null]) assert.equal(act(0, "move", at), false);
     for (const i of [0,1,3,4,2]) {
-      assert.ok(act(0, "move", 37 + i * step));
+      assert.ok(act(0, "move", 112 + i * step));
       if (i !== 2) assert.ok(act(1, "move", i));
     }
     assert.equal(game.view(0).winner, 1);
     assert.equal(game.view(0).line.length, 5);
   }
   const { game, act } = start("gomoku");
-  [13,60,14,61,15,62,16,63,17].forEach((at,i) => assert.ok(act(i%2, "move", at)));
+  [112,90,13,60,14,61,15,62,16,63,17].forEach((at,i) => assert.ok(act(i%2, "move", at)));
   assert.equal(game.view(0).phase, "play");
   assert.ok(act(0, "resign"));
   assert.equal(game.view(0).winner, 2);
