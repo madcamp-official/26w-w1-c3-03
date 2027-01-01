@@ -1,3 +1,4 @@
+import { useScreenBack } from "../useScreenBack";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
 import { Masthead } from "./StartScreen";
@@ -74,12 +75,22 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const topic = chat.topics.at(-1)!;
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  useScreenBack(() => {
+    if (dialog.current?.open) dialog.current.close();
+    else if (dialog.current) dialog.current.showModal();
+    else setIntro(false);
+  });
   const log = useRef<HTMLDivElement>(null);
   const question = topics[topic.round]?.[topic.choice];
   const answers = messages.slice(topic.start).filter(m => !greetings.includes(m.text));
   const mine = answers.some(m => m.sender === "me");
   const theirs = answers.some(m => m.sender === "partner");
   const ready = Boolean(question) && mine && theirs;
+  const swapped = (index: number) => {
+    const current = chat.topics[index];
+    const previous = chat.topics[index - 1];
+    return current.revision > (previous?.revision ?? 0) + (current.round > (previous?.round ?? 0) ? 1 : 0);
+  };
   const records = new Map<number, string>();
   chat.topics.forEach((item, index) => {
     const title = topics[item.round]?.[item.choice];
@@ -87,7 +98,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     const end = chat.topics[index + 1]?.start ?? messages.length;
     for (let i = item.start; i < end; i++) {
       if (!greetings.includes(messages[i].text)) {
-        records.set(i, title);
+        records.set(i, (swapped(index) ? "질문 변경 · " : "") + title);
         break;
       }
     }
@@ -206,12 +217,16 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
 
     {question && !ready && <section className="topic" aria-live="polite">
       <img src="/cats/paw.svg" alt="" />
-      <div key={topic.revision}><strong>{question}</strong>
-        <div className="hint"><span aria-label={topic.round + 1 + " / 3"}>
+      <div key={topic.revision}>
+        {swapped(chat.topics.length - 1) && <small className="swap-note">질문이 바뀌었어요</small>}
+        <strong>{question}</strong>
+        <div className="hint"><span aria-label={topic.round + 1 + " / " + topics.length}>
           {topics.map((_, i) => <i key={i} className={i <= topic.round ? "on" : ""} />)}
-        </span>{mine ? "상대의 답을 기다리고 있어요." : theirs ? "이제 내 답을 들려주세요." : "둘 다 답하면 다음 질문이 열려요"}</div>
+          <b>{topic.round + 1}/{topics.length}</b>
+        </span>{mine ? "상대의 답을 기다려요" : theirs ? "이제 내 차례예요" : "둘 다 답하면 다음 질문이 열려요"}</div>
       </div>
-      <button onClick={() => changeTopic(false)}>교체</button>
+      <button disabled={mine || theirs} aria-label={mine || theirs ? "답변이 있어 교체할 수 없어요" : "교체"}
+        onClick={() => changeTopic(false)}>{mine || theirs ? "답변 중" : "교체"}</button>
     </section>}
 
     {first ? <section className={"greetings" + (direct ? " direct" : "")}>

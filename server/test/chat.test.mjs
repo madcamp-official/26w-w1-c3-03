@@ -308,6 +308,8 @@ test("두 사람의 질문과 시작 시각이 같고 추천 인사만 답변에
   for (const client of [a, b]) await dispatch(app, client, "change_topic", { action: "swap", revision: 0 });
   await dispatch(app, a, "send_message", { text: "몰입 냥이? 잘 들려요?" });
   await dispatch(app, b, "send_message", { text: "학식" });
+  // 첫 답변 이후에는 상대방도 질문을 교체할 수 없다.
+  await dispatch(app, a, "change_topic", { action: "swap", revision: 1 });
   await dispatch(app, a, "change_topic", { action: "next", revision: 1 });
   await dispatch(app, a, "send_message", { text: "라면" });
   await dispatch(app, b, "change_topic", { action: "next", revision: 1 });

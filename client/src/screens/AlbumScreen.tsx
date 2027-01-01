@@ -1,3 +1,4 @@
+import { useScreenBack } from "../useScreenBack";
 import { useEffect, useRef, useState } from "react";
 import { CatArt, CatProvider, ReceiverArt } from "../Cats";
 import "./album.css";
@@ -66,6 +67,7 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
   const detail = selected !== null;
   const entry = detail ? entries[selected] : null;
   const back = () => detail ? select(null) : home();
+  useScreenBack(back);
   function show(index: number) {
     select(index);
     if (entries[index]?.unread) markRead(index);
@@ -82,7 +84,7 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
         {!count ? <div className="album-empty">
           <CatArt />
           <h2>첫 친구는 누구일까?</h2>
-          <p>랜덤 채팅에서 처음 만난 고양이가<br />여기 한 마리씩 모여요.</p>
+          <p>서로 한마디씩 주고받으면<br />여기에 고양이가 모여요.</p>
         </div> : <div className="album-grid">
           {cats.map(([name,, color], i) => <button key={name} onClick={() => show(i)}>
             <span className="album-face" style={{ background: entries[i] ? color : undefined }}>
@@ -107,7 +109,7 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
       </article> : <div className="album-unknown">
         <h1>누구게?</h1><p>아직 만난 적 없는 친구예요.</p>
         <div className="portrait"><CatArt expression={6} /></div>
-        <p>새로운 상대와 연결되면<br />빈칸이 채워질 수 있어요.</p>
+        <p>서로 한마디씩 주고받으면<br />만난 친구가 도감에 등록돼요.</p>
       </div>}
     </div>
     <button className="primary" onClick={entry ? back : !detail && fresh >= 0 ? () => show(fresh) : start}>{action}</button>

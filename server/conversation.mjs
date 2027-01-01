@@ -17,6 +17,7 @@ export function createConversation() {
       const options = catalog.topics[round];
       // 동시에 누른 교체 요청은 한 번만 반영한다.
       if (!options || request?.revision !== revision) return;
+      if (authors.size === 1) return;
       const next = authors.size === 2;
       if (request.action !== (next ? "next" : "swap")) return;
       topic = {

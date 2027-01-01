@@ -1,3 +1,4 @@
+import { useScreenBack } from "../useScreenBack";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { colors, groups, type Choice, type LunchGroup } from "./lunchData";
 import "./lunch.css";
@@ -70,18 +71,18 @@ function Wheel({ group, spinning, finish, startSpin, pick }: {
     <section className="wheel-panel">
       <h1>{picked ? "골랐다냥!" : phase === "slowing" ? "과연 오늘은?" : spinning ? "돌아간다냥!" : "오늘 점심 뭐 먹지?"}</h1>
       <p className={spinning ? "" : "pen"}>{picked ? (generic ? item.name : "오늘 점심은 여기다냥!") : phase === "slowing" ? "마지막 한 바퀴!" : spinning
-        ? generic ? "지금이다 싶을 때 멈춰요." : "먹고 싶은 곳이 보이면 멈춰요."
+        ? generic ? "지금이다 싶을 때 멈춰요." : "마음이 가는 순간 멈춰요."
         : "셰프 냥이에게 맡겨 봐!"}</p>
       <div className="wheel" aria-label="점심 룰렛">
         <div className="wheel-clip">
         <div className="rotor" ref={rotor}>
-          {group.choices.map((c, i) => <div className="slice" key={c.name}
+          {group.choices.map((c, i) => <div className={"slice" + (picked ? i === current ? " winner" : " dimmed" : "")} key={c.name}
             style={{ transform: "rotate(" + i * 60 + "deg)", backgroundImage: "url(/lunch/slice" + i + ".svg)" }}>
             <Art name={c.icon} /><span>{shortName(c)}</span>
           </div>)}
         </div>
         </div>
-        <div className="hub"><Art name="chef" /></div>
+        <div className={picked ? "hub celebrating" : "hub"}><Art name="chef" /></div>
         <Art name="pin" />
       </div>
       {!spinning ? <button className="more-lunch" onClick={pick}>학식 · 근처 맛집도 보기　›</button>
@@ -106,7 +107,12 @@ export function LunchScreen({ home }: { home: () => void }) {
   const picker = view === "picker";
   const generic = !group.choices[0].link;
   const result = view === "result";
-  const backHome = picker || generic;
+  function back() {
+    if (picker) home();
+    else show(view === "list" ? "picker" : "list");
+  }
+  useScreenBack(back);
+  const backLabel = picker ? "홈으로" : view === "list" ? "다시 고르기" : generic ? "룰렛으로" : "후보 6곳";
   useLayoutEffect(() => {
     page.current?.scrollTo(0, 0);
     page.current?.focus({ preventScroll: true });
@@ -120,8 +126,8 @@ export function LunchScreen({ home }: { home: () => void }) {
   return <main ref={page} tabIndex={-1} className={"page lunch lunch-" + view + (generic ? " generic" : "")}
     style={{ background: result ? colors[index] : undefined }}>
     <header className="mast">
-      <button onClick={backHome ? home : () => show("picker")}>‹　{backHome ? "홈으로" : "다시 고르기"}</button>
-      {backHome ? "점심 룰렛" : group.title}
+      <button onClick={back}>‹　{backLabel}</button>
+      {picker || generic ? "점심 룰렛" : group.title}
     </header>
 
     {picker ? <>
@@ -162,7 +168,7 @@ export function LunchScreen({ home }: { home: () => void }) {
       <Wheel key={view} group={group} spinning={view === "spin"} finish={finish}
         startSpin={() => show("spin")} pick={() => show("picker")} />
       {generic ? <small>{view === "list" ? "멈추기 버튼을 누르면 오늘의 메뉴가 정해져요." : "빨간 화살표가 가리키는 메뉴를 뽑아요."}</small>
-        : <button className="plain" onClick={() => show("list")}>후보 6곳 다시 보기</button>}
+        : <small>빨간 화살표가 가리키는 식당을 뽑아요.</small>}
     </>}
   </main>;
 }

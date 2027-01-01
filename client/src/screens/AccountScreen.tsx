@@ -1,3 +1,4 @@
+import { useScreenBack } from "../useScreenBack";
 import { useState, type FormEvent } from "react";
 import { CatArt } from "../Cats";
 import "./account.css";
@@ -6,6 +7,13 @@ export function AccountScreen({ home }: { home: () => void }) {
   const [signup, setSignup] = useState(false);
   const [visible, setVisible] = useState(false);
   const [notice, setNotice] = useState("");
+  function back() {
+    if (!signup) return home();
+    setSignup(false);
+    setVisible(false);
+    setNotice("");
+  }
+  useScreenBack(back);
   const title = signup ? "회원가입" : "로그인";
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -25,7 +33,7 @@ export function AccountScreen({ home }: { home: () => void }) {
   }
 
   return <main className="page account">
-    <header className="mast"><button onClick={home}>‹　홈으로</button><b>flow cat</b></header>
+    <header className="mast"><button onClick={back}>‹　{signup ? "로그인" : "홈으로"}</button><b>flow cat</b></header>
     <form id="account-form" key={title} onSubmit={submit} onInput={() => setNotice("")} autoComplete="off">
       <div className="account-hero">
         <div><p className="pen">{signup ? "처음 왔냥?" : "다시 왔냥?"}</p><h1>{title}</h1></div>
