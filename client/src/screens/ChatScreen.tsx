@@ -11,8 +11,6 @@ import type { useChat } from "../useChat";
 const { greetings, topics, reactions: reactionList } = catalog;
 const REACTION_COOLDOWN = 1000;
 const isEmoji = (text: string) => !/[ㄱ-ㅎ가-힣]/.test(text);
-// 이모지만, 이모지와 짧은 말, 문장 순으로 버튼이 넓어진다.
-const reactionSize = (text: string) => isEmoji(text) ? "emoji" : /^\p{Extended_Pictographic}/u.test(text) ? "short" : undefined;
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
 const CHAT_SECONDS = catalog.chatSeconds;
 
@@ -68,14 +66,6 @@ function ChatHeader({ timer, partnerNickname, onExit, gaming }: {
   </header>;
 }
 
-function ReactionBubble({ chat, sender }: { chat: ReturnType<typeof useChat>; sender: "me" | "partner" }) {
-  const reaction = chat.reactions.find(r => r.sender === sender);
-  // 새 버전이 배포되는 동안에는 목록에 없는 번호가 올 수 있다.
-  const text = reaction && reactionList[reaction.index];
-  if (!text) return null;
-  return <p key={reaction.id} className={"reaction from-" + sender + (isEmoji(text) ? " emoji" : "")}>{text}</p>;
-}
-
 function ReactionIcon() {
   return <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor"
     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -87,7 +77,7 @@ function ReactionIcon() {
 function ReactionPicker({ onPick }: { onPick: (index: number) => void }) {
   return <div id="reaction-picker" className="reaction-picker" role="group" aria-label="빠른 반응">
     {reactionList.map((text, i) => <button key={text} type="button"
-      className={reactionSize(text)} onClick={() => onPick(i)}>{text}</button>)}
+      className={isEmoji(text) ? "emoji" : undefined} onClick={() => onPick(i)}>{text}</button>)}
   </div>;
 }
 
@@ -331,7 +321,6 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat ? game.kind : undefined}>
     <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} gaming={gaming}
       onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
-    <div className="reaction-anchor" aria-live="polite"><ReactionBubble chat={chat} sender="partner" /></div>
     {(gaming || game.phase === "play") &&
       <GamePanel key={game.revision} chat={chat} close={closePanel} startMenu={menu === game.revision} />}
     {gaming && <>
@@ -392,7 +381,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       {messages.map((message, i) => (
         <Fragment key={i}><div className={"line " + message.sender + "-line"}>
           {gaming && message.sender === "partner" && <Cat variant="avatar" />}
-          <p className={"bubble " + message.sender} aria-label={(message.sender === "me" ? myNickname : partnerNickname) + ": " + message.text}>{message.text}</p>
+          <p className={"bubble " + message.sender + (message.reaction && isEmoji(message.text) ? " emoji" : "")} aria-label={(message.sender === "me" ? myNickname : partnerNickname) + ": " + message.text}>{message.text}</p>
           <time>{timeFormat.format(message.sentAt)}</time>
         </div>{cards(i+1)}</Fragment>
       ))}
@@ -405,7 +394,6 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     {!gaming && first && typing && <small className="initial-typing" role="status">{partnerNickname}님이 입력 중이에요</small>}
     {unread && (!gaming || expanded) && <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button>}
     <div className="reaction-anchor">
-      <ReactionBubble chat={chat} sender="me" />
       {pickerOpen && <ReactionPicker onPick={react} />}
     </div>
     <form onSubmit={submit}>

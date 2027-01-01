@@ -6,6 +6,7 @@ export type Message = {
   sender: "me" | "partner";
   text: string;
   sentAt: number;
+  reaction?: true; // 빠른 반응. 화면에서만 쓰고 서버는 보내지 않는다.
 };
 
 export type ChatScreenProps = {

@@ -49,8 +49,9 @@ export function App() {
     return inRoom && index >= 0 ? index : pair;
   }
   const current = catIndex(chat.partnerNickname);
-  const exchanged = chat.messages.some(m => m.sender === "me") &&
-    chat.messages.some(m => m.sender === "partner");
+  // 빠른 반응만 주고받은 것은 대화로 치지 않는다.
+  const exchanged = chat.messages.some(m => m.sender === "me" && !m.reaction) &&
+    chat.messages.some(m => m.sender === "partner" && !m.reaction);
   const album = useAlbum(exchanged && inRoom, current);
   const { track, badge } = album.achievements;
   const lastWin = useRef("");

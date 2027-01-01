@@ -14,8 +14,6 @@ import {
 import catalog from "../../server/catalog.json";
 const CHAT_DURATION = catalog.chatSeconds * 1000;
 
-const REACTION_MS = 2800;
-
 const initialTopic: Topic = { revision: 0, topicIndex: 0 };
 
 export function useChat() {
@@ -26,7 +24,6 @@ export function useChat() {
   const [game, setGame] = useState<Game>({ phase: "idle", revision: 0 });
   const [topic, setTopic] = useState(initialTopic);
   const [typing, setTyping] = useState(false);
-  const [reactions, setReactions] = useState<(Reaction & { id: number })[]>([]);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [clock, setClock] = useState({ remainingMs: CHAT_DURATION, runningSince: 0 });
   const [timedOut, setTimedOut] = useState(false);
@@ -143,7 +140,6 @@ export function useChat() {
       setTopic({ revision: 0, topicIndex: data.topicOffset });
       onTyping(false);
       setMessages([]);
-      setReactions([]);
       setGame({ phase: "idle", revision: 0 });
       changeStatus("chatting");
     }
@@ -184,13 +180,13 @@ export function useChat() {
       setTyping(active);
       if (active) timeout = window.setTimeout(() => setTyping(false), 3000);
     }
-    // 보낸 사람마다 마지막 반응 하나만 잠시 보여 준다.
-    let reactionId = 0;
-    function onReaction(reaction: Reaction) {
+    // 반응도 메시지처럼 대화창에 쌓는다. 서버에는 저장되지 않는다.
+    function onReaction({ sender, index }: Reaction) {
       if (statusRef.current !== "chatting") return;
-      const id = ++reactionId;
-      setReactions(prev => [...prev.filter(r => r.sender !== reaction.sender), { ...reaction, id }]);
-      window.setTimeout(() => setReactions(prev => prev.filter(r => r.id !== id)), REACTION_MS);
+      // 새 버전이 배포되는 동안에는 목록에 없는 번호가 올 수 있다.
+      const text = catalog.reactions[index];
+      if (!text) return;
+      setMessages(prev => [...prev, { sender, text, sentAt: Date.now(), reaction: true }]);
     }
     function onTopic(topic: Topic) {
       if (statusRef.current === "chatting") {
@@ -302,7 +298,6 @@ export function useChat() {
     timedOut,
     typing,
     topic,
-    reactions,
     react: (index: number) => {
       if (statusRef.current === "chatting") socket.volatile.emit("reaction", index);
     },
