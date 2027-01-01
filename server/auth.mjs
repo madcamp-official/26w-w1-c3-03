@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { clientAddress, createHealth } from "./health.mjs";
 import { serveAdmin, updateAdmin } from "./admin.mjs";
 import { syncAlbum } from "./album.mjs";
 import { syncAchievements } from "./achievements.mjs";
@@ -25,16 +26,28 @@ async function readCredentials(req) {
   }
 }
 
-export function withAuth(db, fallback, getActivity) {
-  const collect = createErrorCollector(db);
+export function withAuth(db, fallback, getActivity, health = createHealth()) {
+  health.attach(db);
+  const collect = createErrorCollector(db, health.record);
   const attempts = new Map();
   let resetAt = 0;
   let active = 0;
 
   return async (req, res) => {
     const path = req.url.split("?")[0];
+    if (path === "/healthz" && req.method === "GET") {
+      const ok = health.ready();
+      return send(ok ? 200 : 503, { ok });
+    }
     if (path === "/api/client-errors") return collect(req, res);
-    if (!path.startsWith("/api/auth/")) return fallback(req, res);
+    if (!path.startsWith("/api/auth/")) {
+      try { return await fallback(req, res); }
+      catch (error) {
+        health.record("server", "static", error);
+        if (res.headersSent) return res.destroy();
+        return send(500, { ok: false });
+      }
+    }
     const action = path.slice("/api/auth/".length);
     function send(status, body) {
       res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
@@ -85,7 +98,7 @@ export function withAuth(db, fallback, getActivity) {
         if (!session) return fail(401, "로그인이 필요해요.");
         if (!session.is_admin) return fail(403, "관리자만 접근할 수 있어요.");
         const actor = session.username;
-        if (!write) return serveAdmin({ db, req, res, action, send, getActivity, actor });
+        if (!write) return serveAdmin({ db, req, res, action, send, getActivity, actor, health });
         if (action === "admin/revoke") {
           if (typeof body?.username !== "string") return fail(400, "회원 아이디가 필요합니다.");
           const member = db.prepare("SELECT username FROM accounts WHERE username = ? AND username NOT IN (SELECT username FROM administrators)").get(body.username);
@@ -135,9 +148,9 @@ export function withAuth(db, fallback, getActivity) {
           attempts.clear();
           resetAt = Date.now() + 60000;
         }
-        const ip = req.socket.remoteAddress;
+        const { ip } = clientAddress(req);
         const count = attempts.get(ip) ?? 0;
-        if (count >= 30 || active >= 4) return false;
+        if (count >= 30 || active >= 4 || (!count && attempts.size >= 10000)) return false;
         attempts.set(ip, count + 1);
         return true;
       }
@@ -169,7 +182,8 @@ export function withAuth(db, fallback, getActivity) {
         .run(hash(next), account.username, Date.now() + lifetime * 1000);
       setCookie(next, lifetime);
       return send(200, { username: account.username });
-    } catch {
+    } catch (error) {
+      health.record(!db || error?.code?.includes("SQLITE") ? "db" : "server", action, error);
       return fail(503, "계정 서비스를 이용할 수 없어요. 잠시 후 다시 시도해 주세요.");
     }
   };

@@ -1,3 +1,5 @@
+import { errorMonitor } from "node:events";
+import { createHealth } from "./health.mjs";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
 import { createState, USER_STATUS } from "./state.mjs";
@@ -12,7 +14,8 @@ import { withAuth } from "./auth.mjs";
 // 생성과 실행을 분리해서 테스트마다 독립적인 서버를 만들 수 있게 한다.
 export function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT_DB_PATH, logger = console, staticDir } = {}) {
   const state = createState();
-  const store = createChatStore({ databasePath, logger });
+  const health = createHealth();
+  const store = createChatStore({ databasePath, logger, onFailure: health.record });
   function activity() {
     const sockets = io.sockets.sockets;
     const games = {};
@@ -30,7 +33,8 @@ export function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT
       oldestRoom: state.rooms.values().next().value?.startedAt ?? null,
     };
   }
-  const httpServer = createServer(withAuth(store.database, createStaticHandler(staticDir), activity));
+  const httpServer = createServer(withAuth(store.database, createStaticHandler(staticDir), activity, health));
+  httpServer.on(errorMonitor, error => health.record("server", "http", error));
 
   // 화면 파일(HTTP)과 Socket.IO가 같은 포트를 사용한다. 개발 중에는 Vite 프록시를 거친다.
   const io = new Server(httpServer);

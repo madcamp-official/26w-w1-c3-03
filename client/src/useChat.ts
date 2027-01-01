@@ -44,11 +44,35 @@ export function useChat() {
   const preference = useRef(0);
   const joiningRef = useRef(false); // 시작을 누른 뒤 waiting을 받을 때까지 true
   const retryTimer = useRef<number | undefined>(undefined);
-  const retryUntil = useRef(0);
+  const deadline = useRef<number | undefined>(undefined);
+
+  function beginRetryWindow() {
+    if (deadline.current !== undefined) return;
+    deadline.current = window.setTimeout(() => {
+      if (!joiningRef.current) return;
+      stopRetry();
+      changeJoining(false);
+      changeStatus("home");
+      socket.disconnect();
+      window.flowBoot?.report("queue");
+      setNotice("서버에 연결하지 못했어요. 다시 시도해 주세요.");
+    }, 30000);
+  }
+
+  function requestQueue() {
+    if (!joiningRef.current || !socket.connected) return;
+    window.clearTimeout(retryTimer.current);
+    // Leave the old socket's queue before reconnecting. A confirmed wait has no time limit.
+    retryTimer.current = window.setTimeout(() => {
+      if (joiningRef.current && socket.connected) socket.disconnect();
+    }, 5000);
+    socket.emit("join_queue", { cat: preference.current });
+  }
 
   function stopRetry() {
     window.clearTimeout(retryTimer.current);
-    retryUntil.current = 0;
+    window.clearTimeout(deadline.current);
+    deadline.current = undefined;
   }
 
   function syncClock(remainingMs: number, runningSince: number) {
@@ -74,21 +98,14 @@ export function useChat() {
 
   useEffect(() => {
     function onConnect() {
-      if (joiningRef.current) socket.emit("join_queue", { cat: preference.current });
+      requestQueue();
     }
 
     function retryQueue() {
       if (!joiningRef.current && statusRef.current !== "waiting") return;
       changeJoining(true);
       window.clearTimeout(retryTimer.current);
-      retryUntil.current ||= Date.now() + 30000;
-      if (Date.now() >= retryUntil.current) {
-        stopRetry();
-        changeJoining(false);
-        changeStatus("home");
-        setNotice("서버에 연결하지 못했어요. 다시 시도해 주세요.");
-        return;
-      }
+      beginRetryWindow();
       retryTimer.current = window.setTimeout(() => {
         if (joiningRef.current) socket.connect();
       }, 1500);
@@ -115,7 +132,7 @@ export function useChat() {
         // 취소와 매칭이 겹친 경우: 화면은 그대로 두고 방에서 나간다.
         socket.emit("leave_room");
         // 그 사이 다시 시작을 눌렀다면, 방에 있어서 무시된 요청을 다시 보낸다.
-        if (joiningRef.current) socket.emit("join_queue", { cat: preference.current });
+        requestQueue();
         return;
       }
       // 휴대폰 시계가 서버와 다르면 대화가 일찍 끝날 수 있어 받은 시각부터 센다.
@@ -222,7 +239,8 @@ export function useChat() {
     preference.current = cat;
     changeJoining(true);
     setNotice("");
-    if (socket.connected) socket.emit("join_queue", { cat: preference.current });
+    beginRetryWindow();
+    if (socket.connected) requestQueue();
     else socket.connect(); // 연결되면 onConnect에서 join_queue를 보낸다.
   }
 
@@ -256,8 +274,9 @@ export function useChat() {
     setNotice("");
     // 새 상대 찾기를 누른 직후라면 대기열 등록도 취소한다.
     if (joiningRef.current) {
-      socket.emit("leave_queue");
       changeJoining(false);
+      if (socket.connected) socket.emit("leave_queue");
+      else socket.disconnect();
     }
     changeStatus("home");
   }

@@ -138,4 +138,16 @@ BEGIN
   SELECT RAISE(ABORT, 'room is closed');
 END;
 
+CREATE TABLE IF NOT EXISTS server_events (
+  id INTEGER PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  area TEXT NOT NULL,
+  operation TEXT NOT NULL,
+  code TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS trim_server_events AFTER INSERT ON server_events
+BEGIN
+  DELETE FROM server_events WHERE id <= NEW.id - 100;
+END;
+
 COMMIT;

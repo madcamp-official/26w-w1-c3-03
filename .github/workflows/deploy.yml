@@ -147,6 +147,7 @@ jobs:
                 if [ -d "/proc/$pid" ]; then old_running=1; fi
               done
               if [ -z "$old_running" ] && pgrep -f "$pattern" > /dev/null &&
+                curl -fsS --max-time 3 "http://localhost:$port/healthz" > /dev/null &&
                 curl -fsS --max-time 3 "http://localhost:$port/" 2> /dev/null | cmp -s - client/dist/index.html; then
                 git config --local campfire.deployedSha "$sha"
                 echo "배포 완료: $sha (restart=$restart)"

@@ -37,11 +37,37 @@ function cacheControl(pathname) {
   return "no-cache";
 }
 
+export function createAssetCache(maxBytes = 8 * 1024 * 1024, maxEntries = 128) {
+  const items = new Map();
+  let bytes = 0;
+  function remove(key) {
+    bytes -= items.get(key).length;
+    items.delete(key);
+  }
+  return {
+    get(key) {
+      const hit = items.get(key);
+      if (hit) {
+        items.delete(key);
+        items.set(key, hit);
+      }
+      return hit;
+    },
+    set(key, value) {
+      if (items.has(key)) remove(key);
+      if (value.length > maxBytes || maxEntries < 1) return;
+      items.set(key, value);
+      bytes += value.length;
+      while (bytes > maxBytes || items.size > maxEntries) remove(items.keys().next().value);
+    },
+  };
+}
+
 // npm run build로 만든 화면 파일을 보내준다.
 export function createStaticHandler(staticDir = DEFAULT_STATIC_DIR) {
   // assets 파일은 내용이 바뀌면 이름도 달라지므로 한 번만 압축해 계속 쓴다.
   const assetsDir = join(staticDir, "assets") + sep;
-  const compressedAssets = new Map();
+  const compressedAssets = createAssetCache();
 
   return async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
@@ -84,8 +110,9 @@ export function createStaticHandler(staticDir = DEFAULT_STATIC_DIR) {
       // 중간 캐시가 압축을 모르는 브라우저에 압축된 파일을 주지 않게 한다.
       headers.Vary = "Accept-Encoding";
       if (/\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) {
-        content = compressedAssets.get(filePath) ?? await compress(content);
-        if (filePath.startsWith(assetsDir)) compressedAssets.set(filePath, content);
+        const cached = compressedAssets.get(filePath);
+        content = cached ?? await compress(content);
+        if (!cached && filePath.startsWith(assetsDir)) compressedAssets.set(filePath, content);
         headers["Content-Encoding"] = "gzip";
       }
     }

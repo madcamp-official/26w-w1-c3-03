@@ -1,3 +1,4 @@
+import { requestJson } from "./request";
 import { createContext, useCallback, useEffect, useRef, useState } from "react";
 
 export const goals = {
@@ -28,12 +29,11 @@ function readGuest(): Progress | null {
 }
 
 async function upload(owner: string, progress: Progress): Promise<Counts> {
-  const res = await fetch("/api/auth/album", {
+  const { data } = await requestJson("/api/auth/album", "achievement", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "achievements", owner, progress }), keepalive: true,
   });
-  if (!res.ok) throw new Error("Achievement sync failed");
-  return res.json();
+  return data;
 }
 
 export function useAchievements(chats: number) {

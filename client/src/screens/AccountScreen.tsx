@@ -1,3 +1,4 @@
+import { requestJson } from "../request";
 import { useScreenBack } from "../useScreenBack";
 import { useState, type FormEvent } from "react";
 import { Cat } from "../Cats";
@@ -32,12 +33,11 @@ export function AccountScreen({ home, onLogin }: { home: () => void; onLogin: ()
     const username = new FormData(form).get("username");
     setPending(true);
     try {
-      const response = await fetch("/api/auth/" + (signup ? "signup" : "login"), {
+      const { ok, data } = await requestJson("/api/auth/" + (signup ? "signup" : "login"), "account", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password: password.value }),
       });
-      const data = await response.json();
-      if (!response.ok) return setNotice(data.error);
+      if (!ok) return setNotice(data.error);
       if (!signup) {
         await onLogin();
         return home();

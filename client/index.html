@@ -31,8 +31,8 @@
           document.getElementById("boot-detail").textContent = "인터넷 연결을 확인한 뒤 다시 시도해 주세요.";
         }
         function fail(kind, event) {
-          if (failed) return;
-          failed = true;
+          if (failed && failed !== "timeout") return;
+          failed = kind;
           clearTimeout(timer);
           report(kind, event);
           if (!ready && !retried && navigator.onLine !== false) {
@@ -62,7 +62,8 @@
           mounted: function () {
             clearTimeout(timer);
             ready = true;
-            if (failed) return;
+            if (failed && failed !== "timeout") return;
+            failed = false;
             document.getElementById("boot-panel").hidden = true;
             if (retried) {
               try {

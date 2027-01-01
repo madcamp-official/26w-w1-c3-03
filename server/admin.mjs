@@ -75,7 +75,7 @@ function members(db, params, now) {
   return { count, pages, page: current, members: rows };
 }
 
-export function serveAdmin({ db, req, res, action, send, getActivity, actor }) {
+export function serveAdmin({ db, req, res, action, send, getActivity, actor, health }) {
   if (action === "admin") {
     res.writeHead(200, {
       "Content-Type": "text/html; charset=utf-8",
@@ -111,6 +111,9 @@ export function serveAdmin({ db, req, res, action, send, getActivity, actor }) {
       Object.assign(data, list);
       break;
     }
+    case "health":
+      Object.assign(data, health.snapshot(req));
+      break;
     case "errors":
       data.errors = db.prepare(`SELECT created_at, kind, retry, build, browser, line, column_no
         FROM client_errors WHERE created_at >= ? ORDER BY id DESC LIMIT 100`).all(now - 7 * day);
