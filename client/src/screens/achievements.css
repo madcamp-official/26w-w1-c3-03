@@ -108,6 +108,7 @@ dialog.achievement-dialog { padding: 0; height: min(100cqh - 68px, 94dvh); max-h
   display: flex; align-items: center; text-align: left; gap: 10px;
   border-radius: 18px; padding: 12px; background: #f2efe7;
 }
+.honor-row { content-visibility: auto; contain-intrinsic-block-size: auto 64px; }
 .honor-row + .honor-row { margin-top: 8px; }
 .honor-row > span {
   width: 36px; height: 36px; flex: none; display: grid; place-items: center;

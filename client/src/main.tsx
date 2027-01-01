@@ -2,7 +2,6 @@ import type { AlbumFailure } from "./request";
 import { StrictMode, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
-import { preloadAfterHome } from "./preload";
 
 declare global {
   interface Window {
@@ -25,4 +24,3 @@ createRoot(document.getElementById("root")!, {
     <Startup />
   </StrictMode>,
 );
-preloadAfterHome();

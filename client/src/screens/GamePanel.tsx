@@ -1,5 +1,5 @@
 import catalog from "../../../server/catalog.json";
-import { useEffect, useState, useRef } from "react";
+import { memo, useEffect, useState, useRef } from "react";
 import { CatPair, CatArt } from "../Cats";
 import type { BalanceGame, Game, GameKind } from "../types";
 import type { useChat } from "../useChat";
@@ -140,9 +140,9 @@ function WinLine({ line }: { line: number[] }) {
   </svg>;
 }
 
-type Props = { chat: ReturnType<typeof useChat>; close: () => void; startMenu: boolean; archived?: boolean; hidden?: boolean; notice?: string };
+type Props = { chat: Pick<ReturnType<typeof useChat>, "game" | "play" | "myNickname" | "partnerNickname">; close: () => void; startMenu: boolean; archived?: boolean; hidden?: boolean; notice?: string };
 
-export function GamePanel({ chat, close, startMenu, archived, hidden, notice }: Props) {
+export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archived, hidden, notice }: Props) {
   const { game, play, myNickname, partnerNickname } = chat;
   const [at, select] = useState<number>();
   const lastTap = useRef(0);
@@ -267,4 +267,4 @@ export function GamePanel({ chat, close, startMenu, archived, hidden, notice }: 
     </div>}
     </>}
   </section>;
-}
+});

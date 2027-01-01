@@ -75,6 +75,21 @@ function members(db, params, now) {
   return { count, pages, page: current, members: rows };
 }
 
+// Keep only aggregate data. Authorization, users, sessions and live counts are always queried afresh.
+const reports = new WeakMap();
+export function cachedReport(db, now, days) {
+  let cache = reports.get(db);
+  if (!cache) reports.set(db, cache = new Map());
+  const previous = cache.get(days);
+  const date = Math.floor((now + korea) / day);
+  if (previous && previous.date === date && now >= previous.reportAt && now - previous.reportAt < 15000) {
+    return previous;
+  }
+  const entry = { ...report(db, now, days), reportAt: now, date };
+  cache.set(days, entry);
+  return entry;
+}
+
 export function serveAdmin({ db, req, res, action, send, getActivity, actor, health }) {
   if (action === "admin") {
     res.writeHead(200, {
@@ -102,7 +117,8 @@ export function serveAdmin({ db, req, res, action, send, getActivity, actor, hea
     case "overview": {
       const days = Number(params.get("days") ?? 7);
       if (![7, 14, 30].includes(days)) return send(400, {error:"기간을 확인하세요."});
-      Object.assign(data, report(db, now, days));
+      const { series, hours, reportAt } = cachedReport(db, now, days);
+      Object.assign(data, { series, hours, reportAt });
       break;
     }
     case "members": {

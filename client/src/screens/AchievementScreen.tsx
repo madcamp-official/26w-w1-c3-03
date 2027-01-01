@@ -1,19 +1,19 @@
-import { useRef, useState } from "react";
+import { memo, useRef, useState } from "react";
 import titles from "../../../server/titles.json";
 import { goals, secrets, type Secret, type Goal } from "../achievements";
 import type { useAlbum } from "../useAlbum";
 import { useScreenBack } from "../useScreenBack";
 import "./achievements.css";
 
-export function Trophy() {
+export const Trophy = memo(function Trophy() {
   return <svg viewBox="0 0 48 48" aria-hidden="true" fill="#ffcf57" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round">
     <path d="M12 10H4Q3 24 17 24M36 10H44Q45 24 31 24M21 26h6v9l7 3v4H14v-4l7-3z"/>
     <path d="M10 6h28q0 23-14 23T10 6Z"/>
     <path d="m24 10 2 4.5 5 .5-4 3.5 1.5 5L24 21l-4.5 2.5 1.5-5-4-3.5 5-.5Z" fill="#fffef5" strokeWidth="1.6"/>
   </svg>;
-}
+});
 
-function Emblem({ id }: { id: Goal }) {
+const Emblem = memo(function Emblem({ id }: { id: Goal }) {
   if (id === "wins") return <Trophy />;
   return <svg viewBox="0 0 48 48" aria-hidden="true" stroke="currentColor" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" fill="#fffef5">
     {id === "clicks" && <>
@@ -36,7 +36,7 @@ function Emblem({ id }: { id: Goal }) {
       <path d="M18 3h12l-6 11Z" fill="#ff764e"/>
     </>}
   </svg>;
-}
+});
 
 const motions = {
   clicks: ["none", "rotate(-14deg)", "rotate(11deg) scale(1.1)", "rotate(-5deg)", "none"],
@@ -61,6 +61,7 @@ function animateGoal(button: HTMLButtonElement, id: Goal) {
 
 const tabs = ["기본", "히든", "칭호"] as const;
 const ids = Object.keys(goals) as Goal[];
+const formatCount = new Intl.NumberFormat("ko-KR");
 type Album = ReturnType<typeof useAlbum>;
 const total = ids.reduce((n, id) => n + goals[id].levels.length, 0);
 function earnedCount(counts: Album["achievements"]["counts"]) {
@@ -87,7 +88,7 @@ export function AchievementScreen({ album, home, chat = false }: { album: Album;
   const [tab, setTab] = useState<typeof tabs[number]>("기본");
   const touched = useRef(new Set<Goal>());
   const hidden = tab === "히든";
-  const items = hidden ? options.filter(item => item.id in secrets)
+  const items = tab === "기본" ? [] : hidden ? options.filter(item => item.id in secrets)
     : [...options].sort((a, b) => Number(b.earned) - Number(a.earned));
   const earned = earnedCount(counts);
   const score = tab === "기본" ? earned : items.filter(item => item.earned).length;
@@ -116,7 +117,7 @@ export function AchievementScreen({ album, home, chat = false }: { album: Album;
           <Emblem id={id} />
         </button>
         <div className="goal-copy">
-          <div><h2>{title}</h2><strong>{value.toLocaleString("ko-KR")}{unit}</strong></div>
+          <div><h2>{title}</h2><strong>{formatCount.format(value)}{unit}</strong></div>
           <p>{detail}</p>
         </div>
         <ol aria-label={title + " 단계"}>{levels.map((level, i) => {

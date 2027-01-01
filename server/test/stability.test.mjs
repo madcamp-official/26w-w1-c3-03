@@ -117,7 +117,7 @@ test("업적 전송이 멈춰도 로그인 갱신이 완료되고 계정 응답 
   };
   runInNewContext(source("request") + "\nconst useAchievements = (() => {" + source("achievements") +
     ";return useAchievements})();\n" + source("useAlbum") + "\nglobalThis.app = useAlbum(false,0)", ctx);
-  await ctx.app.login();
+  await ctx.app.refresh();
   assert.equal(window.tasks.size, 1);
   window.fire(8000);
   const login = ctx.requestJson("/api/auth/login", "account");
@@ -142,7 +142,7 @@ test("매칭 등록 응답 누락 시 재접속하고 확인·취소·30초 만�
     if (!(n in slots)) slots[n] = v;
     return [slots[n], x => slots[n] = typeof x === "function" ? x(slots[n]) : x];
   }
-  const ctx = { window, socket, catalog:{chatSeconds:120}, useState,
+  const ctx = { window, socket, useCallback:f => f, catalog:{chatSeconds:120}, useState,
     useRef:v => useState({current:v})[0], useEffect:f => { const n = i++; slots[n] ??= f(); } };
   runInNewContext(source("useChat"), ctx);
   const render = () => { i = 0; return ctx.useChat(); };

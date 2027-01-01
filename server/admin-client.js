@@ -48,7 +48,7 @@ function drawBars(id, values, labels, index, select) {
   });
   highlight(index);
 }
-function drawReport({series, hours}) {
+function drawReport({series, hours, reportAt}) {
   const today = series.at(-1);
   put("todayRooms", number(today.rooms));
   put("todayMessages", number(today.messages));
@@ -79,7 +79,7 @@ function drawReport({series, hours}) {
     button.onclick = () => { selectedHour = i; choose(); };
   });
   const total = series.reduce((sum, item) => sum + item.rooms, 0);
-  put("period", "최근 " + series.length + "일 · 채팅방 " + number(total) + "개");
+  put("period", "최근 " + series.length + "일 · 채팅방 " + number(total) + "개 · " + kst(reportAt) + " 집계");
   el("history").replaceChildren(...series.slice().reverse().map(item => row(item.date, number(item.rooms),
     number(item.participants), number(item.messages), item.completed ? duration(item.duration / item.completed) : "—",
     number(item.signups))));

@@ -118,6 +118,21 @@ test("관리자 전용 페이지, 권한 변경, 검색 및 실시간 통계", {
   assert.equal((await get("admin")).status, 403);
 });
 
+test("통계 캐시는 DB·조회 기간별로 분리하며 15초 만료와 한국 자정에 갱신한다", async t => {
+  const { cachedReport } = await import("../admin.mjs");
+  const db = (await startServer(t)).store.database;
+  const other = (await startServer(t)).store.database;
+  const now = Date.parse("2026-03-01T23:59:40+09:00");
+  const first = cachedReport(db, now, 7);
+  db.prepare("INSERT INTO rooms(started_at) VALUES (?)").run(now + 1);
+  assert.equal(cachedReport(db, now + 14999, 7), first);
+  assert.equal(cachedReport(db, now + 5000, 14).series.at(-1).rooms, 1);
+  const updated = cachedReport(db, now + 15000, 7);
+  assert.equal(updated.series.at(-1).rooms, 1);
+  assert.equal(cachedReport(other, now + 15000, 7).series.at(-1).rooms, 0);
+  assert.equal(cachedReport(db, now + 20000, 7).series.at(-1).date, "2026-03-02");
+});
+
 test("한국 시간 자정 통계와 익명 참여자 중복 제거", async t => {
   const { report } = await import("../admin.mjs");
   const {store} = await startServer(t);

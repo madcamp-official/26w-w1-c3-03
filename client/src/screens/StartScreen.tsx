@@ -1,4 +1,5 @@
 import { useScreenBack } from "../useScreenBack";
+import { preloadLunch } from "../preload";
 import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
 import { AchievementButton, AchievementScreen } from "./AchievementScreen";
@@ -76,7 +77,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
       <div className="home-links">
-        <button className="lunch-open" disabled={joining || busy} onClick={() => setScreen("lunch")}>
+        <button className="lunch-open" onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>
           <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 뭐 먹지? 룰렛<span aria-hidden="true">›</span>
         </button>
         <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("achievements")} />

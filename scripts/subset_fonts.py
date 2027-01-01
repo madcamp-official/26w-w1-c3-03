@@ -10,12 +10,12 @@ root = Path(__file__).resolve().parents[1]
 src = root / "client/src"
 out = src / "fonts"
 out.mkdir(exist_ok=True)
-sources = [*src.rglob("*.ts*"), *src.rglob("*.css"), root / "server/catalog.json"]
+sources = [*src.rglob("*.ts*"), *src.rglob("*.css"), root / "server/catalog.json", root / "server/titles.json"]
 copy = "\n".join(path.read_text(encoding="utf-8") for path in sources)
 cats = json.loads((root / "server/catalog.json").read_text(encoding="utf-8"))["cats"]
 names = "".join(cat[0] for cat in cats)
 display = {
-    "bagel-fat-one": names + "몰입 냥이 누구게" + "".join(re.findall(r'choice\("([^"]+)"', copy)),
+    "bagel-fat-one": names + "몰입 냥이 누구게" + "".join(re.findall(r'(?:choice|drink)\("([^"]+)"', copy)),
     "gaegu": names + "틱택토 오목 텔레파시 게임" + "".join(cat[1] for cat in cats)
              + "".join(line for line in copy.splitlines() if 'className="pen"' in line),
 }

@@ -69,6 +69,6 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
       </div>}
     </div>
     <button className="primary" onClick={entry ? back : !detail && fresh >= 0 ? () => show(fresh) : start}>{action}</button>
-    <small>{album.error || (album.username ? "도감은 내 계정에 저장돼요." : "로그인하면 이 도감을 계정에 합쳐요.")}</small>
+    <small role="status">{album.syncing ? "도감을 동기화하고 있어요…" : album.error || (album.username ? "도감은 내 계정에 저장돼요." : "로그인하면 이 도감을 계정에 합쳐요.")}</small>
   </main>;
 }

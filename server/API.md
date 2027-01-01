@@ -57,7 +57,7 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 
 | 요청 | 동작 |
 |---|---|
-| GET /dashboard?view=overview&days=7 | 최근 7·14·30일 한국 시간 기준 일별 통계, 시간대별 매칭과 게임별 현재 방 수 |
+| GET /dashboard?view=overview&days=7 | 최근 7·14·30일 한국 시간 기준 일별 통계와 시간대별 매칭은 최대 15초 캐시하며 reportAt은 집계 시각이다. 한국 자정에는 즉시 갱신한다. 게임별 현재 방 수와 실시간 지표는 매번 조회한다. |
 | GET /dashboard?view=members | 회원별 가입일, 최근 로그인, 유효 세션 수. q, page, filter(all/admin/member/active), sort(name/recent/joined/sessions) 지원 |
 | GET /dashboard?view=security | 최근 50건의 관리자 작업 기록 |
 | GET /dashboard?view=health | 가동 시간, 메모리, DB 크기, 프록시 적용 여부, 서버·DB 오류 최근 100건. DB 쓰기 실패 시 최대 100건을 메모리에 보관하고 상태 조회 시 저장을 재시도한다. 재시작 시 미저장 내역은 사라진다. |

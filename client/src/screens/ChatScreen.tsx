@@ -1,5 +1,5 @@
 import { useScreenBack } from "../useScreenBack";
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { Fragment, memo, useMemo, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type Game, type ChatScreenProps } from "../types";
 import { AchievementButton, AchievementScreen } from "./AchievementScreen";
 import type { useAlbum } from "../useAlbum";
@@ -99,21 +99,79 @@ function ReactionPicker({ onPick }: { onPick: (index: number) => void }) {
   </div>;
 }
 
-export function ChatScreen({ chat, album, onLeave }: {
-  chat: ReturnType<typeof useChat>; album: ReturnType<typeof useAlbum>; onLeave: ChatScreenProps["onLeave"];
+function Composer({ input, signalTyping, onDraft, onSend, onFocus, children }: {
+  input: RefObject<HTMLTextAreaElement | null>;
+  signalTyping: (active: boolean) => void;
+  onDraft: (active: boolean) => void;
+  onSend: (text: string) => void;
+  onFocus: () => void;
+  children: ReactNode;
 }) {
-  const { messages, myNickname, partnerNickname, typing, changeTopic, send: onSend } = chat;
+  const [text, setText] = useState("");
   const lastSignal = useRef(0);
   function draft(value: string) {
     setText(value);
+    onDraft(!!value);
     if (!value.trim() || Date.now() - lastSignal.current > 800) {
       lastSignal.current = value.trim() ? Date.now() : 0;
-      chat.signalTyping(Boolean(lastSignal.current));
+      signalTyping(Boolean(lastSignal.current));
     }
   }
+  useLayoutEffect(() => {
+    const field = input.current;
+    if (!field || CSS.supports("field-sizing", "content")) return;
+    // Browsers without intrinsic textarea sizing still need to shrink after sending.
+    const fit = () => {
+      field.style.height = "auto";
+      field.style.height = field.scrollHeight + "px";
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [text, input]);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!text.trim()) return;
+    lastSignal.current = 0;
+    onSend(text);
+    setText("");
+    onDraft(false);
+  }
+
+  return (
+    <form onSubmit={submit}>
+      {children}
+      <textarea ref={input} onFocus={onFocus} rows={1} enterKeyHint="send" aria-label="메시지" placeholder="메시지를 적어 주세요" value={text}
+        onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
+        onKeyDown={e => {
+          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+          e.preventDefault();
+          if (!e.repeat) e.currentTarget.form?.requestSubmit();
+        }} />
+      <button onMouseDown={e => e.preventDefault()} disabled={!text.trim()}>전송</button>
+    </form>
+  );
+}
+
+const MessageLine = memo(function MessageLine({ message, nickname, gaming }: {
+  message: ReturnType<typeof useChat>["messages"][number]; nickname: string; gaming: boolean;
+}) {
+  return <div className={"line " + message.sender + "-line"}>
+    {gaming && message.sender === "partner" && <Cat variant="avatar" />}
+    <p className={"bubble " + message.sender + (message.reaction && isEmoji(message.text) ? " emoji" : "")}
+      aria-label={nickname + ": " + message.text}>{message.text}</p>
+    <time>{timeFormat.format(message.sentAt)}</time>
+  </div>;
+});
+
+export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof useAlbum>; chat: ReturnType<typeof useChat>; onLeave: ChatScreenProps["onLeave"] }) {
+  const { messages, myNickname, partnerNickname, typing, changeTopic, send: onSend } = chat;
   const [intro, setIntro] = useState(true);
   const [gaming, setGaming] = useState(false);
   const { game, play } = chat;
+  const panelChat = useMemo(() => ({ game, play, myNickname, partnerNickname }),
+    [game, play, myNickname, partnerNickname]);
   const [expanded, expand] = useState(false);
   const [menu, setMenu] = useState<number>();
   const [results, setResults] = useState<{ game: Game; index: number; kind: keyof typeof names; label: string }[]>([]);
@@ -179,17 +237,17 @@ export function ChatScreen({ chat, album, onLeave }: {
     input.current?.blur();
     expand(false);
   }
-  function closePanel() {
+  const closePanel = useCallback(() => {
     returnToBoard();
     setMenu(undefined);
     setGaming(false);
-  }
+  }, []);
   function openGame() {
     setMenu(game.phase === "over" ? game.revision : undefined);
     setGaming(true);
   }
   const [introTaps, setIntroTaps] = useState(0);
-  const [text, setText] = useState("");
+  const [drafting, setDrafting] = useState(false);
   const [sendingGreeting, setSendingGreeting] = useState(false);
   const [direct, setDirect] = useState(false);
   const [unread, setUnread] = useState(false);
@@ -227,11 +285,13 @@ export function ChatScreen({ chat, album, onLeave }: {
       [...prev, { game, kind: game.kind, index: messages.length, label }]);
   }, [game, messages.length]);
 
-  function cards(index: number) {
-    if (gaming && !expanded) return null;
-    return results.filter(r => r.index === index).map(r => {
+  const history = useMemo(() => {
+    if (gaming && !expanded) return new Map<number, ReactNode[]>();
+    const groups = new Map<number, ReactNode[]>();
+    for (const r of results) {
       const latest = r === results.at(-1) && !gaming && !gameNotice;
-      return <article className={latest ? "game-result" : "game-result past"} key={r.game.revision}>
+      const group = groups.get(r.index) ?? [];
+      group.push(<article className={latest ? "game-result" : "game-result past"} key={r.game.revision}>
         <button className="review-link" onClick={() => setPast(r.game)}>
           <strong>{names[r.kind]} · {r.label}</strong>
           <span>{latest ? "결과 보기" : "›"}</span>
@@ -240,9 +300,27 @@ export function ChatScreen({ chat, album, onLeave }: {
           play({ action: "invite", kind: r.kind });
           setGaming(true);
         }}>한 판 더</button>}
-      </article>;
-    });
-  }
+      </article>);
+      groups.set(r.index, group);
+    }
+    return groups;
+  }, [gaming, expanded, results, gameNotice, play]);
+  // Keep the complete accessible history. Let the browser skip layout and paint
+  // for whole offscreen groups while preserving their measured scroll size.
+  const messageGroups = useMemo(() => {
+    const groups = [];
+    for (let start = 0; start < messages.length; start += 20) {
+      groups.push(<div className={start + 20 < messages.length ? "message-group older" : "message-group"} key={start}>
+        {messages.slice(start, start + 20).map((message, i) => (
+          <Fragment key={i}>
+            <MessageLine message={message} gaming={gaming} nickname={message.sender === "me" ? myNickname : partnerNickname} />
+            {history.get(start + i + 1)}
+          </Fragment>
+        ))}
+      </div>);
+    }
+    return groups;
+  }, [messages, gaming, myNickname, partnerNickname, history]);
   const last = messages.at(-1);
 
   const chatPage = useRef<HTMLElement>(null);
@@ -323,32 +401,15 @@ export function ChatScreen({ chat, album, onLeave }: {
     return () => observer.disconnect();
   }, [first, gaming]);
 
-  useLayoutEffect(() => {
-    const field = input.current;
-    if (!field || CSS.supports("field-sizing", "content")) return;
-    // Browsers without intrinsic textarea sizing still need to shrink after sending.
-    const fit = () => {
-      field.style.height = "auto";
-      field.style.height = field.scrollHeight + "px";
-    };
-    fit();
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [text, intro, first]);
-
-  // Keep the last bubble above a growing draft before the next paint.
+  // ResizeObserver handles changes to the height of the draft.
   useLayoutEffect(() => {
     const el = log.current;
     if (el && follow.current) el.scrollTop = el.scrollHeight;
-  }, [text, typing, topic, results, gaming, expanded]);
+  }, [typing, topic, results, gaming, expanded]);
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
-    if (!text.trim()) return;
+  function sendDraft(text: string) {
     setDirect(false);
-    lastSignal.current = 0;
     onSend(text);
-    setText("");
     if (gaming && !inlineChat) returnToBoard();
     else input.current?.focus({ preventScroll: true });
   }
@@ -372,7 +433,7 @@ export function ChatScreen({ chat, album, onLeave }: {
       <AchievementScreen chat album={album} home={() => achievements.current?.close()} />
     </dialog>}
     {(gaming || game.phase === "play") &&
-      <GamePanel key={game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={chat} close={closePanel} startMenu={menu === game.revision} />}
+      <GamePanel key={game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={panelChat} close={closePanel} startMenu={menu === game.revision} />}
     {notice && (!gaming || expanded) && <small className="invite-feedback" role="status">{notice}</small>}
     {gaming && <>
       <button className="chat-handle" aria-expanded={expanded}
@@ -409,7 +470,7 @@ export function ChatScreen({ chat, album, onLeave }: {
 
     {first && !gaming ? <section className={"greetings" + (direct ? " direct" : "")}>
       <CatPair className="hello" />
-      {text ? <h2 className="pen">첫마디를 적고 있어요</h2> : direct ? <>
+      {drafting ? <h2 className="pen">첫마디를 적고 있어요</h2> : direct ? <>
         <h2 className="pen">자유롭게 말을 걸어 보세요</h2>
         <button className="plain" onClick={() => setDirect(false)}>추천 인사 다시 보기</button>
       </> : <>
@@ -429,14 +490,8 @@ export function ChatScreen({ chat, album, onLeave }: {
       {!gaming ? <div className="connected"><CatPair className="mini" />
         <span>{partnerNickname}님과 연결됐어요</span>
       </div> : !messages.length && (!expanded || first) && !typing && <small>고양이 버튼으로 이모티콘을 보내 보세요.</small>}
-      {cards(0)}
-      {messages.map((message, i) => (
-        <Fragment key={i}><div className={"line " + message.sender + "-line"}>
-          {gaming && message.sender === "partner" && <Cat variant="avatar" />}
-          <p className={"bubble " + message.sender + (message.reaction && isEmoji(message.text) ? " emoji" : "")} aria-label={(message.sender === "me" ? myNickname : partnerNickname) + ": " + message.text}>{message.text}</p>
-          <time>{timeFormat.format(message.sentAt)}</time>
-        </div>{cards(i+1)}</Fragment>
-      ))}
+      {history.get(0)}
+      {messageGroups}
       {typing && <div className="replying" role="status">
         <Cat variant="avatar" label="입력 중인 고양이와 놀기" />
         <span className="reply-dots" aria-hidden="true"><i /><i /><i /></span>
@@ -448,20 +503,13 @@ export function ChatScreen({ chat, album, onLeave }: {
     <div className="reaction-anchor">
       {pickerOpen && <ReactionPicker onPick={react} />}
     </div>
-    <form onSubmit={submit}>
+    <Composer input={input} signalTyping={chat.signalTyping} onDraft={setDrafting} onSend={sendDraft}
+      onFocus={() => { if (gaming && !inlineChat) expand(true); }}>
       {canReact && <button type="button" ref={reactionToggle} className="reaction-toggle" aria-disabled={cooling} aria-label="빠른 반응"
         aria-expanded={pickerOpen} aria-controls={pickerOpen ? "reaction-picker" : undefined}
         onMouseDown={e => e.preventDefault()} onClick={() => !cooling && setPicking(!pickerOpen)}><ReactionIcon /></button>}
       {!gaming && <button type="button" className="game-open" onClick={openGame}>게임</button>}
-      <textarea ref={input} onFocus={() => { if (gaming && !inlineChat) expand(true); }} rows={1} enterKeyHint="send" aria-label="메시지" placeholder="메시지를 적어 주세요" value={text}
-        onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
-        onKeyDown={e => {
-          if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
-          e.preventDefault();
-          if (!e.repeat) e.currentTarget.form?.requestSubmit();
-        }} />
-      <button onMouseDown={e => e.preventDefault()} disabled={!text.trim()}>전송</button>
-    </form>
+    </Composer>
     <dialog className="history-dialog" ref={historyDialog} aria-label="지난 게임 결과" onClose={() => setPast(undefined)}>
       {past && <GamePanel key={past.revision} chat={{ ...chat, game: past }} startMenu={false} archived
         close={() => historyDialog.current?.close()} />}

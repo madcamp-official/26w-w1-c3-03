@@ -1,5 +1,5 @@
-/* Keep these after Fontsource. Other glyphs (including free-form chat)
-   continue to use the original faces. Regenerate with scripts/subset_fonts.py. */
+/* Keep these after Fontsource. Free-form chat can fall back to the
+   full Noto Sans KR family. Regenerate with scripts/subset_fonts.py. */
 @font-face {
   font-family: "Noto Sans KR Variable";
   font-weight: 100 900;

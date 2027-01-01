@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { socket } from "./socket";
 import {
   MAX_MESSAGE_LENGTH,
@@ -297,17 +297,19 @@ export function useChat() {
     changeStatus("home");
   }
 
+  const play = useCallback((action: GameAction) => {
+    if (statusRef.current === "chatting" && socket.connected) {
+      socket.emit("game_action", { ...action, revision: game.revision });
+    }
+  }, [game.revision]);
+
   return {
     status,
     joining,
     notice,
     messages,
     game,
-    play: (action: GameAction) => {
-      if (statusRef.current === "chatting" && socket.connected) {
-        socket.emit("game_action", { ...action, revision: game.revision });
-      }
-    },
+    play,
     ...match,
     elapsedMs,
     clock,
