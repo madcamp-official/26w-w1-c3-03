@@ -44,12 +44,12 @@
 .game-choices .game-preview.baseball, .game-ticket .game-preview.baseball { padding: 0; font-size: clamp(13px,2.3cqh,19px); }
 .game-choices:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .game-choices:has(> :nth-child(5)) button {
-  flex-direction: column; gap: 5px; padding: clamp(6px,1.4cqh,14px) 6px; text-align: center; word-break: keep-all; font-size: 12px;
+  flex-direction: column; gap: 3px; padding: clamp(5px,.8cqh,8px) 6px; text-align: center; word-break: keep-all; font-size: 12px;
 }
 /* 홀수면 마지막 카드는 가로로 길게 놓는다. */
 .game-choices:has(> :nth-child(5)) button:last-child:nth-child(odd) {
   grid-column: span 2; flex-direction: row; justify-content: center; gap: 14px; text-align: left;
 }
-.game-panel.lobby:has(.game-choices > :nth-child(5)) .pair { display: none; }
 .game-choices:has(> :nth-child(5)) b { font-size: clamp(17px,2.7cqh,22px); }
 .game-choices button:nth-child(5) { background: var(--green); }
+@container (height < 840px) { .game-panel.lobby:has(.game-choices > :nth-child(5)) .pair { display: none; } }
