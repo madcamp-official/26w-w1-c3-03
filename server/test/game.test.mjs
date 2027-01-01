@@ -141,7 +141,7 @@ test("틱택토 무승부 후 초대 거절 및 취소", () => {
   assert.equal(game.view(0).reason, "cancel");
 });
 
-test("밸런스 게임은 둘 다 고른 뒤에만 공개하고 다섯 문제 뒤에 끝난다", () => {
+test("텔레파시 게임은 둘 다 고른 뒤에만 공개하고 다섯 문제 뒤에 끝난다", () => {
   const { game, act } = start("balance");
   const seen = new Set();
   for (let round = 1; round <= 5; round++) {
@@ -179,7 +179,7 @@ test("밸런스 게임은 둘 다 고른 뒤에만 공개하고 다섯 문제 �
   assert.ok(act(1, "move", 0));
 });
 
-test("밸런스 게임 중에는 채팅 시계가 멈추고 그만두면 다시 흐른다", { timeout: 10000 }, async t => {
+test("텔레파시 게임 중에는 채팅 시계가 멈추고 그만두면 다시 흐른다", { timeout: 10000 }, async t => {
   const app = await startServer(t);
   const [a, b] = await Promise.all([connectClient(t, app.url), connectClient(t, app.url)]);
   await matchPair(app, a, b);
