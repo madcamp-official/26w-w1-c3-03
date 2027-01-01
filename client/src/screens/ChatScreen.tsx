@@ -60,7 +60,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
       <small role="status" className={alert ? "time-warning" : undefined}>{label}</small>
       <strong role="timer" aria-label={turnEnd ? label + " 남은 시간" : "남은 시간"}>{board && turnEnd ? seconds + "초" : clock}</strong>
     </div>
-    <button className="exit" onClick={onExit}>{gaming ? "게임 접기" : "나가기"}</button>
+    {!gaming && <button className="exit" onClick={onExit}>나가기</button>}
   </header>;
 }
 
@@ -411,7 +411,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
 
   return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat ? game.kind : undefined}>
     <ChatHeader game={chat.game} timer={chat.clock} partnerNickname={partnerNickname} partnerTitle={chat.partnerTitle} gaming={gaming}
-      onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
+      onExit={() => dialog.current?.showModal()} />
     {!gaming && <AchievementButton chat album={album} open={() => setShowAchievements(true)} />}
     {showAchievements && <dialog className="achievement-dialog" ref={achievements} aria-label="나의 업적"
       onClose={() => setShowAchievements(false)}>
@@ -421,18 +421,18 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       <GamePanel key={"match" in game ? "match" + game.match : game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={panelChat} close={closePanel} startMenu={menu === game.revision} />}
     {notice && (!gaming || expanded) && <small className="invite-feedback" role="status">{notice}</small>}
     {gaming && <>
-      <button className="chat-handle" aria-expanded={expanded}
+      <button type="button" className="chat-handle"
         onPointerDown={e => { swipe.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
         onPointerUp={e => {
-          if (e.clientY < swipe.current - 16) expand(true);
+          if (!expanded && e.clientY < swipe.current - 16) closePanel();
           if (e.clientY > swipe.current + 16) returnToBoard();
         }}
         onClick={e => {
           if (e.detail && Math.abs(e.clientY - swipe.current) > 16) return;
           if (expanded) returnToBoard();
-          else { expand(true); jumpToLatest(); }
+          else closePanel();
         }}>
-        <span>{expanded ? "게임으로 돌아가기 ↓" : "채팅 펼치기 ↑"}</span>
+        <span>{expanded ? "게임으로 돌아가기 ↓" : "게임 접기 ↑"}</span>
         {expanded && revealed ? <RoundSummary game={game} /> : expanded && game.phase === "invite"
           ? <InviteTime game={game} /> : <span aria-live="polite">{unread || received ? "새 메시지" : expanded ? gameLabel(game) : ""}</span>}
       </button>
