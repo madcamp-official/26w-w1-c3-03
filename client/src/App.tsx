@@ -130,7 +130,7 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
 
   if (showCard) return <AlbumScreen album={album} initial={pair} home={home}
     start={() => { setShowCard(false); rematch(); }} />;
-  const seconds = Math.max(0, Math.floor((chat.endedAt - chat.startedAt) / 1000));
+  const seconds = Math.max(0, Math.floor(chat.elapsedMs / 1000));
   const summary = {
     duration: (seconds >= 60 ? Math.floor(seconds / 60) + "분 " : "") + seconds % 60 + "초",
     discovery: exchanged && album.entries[pair]?.count === 1 ? chat.partnerNickname : undefined,

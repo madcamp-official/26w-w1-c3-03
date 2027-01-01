@@ -2,8 +2,10 @@
 // 혼자 접속해도 1초 뒤 매칭되고, 보낸 말에 자동으로 답한다.
 // 채팅에서 "/leave"를 보내면 상대가 나간 상황을 확인할 수 있다.
 import { Server } from "socket.io";
+import { createGame } from "../server/game.mjs";
 
-import { CHAT_MS, createConversation, names } from "../server/conversation.mjs";
+import { createConversation, names } from "../server/conversation.mjs";
+import { createChatClock } from "../server/chatClock.mjs";
 
 const PORT = Number(process.env.PORT) || 3000;
 const MATCH_DELAY = 1000;
@@ -16,12 +18,15 @@ io.on("connection", (socket) => {
   let state = "idle"; // "idle" | "waiting" | "chatting"
   let timers = [];
   let conversation;
+  let game;
+  let clock;
   let matchIndex = Math.floor(Math.random() * names.length);
 
   const later = (fn, delay) => timers.push(setTimeout(fn, delay));
 
   // 예약된 매칭과 답장을 모두 취소해야 다음 방에 섞이지 않는다.
   const reset = () => {
+    clock?.stop();
     timers.forEach(clearTimeout);
     timers = [];
     state = "idle";
@@ -34,13 +39,14 @@ io.on("connection", (socket) => {
     later(() => {
       state = "chatting";
       conversation = createConversation();
+      game = createGame();
       const mine = names[preference?.cat] ?? names[0];
       if (names[matchIndex % names.length] === mine) matchIndex++;
       const startedAt = Date.now();
-      later(() => {
+      clock = createChatClock(startedAt, () => {
         reset();
-        socket.emit("room_expired", startedAt + CHAT_MS);
-      }, CHAT_MS);
+        socket.emit("room_expired", clock.expiresAt);
+      });
       socket.emit("matched", {
         startedAt,
         myNickname: mine,
@@ -51,6 +57,24 @@ io.on("connection", (socket) => {
 
   socket.on("leave_queue", () => {
     if (state === "waiting") reset();
+  });
+
+  function play(player, request) {
+    const now = Date.now();
+    if (state !== "chatting" || now >= clock.expiresAt || !game.update(player, request)) return false;
+    const view = game.view(0);
+    socket.emit("game_state", view, clock.sync(view.phase === "play", now));
+    return true;
+  }
+
+  socket.on("game_action", request => {
+    if (!play(0, request)) return;
+    const { phase, turn, revision, board } = game.view(1);
+    if (phase !== "invite" && !(phase === "play" && turn === 2)) return;
+    later(() => {
+      const at = board?.findIndex(cell => !cell);
+      play(1, { revision, action: phase === "invite" ? "accept" : "move", at });
+    }, REPLY_DELAY);
   });
 
   socket.on("change_topic", request => {

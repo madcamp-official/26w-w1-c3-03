@@ -4,6 +4,22 @@
 
 이 문서의 매칭·메시지·퇴장 기능은 실제 서버에 구현되어 있다. 테스트는 프로젝트 루트에서 `node --test server/test/*.test.mjs`로 실행한다.
 
+## 채팅방 미니게임
+
+클라이언트는 `game_action`에 `revision`과 `action`을 보낸다. 매칭 직후 버전은 0이며 이후에는 마지막 `game_state`의 버전을 사용한다.
+
+| action | 동작 |
+|---|---|
+| `invite` | 대기 또는 결과 화면에서 `kind`를 `tic` 또는 `gomoku`로 지정해 초대 |
+| `accept` | 초대받은 사람이 수락 |
+| `cancel` | 보낸 사람은 취소, 받은 사람은 거절 |
+| `move` | `at`에 왼쪽 위부터 행 우선으로 센 0 기반 위치 전달 |
+| `resign` | 진행 중 기권 |
+
+유효한 요청마다 서버가 버전을 1 올리고 두 참가자에게 각자의 `game_state`를 보낸다. `phase`는 `idle`, `invite`, `play`, `over` 순으로 진행한다. `mine`, `turn`, `board`, `winner`에서 1은 X 또는 흑돌, 2는 O 또는 백돌이다. 0은 빈칸 또는 무승부다. `last`는 마지막 위치, `line`은 승리한 위치 목록이다. 오래된 버전, 차례 위반, 중복 착수는 무시한다. 게임은 채팅방과 함께 만료되며 별도로 저장하지 않는다.
+
+`game_state`의 두 번째 인자는 두 참가자에게 공통으로 전달하는 남은 채팅 시간(ms)이다. 서버는 `play` 진입 시 방 만료 예약을 해제하고, `over` 진입 시 남아 있던 시간만큼 다시 예약한다. 게임판을 접거나 메시지를 보내도 타이머 상태는 변하지 않는다.
+
 ## 연결 정보
 
 | 항목 | 값 |
@@ -54,7 +70,7 @@ const socket = io({
 | 서버 → 클라이언트 | `waiting` | 없음 | 대기 등록 완료 |
 | 서버 → 클라이언트 | `matched` | `{ myNickname: string, partnerNickname: string }` | 매칭 완료 |
 | 서버 → 클라이언트 | `new_message` | `{ sender: "me" 또는 "partner", text: string, sentAt: number }` | 메시지 수신 |
-| 서버 → 클라이언트 | `room_expired` | 종료 시각(ms) | 매칭 120초 후 양쪽 대화를 종료하고 재매칭을 허용한다. |
+| 서버 → 클라이언트 | `room_expired` | 종료 시각(ms) | 대국 시간을 제외한 120초가 지나면 양쪽 대화를 종료하고 재매칭을 허용한다. |
 | 서버 → 클라이언트 | `partner_left` | 없음 | 상대 퇴장 또는 연결 해제 |
 
 업무 요청에는 acknowledgement 콜백이나 HTTP 상태 코드가 없다. 잘못된 상태·입력의 요청은 무시하고 별도 업무 오류 이벤트는 보내지 않는다. `connect`, `connect_error`, `disconnect`는 Socket.IO가 제공하는 연결 이벤트이다.

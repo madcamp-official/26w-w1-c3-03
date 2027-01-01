@@ -2,6 +2,7 @@ import { useScreenBack } from "../useScreenBack";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
 import { Masthead } from "./StartScreen";
+import { GamePanel, gameLabel } from "./GamePanel";
 import { Cat, CatPair, ReceiverArt } from "../Cats";
 
 import catalog from "../../../server/catalog.json";
@@ -11,11 +12,18 @@ const { greetings, topics } = catalog;
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
 const CHAT_SECONDS = catalog.chatSeconds;
 
-function ChatHeader({ startedAt, partnerNickname, onExit }: { startedAt: number; partnerNickname: string; onExit: () => void }) {
+function ChatHeader({ timer, partnerNickname, onExit, gaming }: {
+  timer: ReturnType<typeof useChat>["clock"]; partnerNickname: string; onExit: () => void; gaming: boolean;
+}) {
   const [seconds, setSeconds] = useState(CHAT_SECONDS);
+  const paused = !timer.runningSince;
 
-  useEffect(() => {
-    const end = startedAt + CHAT_SECONDS * 1000;
+  useLayoutEffect(() => {
+    if (paused) {
+      setSeconds(Math.ceil(timer.remainingMs / 1000));
+      return;
+    }
+    const end = timer.runningSince + timer.remainingMs;
     let timeout: number;
     // 탭이 숨겨져 타이머가 늦게 실행돼도 실제 경과 시간으로 보정한다.
     function update() {
@@ -33,15 +41,15 @@ function ChatHeader({ startedAt, partnerNickname, onExit }: { startedAt: number;
       window.clearTimeout(timeout);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [startedAt]);
+  }, [timer, paused]);
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
-  const phase = seconds === 0 ? "elapsed" : seconds <= 10 ? "urgent" : seconds <= 30 ? "soon" : "normal";
+  const phase = paused ? "paused" : seconds === 0 ? "elapsed" : seconds <= 10 ? "urgent" : seconds <= 30 ? "soon" : "normal";
   const showThirty = seconds <= 30 && seconds > 27;
   const showTen = seconds <= 10 && seconds > 7;
-  const alert = showThirty || showTen;
-  const label = seconds === 0 ? "대화 종료" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
+  const alert = !paused && (showThirty || showTen);
+  const label = paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
   return <header className="top">
     <Cat avatar alert={alert} />
     <div className="partner-info">
@@ -52,12 +60,12 @@ function ChatHeader({ startedAt, partnerNickname, onExit }: { startedAt: number;
       <small role="status">{label}</small>
       <strong role="timer" aria-label="남은 시간">{clock}</strong>
     </div>
-    <button className="exit" onClick={onExit}>나가기</button>
+    <button className="exit" onClick={onExit}>{gaming ? "채팅방" : "나가기"}</button>
   </header>;
 }
 
 export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>; onLeave: ChatScreenProps["onLeave"] }) {
-  const { messages, myNickname, partnerNickname, startedAt, typing, changeTopic, send: onSend } = chat;
+  const { messages, myNickname, partnerNickname, typing, changeTopic, send: onSend } = chat;
   const lastSignal = useRef(0);
   function draft(value: string) {
     setText(value);
@@ -67,6 +75,8 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     }
   }
   const [intro, setIntro] = useState(true);
+  const [gaming, setGaming] = useState(false);
+  const gameNotice = !gaming && chat.game.phase !== "idle";
   const [introTaps, setIntroTaps] = useState(0);
   const [text, setText] = useState("");
   const [direct, setDirect] = useState(false);
@@ -76,7 +86,8 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useScreenBack(() => {
-    if (dialog.current?.open) dialog.current.close();
+    if (gaming) setGaming(false);
+    else if (dialog.current?.open) dialog.current.close();
     else if (dialog.current) dialog.current.showModal();
     else setIntro(false);
   });
@@ -171,7 +182,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [first]);
+  }, [first, gaming]);
 
   useLayoutEffect(() => {
     const field = input.current;
@@ -212,10 +223,15 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     <small>잠시 후 자동으로 채팅방으로 이동해요.</small>
   </main>;
 
-  return <main className="chat" ref={chatPage}>
-    <ChatHeader startedAt={startedAt} partnerNickname={partnerNickname} onExit={() => dialog.current?.showModal()} />
+  return <main className={gaming ? "chat gaming" : "chat"} ref={chatPage}>
+    <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} gaming={gaming}
+      onExit={() => gaming ? setGaming(false) : dialog.current?.showModal()} />
+    {gaming && <GamePanel key={chat.game.revision} chat={chat} close={() => setGaming(false)} />}
+    {gameNotice && <button className="game-notice" onClick={() => setGaming(true)}>
+      <span aria-live="polite">{gameLabel(chat.game)}</span><span>열기　›</span>
+    </button>}
 
-    {question && !ready && <section className="topic" aria-live="polite">
+    {!gaming && question && !ready && <section className="topic" aria-live="polite">
       <img src="/cats/paw.svg" alt="" />
       <div key={topic.revision}>
         {swapped(chat.topics.length - 1) && <small className="swap-note">질문이 바뀌었어요</small>}
@@ -229,7 +245,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
         onClick={() => changeTopic(false)}>{mine || theirs ? "답변 중" : "교체"}</button>
     </section>}
 
-    {first ? <section className={"greetings" + (direct ? " direct" : "")}>
+    {first && !gaming ? <section className={"greetings" + (direct ? " direct" : "")}>
       <CatPair className="hello" />
       {text ? <h2 className="pen">첫마디를 적고 있어요</h2> : direct ? <>
         <h2 className="pen">먼저 답해 볼까요?</h2>
@@ -245,13 +261,13 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
         follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 32;
         if (follow.current) setUnread(false);
       }}>
-      <div className="connected"><CatPair className="mini" />
+      {!gaming ? <div className="connected"><CatPair className="mini" />
         <span>{partnerNickname}님과 연결됐어요</span>
-      </div>
+      </div> : first && !typing && <small>게임 중에도 메시지를 주고받을 수 있어요.</small>}
       {messages.map((message, i) => {
         const label = records.get(i);
         return <Fragment key={i}>
-          {label && <p className="record">{label}</p>}
+          {!gaming && label && <p className="record">{label}</p>}
           <div className={"line " + message.sender + "-line"}>
           <p className={"bubble " + message.sender} aria-label={(message.sender === "me" ? myNickname : partnerNickname) + ": " + message.text}>{message.text}</p>
           <time>{timeFormat.format(message.sentAt)}</time>
@@ -264,11 +280,12 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
         <span>{partnerNickname}님이 입력 중이에요</span>
       </div>}
     </div>}
-    {first && typing && <small className="initial-typing" role="status">{partnerNickname}님이 입력 중이에요</small>}
-    {unread ? <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button> : question && ready && <button className="next" onClick={() => changeTopic(true)}>
+    {!gaming && first && typing && <small className="initial-typing" role="status">{partnerNickname}님이 입력 중이에요</small>}
+    {unread ? <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button> : !gaming && question && ready && <button className="next" onClick={() => changeTopic(true)}>
       {topic.round === topics.length - 1 ? "자유롭게 대화하기" : "다음 질문 보기　→"}
     </button>}
     <form onSubmit={submit}>
+      {!gaming && !gameNotice && <button type="button" className="game-open" onClick={() => setGaming(true)}>게임</button>}
       <textarea ref={input} rows={1} enterKeyHint="send" aria-label="메시지" placeholder={first && direct ? "답을 적어 주세요" : "메시지를 적어 주세요"} value={text}
         onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
         onKeyDown={e => {
