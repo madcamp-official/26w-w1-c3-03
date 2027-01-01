@@ -40,7 +40,9 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   const alert = !turnEnd && !paused && (showThirty || showTen);
   const label = preparing ? "시작까지" : turnEnd && board ? (board.turn === board.mine ? "내 차례" : "상대 차례")
     : paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남음" : showTen ? "10초 남음" : "남은 시간";
-  return <header className="top">
+  const gomokuWarning = board?.kind === "gomoku" && board.turn === board.mine &&
+    !!turnEnd && !preparing && seconds > 0 && seconds <= 2;
+  return <header className="top" data-gomoku-warning={gomokuWarning || undefined}>
     <Cat variant="avatar" alert={alert} />
     <div className="partner-info">
       <h1 className={partnerNickname.length > 6 ? "long-name" : undefined}>{partnerNickname}</h1>
