@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createBalance } from "../balance.mjs";
 import { createGame } from "../game.mjs";
 import { createChatClock } from "../chatClock.mjs";
 import { startServer, connectClient, dispatch, flushClients, matchPair, recordEvents } from "./helpers.mjs";
@@ -182,6 +183,25 @@ test("텔레파시 게임은 둘 다 고른 뒤에만 공개하고 다섯 문제
   assert.ok(act(0, "accept"));
   assert.equal(act(1, "pick", 0), false);
   assert.ok(act(1, "move", 0));
+});
+
+test("텔레파시 게임은 문제를 다시 채워도 한 게임에 같은 문제를 내지 않는다", () => {
+  // 무작위로 뽑으므로 여러 방에서 반복해 확인한다.
+  for (let room = 0; room < 200; room++) {
+    const balance = createBalance();
+    balance.start(); // 한 문제만 보고 그만두면 이후 게임 도중에 문제가 바닥난다.
+    for (let count = 0; count < 30; count++) {
+      let game = balance.start();
+      const seen = new Set();
+      while (game.phase !== "over") {
+        seen.add(game.options.join());
+        balance.pick(game, 0, 0);
+        balance.pick(game, 1, 0);
+        game = balance.next(game);
+      }
+      assert.equal(seen.size, 5);
+    }
+  }
 });
 
 test("텔레파시 게임 중에는 채팅 시계가 멈추고 그만두면 다시 흐른다", { timeout: 10000 }, async t => {
