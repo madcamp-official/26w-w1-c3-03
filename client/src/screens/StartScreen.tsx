@@ -9,7 +9,7 @@ function InlineDots() {
 }
 
 export function Masthead() {
-  return <header className="mast"><b>CAT LINE</b>1:1 익명 채팅</header>;
+  return <header className="mast"><b>flow cat</b>1:1 익명 채팅</header>;
 }
 
 type StartScreenProps = {
@@ -31,11 +31,11 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
     start={() => { setScreen("home"); onStart(); }} />;
   return <main className="page home">
-    <header className="mast"><b>CAT LINE</b>
+    <header className="mast"><b>flow cat</b>
       <button className="account-open" disabled={joining} onClick={() => setScreen("account")}>로그인</button>
       <AlbumButton album={album} disabled={joining} open={() => setScreen("album")} />
     </header>
-    <div className="logo"><h1>여보냥!</h1><p className="pen">저쪽엔 누가 있을까?</p></div>
+    <div className="logo"><h1>몰입 냥이</h1><p className="pen">저쪽엔 누가 있을까?</p></div>
     <CatPair />
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 1:1 익명 채팅</p>
@@ -73,7 +73,7 @@ export function Result({duration, discovery, openCard, title, detail, action, fi
         waiting ? <Cat portrait /> : <div className="portrait"><CatArt /></div>}
       {discovery ? <button className="discovery" onClick={openCard}>
         <b>NEW</b> {discovery} 도감 카드 보기　→
-      </button> : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>여보냥<InlineDots />?</> : "여보냥…?"}</p>}
+      </button> : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>몰입 냥이<InlineDots />?</> : "몰입 냥이…?"}</p>}
     </div>
     <button className="primary" disabled={joining} onClick={onStart}>
       {joining ? <>연결 중<InlineDots /></> : action ?? "새 상대 찾기"}

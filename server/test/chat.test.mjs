@@ -306,7 +306,7 @@ test("두 사람의 질문과 시작 시각이 같고 추천 인사만 답변에
   const typing = recordEvents(b, "typing");
   await dispatch(app, a, "typing", true);
   for (const client of [a, b]) await dispatch(app, client, "change_topic", { action: "swap", revision: 0 });
-  await dispatch(app, a, "send_message", { text: "여보냥? 잘 들려요?" });
+  await dispatch(app, a, "send_message", { text: "몰입 냥이? 잘 들려요?" });
   await dispatch(app, b, "send_message", { text: "학식" });
   await dispatch(app, a, "change_topic", { action: "next", revision: 1 });
   await dispatch(app, a, "send_message", { text: "라면" });
