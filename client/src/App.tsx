@@ -174,7 +174,7 @@ function ChatFlow({ chat, album, exchanged, pair, onNewPair }: {
   if (screen === "ended") return <Result finished={chat.left || chat.timedOut}
     title={chat.timedOut ? "대화 시간이 끝났어요" : chat.left ? "대화를 마쳤어요" : chat.partnerNickname + "님이 나갔어요"}
     detail="이 방에는 다시 들어올 수 없어요." joining={chat.joining}
-    again={chat.again} partner={chat.partnerNickname} onAgain={chat.requestAgain} onDismiss={chat.dismissAgain}
+    preferNew={!chat.timedOut} again={chat.again} partner={chat.partnerNickname} onAgain={chat.requestAgain} onDismiss={chat.dismissAgain}
     onStart={rematch} {...summary} duration={chat.timedOut ? catalog.chatSeconds / 60 + "분" : summary.duration} onHome={home} />;
 
   return <ChatScreen chat={chat} album={album} onLeave={chat.leave} />;

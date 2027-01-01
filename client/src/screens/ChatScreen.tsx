@@ -82,7 +82,8 @@ function ReactionPicker({ onPick }: { onPick: (index: number) => void }) {
   </div>;
 }
 
-function Composer({ input, signalTyping, onDraft, onSend, onFocus, children }: {
+function Composer({ saved, input, signalTyping, onDraft, onSend, onFocus, children }: {
+  saved: RefObject<string>;
   input: RefObject<HTMLTextAreaElement | null>;
   signalTyping: (active: boolean) => void;
   onDraft: (active: boolean) => void;
@@ -90,9 +91,10 @@ function Composer({ input, signalTyping, onDraft, onSend, onFocus, children }: {
   onFocus: () => void;
   children: ReactNode;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(saved.current);
   const lastSignal = useRef(0);
   function draft(value: string) {
+    saved.current = value;
     setText(value);
     onDraft(!!value);
     if (!value.trim() || Date.now() - lastSignal.current > 800) {
@@ -118,6 +120,7 @@ function Composer({ input, signalTyping, onDraft, onSend, onFocus, children }: {
     if (!text.trim()) return;
     lastSignal.current = 0;
     onSend(text);
+    saved.current = "";
     setText("");
     onDraft(false);
   }
@@ -157,7 +160,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     [game, play, myNickname, partnerNickname]);
   const [expanded, expand] = useState(false);
   const [menu, setMenu] = useState<number>();
-  const [results, setResults] = useState<{ game: Game; index: number; kind: keyof typeof names; label: string }[]>([]);
+  const { results, setResults, startedAt } = chat;
   const [past, setPast] = useState<Game>();
   const historyDialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -247,6 +250,12 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   useLayoutEffect(() => {
     if (showAchievements) achievements.current?.showModal();
   }, [showAchievements]);
+  useLayoutEffect(() => {
+    if (incoming) {
+      historyDialog.current?.close();
+      achievements.current?.close();
+    }
+  }, [incoming]);
   useScreenBack(() => {
     if (achievements.current?.open) achievements.current.close();
     else if (historyDialog.current?.open) historyDialog.current.close();
@@ -258,16 +267,16 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     else setIntro(false);
   });
   const log = useRef<HTMLDivElement>(null);
-  const first = !messages.length && !results.length;
+  const first = !chat.againId && !messages.length && !results.length;
   useLayoutEffect(() => {
     if (game.phase !== "over") return;
     const label = game.kind === "wheel" ? game.items[game.index!]
       : game.kind === "balance" ? "일치율 " + score(game)
       : game.reason === "timeout" ? (game.winner === game.mine ? "시간승" : "시간패")
       : !game.winner ? "무승부" : game.winner === game.mine ? "승리!" : "패배";
-    setResults(prev => prev.at(-1)?.game.revision === game.revision ? prev :
-      [...prev, { game, kind: game.kind, index: messages.length, label }]);
-  }, [game, messages.length]);
+    setResults(prev => prev.at(-1)?.session === startedAt && prev.at(-1)?.game.revision === game.revision ? prev :
+      [...prev, { session: startedAt, game, kind: game.kind, index: messages.length, label }]);
+  }, [game, messages.length, startedAt, setResults]);
 
   const history = useMemo(() => {
     if (gaming && !expanded) return new Map<number, ReactNode[]>();
@@ -275,7 +284,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     for (const r of results) {
       const latest = r === results.at(-1) && !gaming && !gameNotice;
       const group = groups.get(r.index) ?? [];
-      group.push(<article className={latest ? "game-result" : "game-result past"} key={r.game.revision}>
+      group.push(<article className={latest ? "game-result" : "game-result past"} key={r.session + ":" + r.game.revision}>
         <button className="review-link" onClick={() => setPast(r.game)}>
           <strong>{names[r.kind]} · {r.label}</strong>
           <span>{latest ? "결과 보기" : "›"}</span>
@@ -385,6 +394,21 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     return () => observer.disconnect();
   }, [first, gaming]);
 
+  // Give the newest bubble room without pushing the board off screen.
+  useLayoutEffect(() => {
+    const el = log.current;
+    const line = el?.querySelector(".message-group:last-of-type .line:last-child, .message-group:has(+ .replying) .line:last-child");
+    if (!gaming || expanded || !el || !line) return;
+    const resize = () => el.style.setProperty("--latest-height", Math.ceil(line.getBoundingClientRect().height + 10) + "px");
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(line);
+    return () => {
+      observer.disconnect();
+      el.style.removeProperty("--latest-height");
+    };
+  }, [last, gaming, expanded, typing]);
+
   // ResizeObserver handles changes to the height of the draft.
   useLayoutEffect(() => {
     const el = log.current;
@@ -487,7 +511,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     <div className="reaction-anchor">
       {pickerOpen && <ReactionPicker onPick={react} />}
     </div>
-    <Composer input={input} signalTyping={chat.signalTyping} onDraft={setDrafting} onSend={sendDraft}
+    <Composer saved={chat.draft} input={input} signalTyping={chat.signalTyping} onDraft={setDrafting} onSend={sendDraft}
       onFocus={() => { if (gaming && !inlineChat) expand(true); }}>
       {canReact && <button type="button" ref={reactionToggle} className="reaction-toggle" aria-disabled={cooling} aria-label="빠른 반응"
         aria-expanded={pickerOpen} aria-controls={pickerOpen ? "reaction-picker" : undefined}

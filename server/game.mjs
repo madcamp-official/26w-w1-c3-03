@@ -33,6 +33,10 @@ export function createGame() {
         }
         state = { ...state, phase: "play", turn: 1, board: Array(kind === "tic" ? 9 : 225).fill(0), revision: next };
         break;
+      case "editMenus":
+        if (phase !== "play" || kind !== "wheel" || !state.menus[player] || state.menus[1 - player]) return false;
+        state.menus[player] = null;
+        break;
       case "submitMenus": {
         if (phase !== "play" || kind !== "wheel" || state.menus[player]) return false;
         const items = request.items;

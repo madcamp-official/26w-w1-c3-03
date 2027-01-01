@@ -30,7 +30,7 @@ export function createGameSession(clock, emit) {
   }
 
   function startTurn(kind, opening) {
-    const preparation = opening && kind === "gomoku" ? 3000 : 0;
+    const preparation = opening ? 3000 : 0;
     const now = Date.now();
     readyAt = now + preparation;
     const duration = catalog.turnSeconds[kind] * 1000 + preparation;

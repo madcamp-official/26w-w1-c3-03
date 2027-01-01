@@ -46,11 +46,12 @@ export type GameKind = BoardKind | "balance" | "wheel";
 export type GameAction = { action: "invite"; kind: GameKind }
   | { action: "move" | "pick"; at: number }
   | { action: "submitMenus"; items: string[] }
-  | { action: "spin" }
+  | { action: "spin" | "editMenus" }
   | { action: "accept" | "cancel" | "resign" };
 export type SharedWheelGame = {
   phase: "play" | "over"; kind: "wheel"; items: string[]; index?: number; mineReady: boolean; partnerReady: boolean;
 };
+export type GameResult = { game: Game; index: number; kind: GameKind; label: string; session: number };
 export type Game = { revision: number } & (
   { phase: "idle"; reason?: "cancel" | "decline" } |
   { mine: 1 | 2 } & (

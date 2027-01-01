@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import catalog from "../catalog.json" with { type: "json" };
@@ -50,6 +51,7 @@ test("초대 수락부터 승리·무승부·기권까지 양쪽의 채팅 시�
     assert.ok(left > 0 && left <= 120000);
     await dispatch(app, clients[0], "send_message", { text: "아직 대국 중" });
     if (!moves.length) await send(0, "resign");
+    if (moves.length) await delay(3050);
     for (const [index, at] of moves.entries()) await send(index % 2, "move", at);
     await flushClients(app, ...clients);
     assert.ok(Number.isFinite(room.expiresAt) && room.expiresAt > Date.now());
@@ -73,6 +75,7 @@ test("채팅과 게임 동시 진행, 초대 경쟁, 착수 동기화 및 재매
   await send(b, 0, "invite");
   await send(a, 1, "accept");
   await send(b, 1, "accept");
+  await delay(3050);
   await send(b, 2, "move", 0);
   await send(a, 2, "move", 0);
   await send(b, 3, "move", 0);
@@ -256,6 +259,7 @@ test("반응은 게임 중과 결과 화면에서만 양쪽에 한 번씩 전달
   assert.deepEqual(theirs, [{ sender: "partner", index: 2 }]);
 
   // 반응은 게임 버전을 올리지 않으므로 같은 버전으로 보낸 수를 받는다.
+  await delay(3050);
   await send(a, 2, "move", 0);
   await send(b, 3, "resign");
   await dispatch(app, b, "reaction", catalog.reactions.length - 1);
@@ -266,4 +270,23 @@ test("반응은 게임 중과 결과 화면에서만 양쪽에 한 번씩 전달
   assert.deepEqual(theirs.at(-1), { sender: "me", index: catalog.reactions.length - 1 });
   assert.deepEqual(messages, []);
   assert.equal(app.store.database.prepare("SELECT COUNT(*) AS n FROM messages").get().n, 0);
+});
+
+test("메뉴 수정은 본인만, 두 사람의 확정 전까지만 가능하다", () => {
+  const game = createGame();
+  const act = (player, action, items) => game.update(player, {
+    kind: "wheel", revision: game.view(player).revision, action, items,
+  });
+  const first = ["피자", "우동", "초밥"];
+  const second = ["돈가스", "쌀국수", "김밥"];
+  assert.ok(act(0, "invite"));
+  assert.ok(act(1, "accept"));
+  assert.ok(act(0, "submitMenus", first));
+  assert.equal(act(1, "editMenus"), false);
+  assert.ok(act(0, "editMenus"));
+  assert.equal(game.view(1).partnerReady, false);
+  assert.ok(act(1, "submitMenus", first));
+  assert.ok(act(0, "submitMenus", second));
+  assert.equal(act(0, "editMenus"), false);
+  assert.deepEqual(game.view(1).items, [...second, ...first]);
 });

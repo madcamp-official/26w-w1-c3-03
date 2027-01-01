@@ -108,6 +108,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
 }
 
 type ResultProps = {
+  preferNew?: boolean;
   again?: (Again & { until: number }) | null;
   partner?: string;
   onAgain?: () => void;
@@ -125,7 +126,7 @@ type ResultProps = {
   onHome: () => void;
 };
 
-export function Result({again, partner, onAgain, onDismiss, duration, discovery, openCard, title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
+export function Result({preferNew, again, partner, onAgain, onDismiss, duration, discovery, openCard, title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
   useScreenBack(waiting ? undefined : onHome);
   const seconds = useSecondsLeft(again?.until);
   const active = again && seconds > 0;
@@ -146,7 +147,13 @@ export function Result({again, partner, onAgain, onDismiss, duration, discovery,
         <b>NEW</b> {discovery} 도감 카드 보기　→
       </button> : active ? null : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>몰입 냥이<InlineDots />?</> : "몰입 냥이…?"}</p>}
     </div>
-    {active ? <>
+    {active && preferNew && !sent && !received ? <>
+      <button className="primary" onClick={onStart}>새 상대 찾기</button>
+      <nav aria-label="다른 선택">
+        <button onClick={onAgain}>{partner}님과 2분 더 · {seconds}초</button>
+        <button onClick={onHome}>홈으로</button>
+      </nav>
+    </> : active ? <>
       <section className="again-offer" aria-labelledby="again-title">
         <header>
           <h2 id="again-title" role="status">{received ? partner + "님의 2분 대화 요청"

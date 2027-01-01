@@ -5,6 +5,7 @@ import {
   type Again,
   type MatchInfo,
   type Game,
+  type GameResult,
   type GameAction,
   type Message,
   type Reaction,
@@ -21,6 +22,8 @@ export function useChat() {
   const [status, setStatus] = useState<Status>("home");
   const [joining, setJoining] = useState(false);
   const [notice, setNotice] = useState("");
+  const [results, setResults] = useState<GameResult[]>([]);
+  const draft = useRef("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [game, setGame] = useState<Game>({ phase: "idle", revision: 0 });
   const [topic, setTopic] = useState(initialTopic);
@@ -170,7 +173,12 @@ export function useChat() {
       setTimedOut(false);
       setTopic({ revision: 0, topicIndex: data.topicOffset });
       onTyping(false);
-      setMessages([]);
+      // Only a mutually accepted continuation may reuse this tab's conversation.
+      if (!data.againId) {
+        setMessages([]);
+        setResults([]);
+        draft.current = "";
+      }
       setGame({ phase: "idle", revision: 0 });
       changeStatus("chatting");
     }
@@ -360,7 +368,7 @@ export function useChat() {
     status,
     joining,
     notice,
-    messages,
+    messages, results, setResults, draft,
     game,
     play,
     ...match,
