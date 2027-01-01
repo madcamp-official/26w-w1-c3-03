@@ -1,0 +1,172 @@
+/* 좁은 창과 태블릿에서는 한 열을 유지하고 버튼의 길이를 제한한다. */
+@media (width > 540px) {
+  #root {
+    width: min(1240px, 96%);
+    height: min(920px, 95%);
+  }
+
+  .page {
+    --foot: clamp(48px, 9cqh, 80px);
+    padding-inline: max(24px, 4cqw);
+  }
+  .page > :is(.primary, .outline, .plain, .again-offer, nav, footer),
+  .home .home-actions, .account form, .lunch > section {
+    max-width: 440px;
+  }
+  .home .mast, .waiting .mast { max-width: 100%; }
+  .home .home-actions { gap: 2cqh; }
+  .home .pair { max-width: 39cqh; }
+  .waiting .ring { max-width: 480px; }
+  .waiting h1 { margin: 0; justify-self: center; }
+  .page.achievements, dialog { container-type: inline-size; }
+  dialog { margin: auto; border-radius: 24px; }
+  dialog.achievement-dialog { width: min(850px, 92vw); }
+  .lunch .pick-heading { padding-right: 10px; }
+  .lunch .pick-options { max-width: 440px; }
+  .album-empty .pair { max-width: min(440px, 44cqh); }
+  .album-card, .album-unknown { max-width: 480px; margin-inline: auto; }
+  .album-grid { grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); }
+  .chat .line .bubble { max-width: min(65%, 520px); }
+}
+
+@media (min-width: 800px) {
+  #root { width: min(1240px, 94%); height: min(920px, 93%); }
+  main { border-radius: 26px; }
+  .page { padding-inline: 5cqw; }
+  .mast, .mast b, .home .account-open { font-size: 18px; }
+  .home .mast .album-link { min-height: 44px; padding-inline: 16px 8px; gap: 9px; font-size: 16px; }
+  .home .mast .album-link img { width: 20px; }
+  .home .mast .album-link strong { font-size: 15px; padding-inline: 10px; }
+  .home .account-open { margin-right: 24px; }
+
+  /* 홈부터 대화 종료까지 안내와 버튼은 왼쪽, 고양이는 오른쪽에 둔다. */
+  .page:is(.home, .waiting, .matched, .result), .page.result.again {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.16fr);
+    grid-template-rows: auto 1fr auto auto auto auto 1fr;
+    column-gap: 4cqw;
+    row-gap: clamp(8px, 2cqh, 20px);
+    padding-bottom: 3cqh;
+  }
+  .page > .mast { grid-column: 1 / -1; }
+  .page:is(.home, .waiting, .matched, .result) > :is(.primary, .outline, .again-offer) {
+    grid-area: 5 / 1;
+  }
+  .page:is(.home, .matched, .result) > :is(small, .plain, nav) { grid-area: 6 / 1; }
+  .home .logo { grid-area: 3 / 1; padding: 0; }
+  .logo h1 { font-size: min(10cqw, 13cqh, 108px); line-height: 1.2; white-space: nowrap; }
+  .logo .pen { font-size: clamp(20px, 2.3cqw, 30px); margin-top: 2cqh; }
+  .home .pair { grid-area: 2 / 2 / -1; width: min(100%, 79cqh); max-width: none; }
+  .home .home-actions { grid-area: 4 / 1; gap: 4cqh; }
+  .home .intro { font-size: clamp(18px, 2cqw, 24px); }
+  .home-links { grid-template-columns: minmax(0, 1fr) 39%; gap: 12px; }
+  .home .primary { font-size: 23px; }
+  .home > small { font-size: clamp(12px, 1.5cqw, 14px); text-wrap: balance; }
+
+  .waiting h1, .page:is(.matched, .result) > section {
+    grid-area: 3 / 1; align-self: center; text-align: center; word-break: keep-all;
+  }
+  .page:is(.waiting, .matched, .result) h1 { font-size: clamp(30px, 3.7cqw, 46px); }
+  .waiting > section { grid-area: 4 / 1; margin: 1cqh 0 3cqh; }
+  .waiting .ring, .page:is(.matched, .result) > div { grid-area: 2 / 2 / -1; width: 100%; }
+  .ring .caller { width: min(80%, 58cqh); }
+  .page:is(.matched, .result) > div { display: grid; justify-items: center; }
+  .match, .result .bye, .result.again .bye { width: min(100%, 65cqh); }
+  .result .portrait { width: min(90%, 50cqh); }
+
+  .page.album, .page.achievements { padding-inline: 6cqw; }
+  .album-grid { grid-template-columns: repeat(6, 1fr); gap: 3cqh 12px; }
+  .album-face { width: min(100%, 15cqh, 132px); }
+  .album-empty { display: grid; grid-template-columns: 1fr 1fr; align-items: center; }
+  .album-empty .pair { grid-row: span 2; max-width: min(100%, 55cqh); }
+  .album-empty h2 { align-self: end; }
+  .album-empty p { align-self: start; }
+  .page.account { grid-template-rows: auto 1fr auto auto 1fr; }
+  .account form, .account > .primary { max-width: 480px; }
+  .account form { grid-row: 2; align-self: end; padding-bottom: 3cqh; }
+  .account .account-switch { margin-top: 10px; }
+  .lunch .pick-options { grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .page.lunch { --edge: 5cqw; }
+  .lunch .pick-heading, .lunch .places, .lunch .custom-meals, .lunch .pick-options { max-width: 740px; }
+  .places > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .page.lunch:has(.wheel-panel) {
+    grid-template-columns: 1fr 1.1fr;
+    grid-template-rows: auto 1fr auto auto var(--action) auto 1fr;
+    column-gap: 5cqw;
+  }
+  .lunch .wheel-panel { display: contents; }
+  .wheel-panel > h1 { grid-area: 2 / 1; align-self: end; font-size: min(5cqw, 7cqh); }
+  .lunch .wheel-panel > :is(.menu-tabs, p) { grid-area: 3 / 1; max-width: 440px; margin-block: 2cqh; }
+  .wheel-panel .wheel { grid-area: 2 / 2 / -1; margin: 0; width: min(88%, 68cqh); }
+  .wheel-panel > :is(.more-lunch, strong) { grid-area: 4 / 1; margin-bottom: 2cqh; }
+  .lunch:has(.wheel-panel) > .primary { grid-area: 5 / 1; }
+  .lunch:has(.wheel-panel) > small { grid-area: 6 / 1; margin-top: 2cqh; }
+
+  .chat { --inset: clamp(22px, 5cqw, 64px); }
+  .chat .top { padding-inline: var(--inset); height: clamp(64px, 10cqh, 80px); }
+  .chat > :is(.topic, .game-notice) { margin: 20px var(--inset) 0; }
+  .chat .log { padding: 20px var(--inset); gap: 10px; }
+  .chat form { margin: 10px var(--inset) 3cqh; }
+  .chat form:has(.game-open) button:last-child { width: 88px; }
+  .chat .bubble { line-height: 1.55; font-size: 16px; }
+  .chat .greetings {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-content: safe center; justify-items: center; gap: clamp(6px, 1.3cqh, 12px);
+    width: min(94%, 820px); margin-inline: auto;
+  }
+  .greetings > :not(button), .greetings .plain { grid-column: 1 / -1; }
+  .chat .greetings .hello { width: clamp(80px, 100cqh - 500px, 22cqh); margin: 0; }
+  .chat .greetings p { margin: 0 0 1cqh; }
+  .chat .greetings > button { width: 100%; margin: 0; min-height: 46px; }
+}
+
+/* 채팅 중 열리는 업적 창에서도 카드가 들어갈 너비를 확인한다. */
+@container (width >= 640px) {
+  .achievements > ul, .achievements .honor-list {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-content: start;
+  }
+  .achievements > ul { grid-template-rows: repeat(2, minmax(min-content, 1fr)); }
+  .achievements ul > li { grid-template-columns: 64px 1fr; padding: 16px; gap: 12px; }
+  .honor-list > :is(.challenge, .honor-row) { margin: 0; }
+}
+
+@media (min-width: 800px) and (max-height: 700px) {
+  .chat > :is(.topic, .game-notice) { margin-top: 8px; }
+  .chat form { margin-block: 6px 10px; }
+  .chat .greetings { padding-block: 6px; }
+  .chat .greetings > button { min-height: 40px; height: 40px; }
+  .chat:has(.game-notice) .hello { display: none; }
+}
+
+@media (min-width: 800px) and (max-height: 540px) {
+  .page:is(.home, .waiting, .matched, .result) { row-gap: 5px; }
+  .home .home-actions { gap: 8px; }
+  .home .mast .album-link { min-height: 34px; }
+  .home .home-links button { min-height: 40px; }
+  .home .primary { font-size: 19px; }
+  .home .logo .pen { margin: 0; font-size: 18px; }
+  .account form { padding-block: 8px; }
+  .account .account-switch { margin-top: 0; }
+  .account .account-hero { height: 48px; }
+}
+
+/* 게임과 채팅을 동시에 볼 때 보드의 크기는 왼쪽 열을 기준으로 계산한다. */
+@media (min-width: 800px) and (min-height: 580px) {
+  .chat.gaming:not(.expanded) {
+    --chat-layout: split;
+    display: grid;
+    grid-template-columns: minmax(0, 1.3fr) minmax(350px, 1fr);
+    grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+    --inset: 18px;
+  }
+  .gaming:not(.expanded) > .top { grid-column: 1 / -1; }
+  .gaming:not(.expanded) > .game-panel {
+    grid-area: 2 / 1 / -1; container-type: inline-size; border-right: 1px solid #dedccd;
+  }
+  .gaming:not(.expanded) .lobby .game-choices { max-width: 600px; }
+  .gaming:not(.expanded) .game-choices button { word-break: keep-all; }
+  .gaming:not(.expanded) .chat-handle { grid-area: 2 / 2; border-top: 0; }
+  .gaming:not(.expanded) .log { grid-area: 3 / 2; }
+  .gaming:not(.expanded) .next { grid-area: 4 / 2; justify-self: center; }
+  .gaming:not(.expanded) .reaction-anchor { grid-area: 5 / 2; }
+  .gaming:not(.expanded) form { grid-area: 6 / 2; margin: 10px 14px 16px; }
+}

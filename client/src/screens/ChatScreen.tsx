@@ -333,6 +333,12 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   const last = messages.at(-1);
 
   const chatPage = useRef<HTMLElement>(null);
+  // 게임판 옆에 채팅이 보이면 입력 중에도 두 화면을 유지한다.
+  function needsFullChat() {
+    const page = chatPage.current;
+    if (!gaming || inlineChat || !page) return false;
+    return getComputedStyle(page).getPropertyValue("--chat-layout").trim() !== "split";
+  }
   const [repeated] = useState(!!chat.againId); // 같은 상대와 이어진 방은 연결 화면 없이 바로 열린다.
   useLayoutEffect(() => {
     if (repeated) fadeIn(chatPage.current);
@@ -438,7 +444,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   function sendDraft(text: string) {
     setDirect(false);
     onSend(text);
-    if (gaming && !inlineChat) returnToBoard();
+    if (needsFullChat()) returnToBoard();
     else input.current?.focus({ preventScroll: true });
   }
 
@@ -532,7 +538,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       {pickerOpen && <ReactionPicker onPick={react} />}
     </div>
     <Composer saved={chat.draft} input={input} signalTyping={chat.signalTyping} onDraft={setDrafting} onSend={sendDraft}
-      onFocus={() => { if (gaming && !inlineChat) expand(true); }}>
+      onFocus={() => { if (needsFullChat()) expand(true); }}>
       {canReact && <button type="button" ref={reactionToggle} className="reaction-toggle" aria-disabled={cooling} aria-label="빠른 반응"
         aria-expanded={pickerOpen} aria-controls={pickerOpen ? "reaction-picker" : undefined}
         onMouseDown={e => e.preventDefault()} onClick={() => !cooling && setPicking(!pickerOpen)}><ReactionIcon /></button>}
