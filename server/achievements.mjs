@@ -1,6 +1,6 @@
 import titles from "./titles.json" with { type: "json" };
 
-const secretIds = new Set(["explore", "rapid", "night", "draw", "lucky", "streak", "perfect"]);
+const secretIds = new Set(["explore", "rapid", "night", "draw", "lucky", "streak", "perfect", "rebound", "buffet"]);
 export function publicTitle(id) {
   return typeof id === "string" && Object.hasOwn(titles, id) ? titles[id] : undefined;
 }
