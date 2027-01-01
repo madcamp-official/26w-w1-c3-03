@@ -152,7 +152,7 @@ export function GamePanel({ chat, close, startMenu }: Props) {
   const over = game.phase === "over";
   const mine = game.mine;
   const turn = !over && game.turn === mine;
-  function confirmStone() {
+  function confirmMove() {
     if (!turn || resigning || at === undefined) return;
     select(undefined);
     play({ action: "move", at });
@@ -163,7 +163,7 @@ export function GamePanel({ chat, close, startMenu }: Props) {
     : turn ? tic ? "내 차례다냥!" : "어디에 둘까냥?" : "상대 차례다냥!";
   const hint = over ? game.reason === "resign" ? "기권으로 끝났어요." : game.winner ? (game.winner === mine ? "내가" : "상대가") + (tic ? " 먼저 세 칸을 이었어요!" : " 다섯 돌을 이었어요!") : "빈자리가 없어요."
     : !turn ? partnerNickname + "의 수를 기다려요." : !tic ? (at === undefined ? "같은 자리를 두 번 눌러요." : "한 번 더 눌러요.")
-    : at === undefined ? "빈칸을 골라 주세요." : "점선 칸에 " + mark + "를 놓을까요?";
+    : at === undefined ? "같은 빈칸을 두 번 눌러요." : "점선 칸을 한 번 더 눌러요.";
   const compact = !tic && !over && !resigning;
   return <section className="game-panel match-board">
     <div className="game-title">{over && <span className="result-face"><CatArt expression={game.winner === mine ? 3 : game.winner ? 5 : 2} /></span>}<p className="pen">{name}　/　{over ? "결과" : size + " x " + size}</p><h2 role="status">{title}</h2></div>
@@ -179,11 +179,11 @@ export function GamePanel({ chat, close, startMenu }: Props) {
         const selected = at === i && !v;
         const win = game.line?.includes(i);
         const star = [48,56,112,168,176].includes(i);
-        return <button key={i} disabled={!turn || !!v || (!tic && resigning)} aria-pressed={selected}
+        return <button key={i} disabled={!turn || !!v || resigning} aria-pressed={selected}
           aria-label={Math.floor(i / size) + 1 + "행 " + (i % size + 1) + "열 " + ((tic ? marks : stones)[v] || "빈칸")}
           className={"p" + (v || (selected ? mine : 0)) + (win ? " won" : "") + (selected ? " selected" : "") +
             (star ? " star" : "") + (game.last === i ? " last" : "")}
-          onClick={() => !tic && selected ? confirmStone() : select(i)}>
+          onClick={() => selected ? confirmMove() : select(i)}>
           {tic ? <InkMark value={v || (selected ? mine : 0)} /> : (v || selected) ? <span className="stone" /> : null}
         </button>;
       })}
@@ -192,7 +192,7 @@ export function GamePanel({ chat, close, startMenu }: Props) {
     </div>
     {compact ? <div className="gomoku-controls">
       <span role="status">{hint}</span>
-      {at !== undefined && <button onClick={confirmStone}>여기에 두기</button>}
+      {at !== undefined && <button onClick={confirmMove}>여기에 두기</button>}
       <button onClick={() => { select(undefined); resign(true); }}>기권</button>
     </div> : <>
     <p role="status">{resigning ? "기권하면 이번 판은 패배로 끝나요." : hint}</p>
@@ -205,7 +205,7 @@ export function GamePanel({ chat, close, startMenu }: Props) {
         <button onClick={() => play({ action: "resign" })}>기권하기</button>
       </> : <>
         <button onClick={() => at === undefined ? resign(true) : select(undefined)}>{at === undefined ? "기권" : "다시 선택"}</button>
-        <button disabled={!turn || at === undefined} onClick={() => at !== undefined && play({ action: "move", at })}>
+        <button disabled={!turn || at === undefined} onClick={confirmMove}>
           {!turn ? "기다리는 중" : mark + " 놓기"}
         </button>
       </>}
