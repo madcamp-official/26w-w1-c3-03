@@ -5,7 +5,9 @@ import { useState, type FormEvent } from "react";
 import { Cat } from "../Cats";
 import "./account.css";
 
-export function AccountScreen({ home, onLogin }: { home: () => void; onLogin: () => Promise<void> }) {
+export function AccountScreen({ home, onLogin, closet = false }: {
+  home: () => void; onLogin: () => Promise<void>; closet?: boolean;
+}) {
   const [signup, setSignup] = useState(false);
   const [visible, setVisible] = useState(false);
   const [notice, setNotice] = useState("");
@@ -44,7 +46,9 @@ export function AccountScreen({ home, onLogin }: { home: () => void; onLogin: ()
       if (!ok) return setNotice(data.error);
       if (!signup) {
         await onLogin();
-        return home();
+        if (!closet) home();
+        else setNotice("로그인 상태를 확인해 주세요.");
+        return;
       }
       go("back", () => showForm(false, "가입이 완료됐어요. 로그인해 주세요."));
     } catch {
@@ -55,7 +59,7 @@ export function AccountScreen({ home, onLogin }: { home: () => void; onLogin: ()
   }
 
   return <main className="page account">
-    <header className="mast"><button onClick={back}>‹　{signup ? "로그인" : "홈으로"}</button><b>flow cat</b></header>
+    <header className="mast"><button onClick={back}>‹　{signup ? "로그인" : closet ? "돌아가기" : "홈으로"}</button><b>{closet ? "냥이 옷장" : "flow cat"}</b></header>
     <form id="account-form" key={title} onSubmit={submit} onInput={() => setNotice("")} autoComplete="off">
       <div className="account-hero">
         <div><p className="pen">{signup ? "처음 왔냥?" : "다시 왔냥?"}</p><h1>{title}</h1></div>
@@ -78,7 +82,7 @@ export function AccountScreen({ home, onLogin }: { home: () => void; onLogin: ()
         <input id="confirm" minLength={8} maxLength={20} autoComplete="new-password" readOnly={pending} type={visible ? "text" : "password"} required placeholder="한 번 더 입력해 주세요" />
       </>}
       <p role="status" className={signup && notice ? "account-notice" : ""}>
-        {notice || (signup ? "아이디는 영문, 숫자, 밑줄(_) 4~20자로 입력해 주세요." : "아이디는 대소문자를 구분하지 않아요.")}
+        {notice || (signup ? "아이디는 영문, 숫자, 밑줄(_) 4~20자로 입력해 주세요." : closet ? "로그인하면 업적으로 얻은 소품을 입힐 수 있어요." : "아이디는 대소문자를 구분하지 않아요.")}
       </p>
     </form>
     <button className="primary" disabled={pending} type="submit" form="account-form">{pending ? "처리 중…" : title}</button>

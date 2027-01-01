@@ -74,7 +74,14 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       onStart={onStart} onHome={() => go("back", () => setDismissed(true))} joining={joining} />;
   }
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
-  if (screen === "closet") return <ClosetScreen key={username ? "account." + username : "guest"} closet={album.closet} back={() => setScreen(closetParent.current)} />;
+  if (screen === "closet") {
+    const back = () => setScreen(closetParent.current);
+    if (!username || !album.sessionId) return <AccountScreen closet onLogin={album.login} home={back} />;
+    if (!album.closetReady) return <main className="closet"><header className="mast">
+      <button onClick={back}>‹　돌아가기</button><b>냥이 옷장</b></header>
+      <p role="status">{album.error || "옷장을 열고 있어요…"}</p></main>;
+    return <ClosetScreen key={username} closet={album.closet} back={back} />;
+  }
   if (screen === "achievements") return <AchievementScreen album={album} home={() => setScreen("home")} openCloset={openCloset} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
@@ -93,7 +100,8 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
       <button className="closet-open" disabled={joining || busy} onClick={openCloset}>
-        <img src="/closet/master.svg" alt="" />냥이 옷장 {album.closet.fresh.length ? "· NEW" : "›"}
+        <img src={album.sessionId ? "/closet/master.svg" : "/closet/lock.svg"} alt="" />
+        냥이 옷장 {!album.sessionId ? "· 로그인" : album.closet.fresh.length ? "· NEW" : "›"}
       </button>
       <div className="home-links">
         <button className="lunch-open" onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>

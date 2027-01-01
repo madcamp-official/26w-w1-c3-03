@@ -113,7 +113,7 @@ export function ClosetScreen({ closet, back }: { closet: Closet; back: () => voi
       <Preview outfit={done ? outfit : [gift]} happy />
       {done ? <div className="outfit-summary"><b>착용한 소품</b>
         <div>{outfit.length ? outfit.map(id => <span key={id}><Art id={id} />{pieces[id].name}</span>) : "기본 모습"}</div></div>
-        : <div className="gift-card"><Art id={gift} /><span>{titles[gift]}<b>{pieces[gift].name}</b>칭호와 함께 옷장에 추가됐어요.</span></div>}
+        : <div className="gift-card"><Art id={gift} /><span>{titles[gift]}<b>{pieces[gift].name}</b>옷장에 추가됐어요.</span></div>}
       <button className="later" onClick={() => done ? edit() : show("rewards")}>{done ? "다시 꾸미기" : "나중에 입을게요"}</button>
       <button className="primary" onClick={() => done ? show("rewards") : edit(gift)}>{done ? "업적 보상 보기" : "바로 입어 보기"}</button>
     </>}

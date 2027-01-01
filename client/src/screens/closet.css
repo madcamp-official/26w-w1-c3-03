@@ -41,7 +41,7 @@
 .closet-info progress { flex:1; min-width:0 }
 .gift-card { display:flex; gap:16px; align-items:center; text-align:left; padding:16px; border-radius:24px; min-height:clamp(120px,17cqh,145px); font-size:22px }
 .gift-card .piece { width:27%; margin:0 }
-.gift-card span { flex:1; font:500 14px/1.65 var(--text) }
+.gift-card span { flex:1; font:500 14px/1.65 var(--text); word-break:keep-all; text-wrap:pretty }
 .gift-card small { font-size:14px; color:#825117; font-weight:700 }
 .gift-card b { display:block; font-size:24px }
 .closet .reward-list { flex:1; overflow:auto; min-height:100px; overscroll-behavior:contain }
@@ -60,6 +60,7 @@
 .outfit-summary .piece { height:60px; margin:6px auto }
 .closet-open { background:var(--green); padding:6px 13px; border:1.5px solid; display:flex; align-items:center; gap:6px }
 .closet-open img { width:22px }
+.closet-open img[src$="/lock.svg"] { width:14px }
 .home .closet-open { margin:auto; background:var(--paper); min-height:35px }
 .home .home-actions:has(.closet-open) { gap:clamp(6px,1cqh,10px) }
 .closet { width:min(100%,390px); margin-inline:auto }

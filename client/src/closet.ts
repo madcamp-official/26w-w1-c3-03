@@ -15,9 +15,15 @@ function read(key: string): Piece[] {
 }
 
 export function useCloset(username: string | null, achievements: ReturnType<typeof useAchievements>) {
-  const key = "catline.closet.v1." + (username ? "user." + username : "guest");
-  const [record, setRecord] = useState(() => ({ key, outfit: read(key), seen: read(key + ".seen") }));
+  const key = username ? "catline.closet.v1.user." + username : "";
+  const [record, setRecord] = useState(() => ({
+    key, outfit: key ? read(key) : [], seen: key ? read(key + ".seen") : [],
+  }));
   useEffect(() => {
+    if (!key) {
+      setRecord({ key, outfit: [], seen: [] });
+      return;
+    }
     function refresh() { setRecord({ key, outfit: read(key), seen: read(key + ".seen") }); }
     refresh();
     function changed(e: StorageEvent) {
@@ -33,22 +39,24 @@ export function useCloset(username: string | null, achievements: ReturnType<type
     const value = achievements.counts[goal as "clicks" | "wins" | "spins" | "chats"];
     return { ...piece, id, target, value, earned: option.earned, detail: option.detail };
   });
-  const earned = rewards.filter(r => r.earned).map(r => r.id);
+  const ready = !!key && record.key === key;
+  const earned = ready ? rewards.filter(r => r.earned).map(r => r.id) : [];
   const valid = (list: Piece[]) => slots.flatMap((_, i) =>
     earned.filter(id => pieces[id].slot === i && list.includes(id)).slice(0, 1));
-  const outfit = record.key === key ? valid(record.outfit) : [];
-  const fresh = earned.filter(id => record.key === key && !record.seen.includes(id));
+  const outfit = valid(record.outfit);
+  const fresh = earned.filter(id => !record.seen.includes(id));
   function markSeen(id: Piece) {
+    if (!earned.includes(id)) return;
     const seen = [...new Set([...record.seen, id])];
     setRecord({ ...record, seen });
     try { localStorage.setItem(key + ".seen", JSON.stringify(seen)); } catch { /* 탭에서만 유지 */ }
   }
   function save(items: Piece[]) {
     const outfit = valid(items);
-    if (outfit.length !== items.length || record.key !== key) return false;
+    if (!ready || outfit.length !== items.length) return false;
     try { localStorage.setItem(key, JSON.stringify(outfit)); } catch { return false; }
     setRecord({ ...record, outfit });
     return true;
   }
-  return { rewards, outfit, earned, fresh, save, markSeen };
+  return { ready, rewards, outfit, earned, fresh, save, markSeen };
 }
