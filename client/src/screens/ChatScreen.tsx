@@ -23,11 +23,13 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
 }) {
   const timed = game.phase === "play" && "turnRemainingMs" in game ? game : undefined;
   const board = timed && "board" in timed ? timed : undefined;
+  const quiz = timed?.kind === "profile" ? timed : undefined;
+  const turnOf = board ?? (quiz?.stage === "quiz" ? quiz : undefined);
   const turnEnd = timed?.turnEndsAt;
   const paused = !timer.runningSince && !turnEnd;
 
   const remaining = useSecondsLeft(paused ? undefined : turnEnd ?? timer.runningSince + timer.remainingMs, timer.remainingMs);
-  const limit = timed && turnEnd ? catalog.turnSeconds[timed.kind] : CHAT_SECONDS;
+  const limit = timed && turnEnd ? catalog.turnSeconds[quiz?.stage === "setup" ? "profileSetup" : timed.kind] : CHAT_SECONDS;
   const preparing = !!board && !!turnEnd && remaining > limit;
   const seconds = preparing ? remaining - limit : remaining;
 
@@ -40,7 +42,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   const showTen = seconds <= 10 && seconds > 7;
   const alert = !turnEnd && !paused && (showThirty || showTen);
   const label = preparing ? "시작까지" : timed && turnEnd
-    ? (board ? (board.turn === board.mine ? "내 차례" : "상대 차례") : timed.kind === "balance" ? "선택 시간" : "제한 시간")
+    ? (turnOf ? (turnOf.turn === turnOf.mine ? "내 차례" : "상대 차례") : timed.kind === "balance" ? "선택 시간" : "제한 시간")
     : paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남음" : showTen ? "10초 남음" : "남은 시간";
   const gomokuWarning = board?.kind === "gomoku" && board.turn === board.mine &&
     !!turnEnd && !preparing && seconds > 0 && seconds <= 2;
@@ -173,8 +175,10 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   useEffect(() => {
     const before = previous.current;
     previous.current = game;
-    if (before.phase !== "invite" || game.phase !== "idle") return setNotice("");
-    const message = before.mine === 1 && game.reason === "decline" ? "상대가 이번 초대를 거절했어요."
+    const unready = before.phase === "play" && before.kind === "profile";
+    if ((before.phase !== "invite" && !unready) || game.phase !== "idle") return setNotice("");
+    const message = unready ? "입력을 마치지 않아 게임을 시작하지 않았어요."
+      : before.mine === 1 && game.reason === "decline" ? "상대가 이번 초대를 거절했어요."
       : before.mine === 2 && game.reason === "cancel" ? "상대가 초대를 취소했어요." : "";
     setNotice(message);
     if (!message) return;

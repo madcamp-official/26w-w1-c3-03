@@ -101,11 +101,24 @@ io.on("connection", (socket) => {
     return true;
   }
 
+  // 상대 맞추기에서 쓰는 가짜 상대의 정답과 추측
+  const any = list => list[Math.floor(Math.random() * list.length)];
+  const randomProfile = () => ({
+    gender: any("남여"), class: any("123"), mbti: ["EI", "NS", "FT", "JP"].map(any).join(""), name: any(["김수달", "이고양", "박너구리"]),
+  });
+
   // 가짜 상대는 한 판이 끝날 때까지 아무 답이나 낸다.
   function keepGuessing(match) {
     later(() => {
       const view = game.view(1);
       if (view.phase !== "play" || view.match !== match) return;
+      if (view.kind === "profile") {
+        const request = view.stage === "setup" ? { action: "answers", answers: randomProfile() }
+          : { action: "guess", text: randomProfile()[view.item] };
+        // 준비를 마쳤거나 차례가 아니면 서버 규칙이 거부한다.
+        play(1, { revision: view.revision, ...request });
+        return keepGuessing(match);
+      }
       const text = view.kind === "word" ? toJamo(words[Math.floor(Math.random() * words.length)])
         : [..."123456789"].sort(() => Math.random() - .5).slice(0, 3).join("");
       play(1, { revision: view.revision, action: "guess", text });

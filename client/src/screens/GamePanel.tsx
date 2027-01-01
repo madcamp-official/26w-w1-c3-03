@@ -6,10 +6,11 @@ import { newGames, type BalanceGame, type Game, type GameKind } from "../types";
 import type { useChat } from "../useChat";
 import { SharedWheel } from "./SharedWheel";
 import { GuessGame } from "./GuessGame";
+import { ProfileGame } from "./ProfileGame";
 import "./game.css";
 import "./newGames.css";
 
-export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임", wheel: "메뉴 룰렛", baseball: "숫자야구", word: "단어 맞추기" };
+export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임", wheel: "메뉴 룰렛", baseball: "숫자야구", word: "단어 맞추기", profile: "상대 맞추기" };
 const choices: GameKind[] = ["tic", "gomoku", "balance", "wheel", ...newGames];
 const isNew = (kind: GameKind) => (newGames as readonly GameKind[]).includes(kind);
 export const taglines = {
@@ -18,6 +19,7 @@ export const taglines = {
   wheel: "3개씩 골라 같이 돌려요",
   baseball: "숫자 3개를 먼저 맞히면 승리",
   word: "자음·모음으로 단어 찾기",
+  profile: "대화로 상대를 알아내요",
   balance: `한 문제에 ${catalog.turnSeconds.balance}초 · 내 취향 고르기`,
 };
 const marks = ["", "X", "O"];
@@ -29,6 +31,8 @@ export function gameLabel(game: Game) {
   if (game.phase === "invite") return name + (game.mine === 1 ? " · 응답 대기" : " 초대 도착");
   if (game.phase === "over") return name + " · 결과";
   if (game.kind === "wheel") return name + (game.index !== undefined ? " · 회전 중" : game.items.length ? " · 준비 완료" : game.mineReady ? " · 상대 대기" : " · 메뉴 선택");
+  if (game.kind === "profile") return name + (game.stage === "setup" ? (game.ready ? " · 상대 대기" : " · 정답 입력")
+    : game.turn === game.mine ? " · 내 차례" : " · 상대 차례");
   if ("match" in game) return name + " · " + (game.guesses.length ? game.guesses.length + "번 도전" : "진행 중");
   if (game.kind === "balance") return name + (game.myPick === null ? " · 골라 주세요"
     : game.partnerPicked ? " · 결과 공개" : " · 상대 기다리는 중");
@@ -40,6 +44,7 @@ function Preview({ kind }: { kind: GameKind }) {
   if (kind === "balance") return <span aria-hidden="true" className="game-preview balance">VS</span>;
   if (kind === "baseball") return <span aria-hidden="true" className="game-preview baseball">1S2B</span>;
   if (kind === "word") return <span aria-hidden="true" className="game-preview word"><i>ㄱ</i><i>ㅏ</i><i>ㄴ</i><i>ㅏ</i></span>;
+  if (kind === "profile") return <span aria-hidden="true" className="game-preview profile">?</span>;
   return <span aria-hidden="true" className={"game-preview " + kind}>
     {(kind === "tic" ? [1,2,2,1] : [1,2,0,0,1,0,2,0,1]).map((v,i) =>
       <span key={i} className={"piece p" + v}>{kind === "tic" && marks[v]}</span>)}
@@ -189,6 +194,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
   }
 
   if (game.kind === "wheel") return <SharedWheel game={game} play={play} archived={archived} menu={() => showMenu(true)} />;
+  if (game.kind === "profile") return <ProfileGame name={name} game={game} play={play} partnerNickname={partnerNickname} archived={archived} menu={() => showMenu(true)} />;
   if ("match" in game) return <GuessGame name={name} game={game} play={play} partnerNickname={partnerNickname} archived={archived} menu={() => showMenu(true)} />;
   if (game.kind === "balance") return <Balance archived={archived} game={game} chat={chat} showMenu={() => showMenu(true)} />;
 
