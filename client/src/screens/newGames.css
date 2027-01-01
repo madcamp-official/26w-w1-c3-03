@@ -30,6 +30,11 @@
   background: white; font: 23px/1 var(--ui); touch-action: manipulation;
 }
 .guess-keys button:disabled { border-color: #cfcec6; background: #eae9e4; color: var(--muted); }
+.baseball-rules {
+  width: 100%; padding: 6px 10px; border-radius: 12px; background: #f2f5df;
+  text-align: left; font: 14px/1.45 var(--ui); word-break: keep-all;
+}
+.baseball-rules b { display: inline-block; min-width: 6.5em; }
 /* 단어 맞추기 */
 .guess-game.word { --hit: #a5d65a; --near: #ffd95e; --miss: #c9c8c0; }
 .jamo-row { display: flex; gap: 4px; }
@@ -46,9 +51,13 @@
 .word .guess-records li { padding-block: 2px; justify-content: center; }
 .word .guess-entry span { font-family: var(--ui); }
 .word .guess-entry .filled { background: white; }
-.word .guess-keys { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px 4px; }
-.word .guess-keys button { height: clamp(34px,5.6cqh,46px); border-width: 1.5px; border-radius: 10px; font: 20px/1 var(--ui); }
-.word .guess-keys button:last-child { grid-column: span 3; }
+.word .guess-keys { grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 5px clamp(2px,1cqw,4px); }
+.word .guess-keys button {
+  grid-column: span 2; height: clamp(34px,5.6cqh,46px); border-width: 1.5px;
+  border-radius: 9px; font: clamp(16px,5cqw,20px)/1 var(--ui);
+}
+.word .guess-keys button:nth-child(11), .word .guess-keys button:nth-child(20) { grid-column: 2 / span 2; }
+.word .guess-keys button:last-child { grid-column: span 5; }
 /* 칸이 다 차도 알아낸 색은 그대로 보여 준다. */
 .word .guess-keys button[data-mark]:disabled { border-color: var(--ink); color: var(--ink); }
 .word .guess-keys [data-mark="2"] { background: var(--hit); }

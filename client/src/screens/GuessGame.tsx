@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CatArt } from "../Cats";
 import rules from "../../../server/games/rules.json";
 import type { GameAction, Guess, GuessGame as GuessGameState, GuessKind } from "../types";
@@ -6,15 +6,30 @@ import type { GameAction, Guess, GuessGame as GuessGameState, GuessKind } from "
 // 서버는 0.7초 안에 다시 보낸 추측을 무시한다.
 const COOLDOWN = 1000;
 const colors = ["회색", "노랑", "초록"];
+const keyboardRows = [
+  ["qwertyuiop", "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ"],
+  ["asdfghjkl", "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ"],
+  ["zxcvbnm", "ㅋㅌㅊㅍㅠㅜㅡ"],
+];
+const physicalKeys = new Map<string, string>();
+for (const [letters, jamo] of keyboardRows) {
+  [...letters].forEach((letter, i) => physicalKeys.set("Key" + letter.toUpperCase(), jamo[i]));
+}
+const shiftedKeys = new Map(Object.entries({ KeyQ: "ㅃ", KeyW: "ㅉ", KeyE: "ㄸ", KeyR: "ㄲ", KeyT: "ㅆ", KeyO: "ㅒ", KeyP: "ㅖ" }));
+// 서버는 쌍자음과 복합 모음도 기본 자모로 나눠 한 칸씩 판정한다.
+const parts = new Map(Object.entries({
+  ㄲ: "ㄱㄱ", ㄸ: "ㄷㄷ", ㅃ: "ㅂㅂ", ㅆ: "ㅅㅅ", ㅉ: "ㅈㅈ",
+  ㅐ: "ㅏㅣ", ㅔ: "ㅓㅣ", ㅒ: "ㅑㅣ", ㅖ: "ㅕㅣ",
+}));
 const labels = {
   baseball: {
     keys: "123456789", submit: "던지기", count: "번 던졌어요.", entry: "입력한 숫자 ",
-    hint: "자리까지 맞으면 S, 숫자만 맞으면 B예요.", empty: "아직 기록이 없어요.",
+    hint: "1~9 중 서로 다른 숫자 3개를 골라요.", empty: "아직 기록이 없어요.",
     invalid: "", repeated: "이미 던진 숫자예요.",
   },
   word: {
-    keys: "ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎㅏㅑㅓㅕㅗㅛㅜㅠㅡㅣ", submit: "확인", count: "번 도전했어요.", entry: "입력한 자모 ",
-    hint: "ㄲ은 ㄱㄱ, ㅐ는 ㅏㅣ로 나눠 눌러요.", empty: "초록은 자리까지, 노랑은 글자만 맞아요.",
+    keys: keyboardRows.map(([, jamo]) => jamo).join(""), submit: "확인", count: "번 도전했어요.", entry: "입력한 자모 ",
+    hint: "ㄲ은 ㄱㄱ, ㅐ는 ㅏㅣ로 두 칸을 써요.", empty: "초록은 자리까지, 노랑은 글자만 맞아요.",
     invalid: "글자로 만들 수 없는 조합이에요.", repeated: "이미 낸 답이에요.",
   },
 };
@@ -60,6 +75,7 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
   const [entry, setEntry] = useState("");
   const [cooling, setCooling] = useState(false);
   const [resigning, resign] = useState(false);
+  const keypad = useRef<HTMLDivElement>(null);
   const { kind, guesses, partnerCount } = game;
   const word = kind === "word";
   const { length } = rules[kind];
@@ -75,6 +91,52 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
     const timer = window.setTimeout(() => setCooling(false), COOLDOWN);
     return () => window.clearTimeout(timer);
   }, [cooling]);
+
+  const full = entry.length === length;
+  const invalid = full && !formats[kind].test(entry);
+  const repeated = full && guesses.some(({ text }) => text === entry);
+  const ready = full && !invalid && !repeated && !cooling;
+  function submit() {
+    if (!ready) return;
+    setCooling(true);
+    play({ action: "guess", text: entry });
+  }
+
+  function blocked(key: string, value = entry) {
+    return value.length + (parts.get(key) ?? key).length > length || (!word && value.includes(key));
+  }
+  function append(key: string) {
+    setEntry(current => blocked(key, current) ? current : current + (parts.get(key) ?? key));
+  }
+  function erase() {
+    setEntry(current => current.slice(0, -1));
+  }
+
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const keys = keypad.current;
+    // 채팅을 펼치면 게임판은 화면에서만 숨겨진다.
+    if (!keys?.getClientRects().length || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.closest("textarea, input, select, [contenteditable]")) return;
+    if (event.key === "Enter") {
+      if (event.target !== document.body && !keys.contains(event.target as Node)) return;
+      event.preventDefault();
+      if (!event.repeat) submit();
+    } else if (event.key === "Backspace") {
+      event.preventDefault();
+      erase();
+    } else {
+      // 한글 IME가 key를 Process로 보내도 물리 키 위치는 code로 알 수 있다.
+      const key = (event.shiftKey && shiftedKeys.get(event.code)) || physicalKeys.get(event.code);
+      if (!key) return;
+      event.preventDefault();
+      if (!event.repeat) append(key);
+    }
+  });
+  useEffect(() => {
+    if (!word || game.phase !== "play" || resigning) return;
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [word, game.phase, resigning]);
 
   if (game.phase === "over") {
     const won = game.winner === game.mine;
@@ -101,39 +163,33 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
     </section>;
   }
 
-  const full = entry.length === length;
-  const invalid = full && !formats[kind].test(entry);
-  const repeated = full && guesses.some(({ text }) => text === entry);
   const hint = resigning ? "기권하면 이번 판은 패배로 끝나요."
     : invalid ? copy.invalid
     : repeated ? copy.repeated
     : partnerCount ? partnerNickname + "님은 " + partnerCount + copy.count
     : copy.hint;
-  const ready = full && !invalid && !repeated && !cooling;
   const known = word ? knownMarks(guesses) : undefined;
-  // 숫자야구는 같은 숫자를 두 번 쓸 수 없다.
-  const blocked = (key: string, value = entry) => value.length >= length || (!word && value.includes(key));
-  function submit() {
-    if (!ready) return;
-    setCooling(true);
-    play({ action: "guess", text: entry });
-  }
 
   return <section className={"game-panel guess-game " + kind}>
     <div className="game-title"><p className="pen">{name}</p><h2>먼저 맞혀라냥!</h2></div>
     <p role="status">{hint}</p>
+    {!word && <div className="baseball-rules">
+      <div><b>S (스트라이크)</b> 숫자와 자리가 모두 맞아요.</div>
+      <div><b>B (볼)</b> 숫자는 맞고 자리가 달라요.</div>
+      <div><b>아웃</b> 맞힌 숫자가 하나도 없어요.</div>
+    </div>}
     <Records kind={kind} guesses={guesses} title="내 기록" empty={copy.empty} />
     <div className="guess-entry" role="img" aria-label={copy.entry + (entry || "없음")}>
       {Array.from({ length }, (_, i) => <span key={i} className={entry[i] ? "filled" : ""}>{entry[i]}</span>)}
     </div>
-    <div className="guess-keys" role="group" aria-label={word ? "자모 자판" : "숫자 자판"}>
+    <div ref={keypad} className="guess-keys" role="group" aria-label={word ? "자모 자판" : "숫자 자판"}>
       {[...copy.keys].map(key => {
         const mark = known?.get(key);
         return <button key={key} disabled={blocked(key)} data-mark={mark}
           aria-label={mark === undefined ? undefined : key + " " + colors[mark]}
-          onClick={() => setEntry(current => blocked(key, current) ? current : current + key)}>{key}</button>;
+          onClick={() => append(key)}>{key}</button>;
       })}
-      <button aria-label="지우기" disabled={!entry} onClick={() => setEntry(current => current.slice(0, -1))}>⌫</button>
+      <button aria-label="지우기" disabled={!entry} onClick={erase}>⌫</button>
     </div>
     <button className="guess-resume" onPointerDown={event => event.preventDefault()}
       onClick={event => event.currentTarget.closest("main")?.querySelector("textarea")?.blur()}>게임 계속하기</button>
