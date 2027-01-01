@@ -7,7 +7,7 @@ import type { GameAction, Guess, GuessGame as GuessGameState, GuessKind } from "
 const COOLDOWN = 1000;
 const colors = ["회색", "노랑", "초록"];
 const keyboardRows = [
-  ["qwertyuiop", "ㅂㅈㄷㄱㅅㅛㅕㅑㅐㅔ"],
+  ["qwertyui", "ㅂㅈㄷㄱㅅㅛㅕㅑ"],
   ["asdfghjkl", "ㅁㄴㅇㄹㅎㅗㅓㅏㅣ"],
   ["zxcvbnm", "ㅋㅌㅊㅍㅠㅜㅡ"],
 ];
@@ -15,12 +15,7 @@ const physicalKeys = new Map<string, string>();
 for (const [letters, jamo] of keyboardRows) {
   [...letters].forEach((letter, i) => physicalKeys.set("Key" + letter.toUpperCase(), jamo[i]));
 }
-const shiftedKeys = new Map(Object.entries({ KeyQ: "ㅃ", KeyW: "ㅉ", KeyE: "ㄸ", KeyR: "ㄲ", KeyT: "ㅆ", KeyO: "ㅒ", KeyP: "ㅖ" }));
-// 서버는 쌍자음과 복합 모음도 기본 자모로 나눠 한 칸씩 판정한다.
-const parts = new Map(Object.entries({
-  ㄲ: "ㄱㄱ", ㄸ: "ㄷㄷ", ㅃ: "ㅂㅂ", ㅆ: "ㅅㅅ", ㅉ: "ㅈㅈ",
-  ㅐ: "ㅏㅣ", ㅔ: "ㅓㅣ", ㅒ: "ㅑㅣ", ㅖ: "ㅕㅣ",
-}));
+const doubledKeys = new Set(["KeyQ", "KeyW", "KeyE", "KeyR", "KeyT"]);
 const labels = {
   baseball: {
     keys: "123456789", submit: "던지기", count: "번 던졌어요.", entry: "입력한 숫자 ",
@@ -29,7 +24,7 @@ const labels = {
   },
   word: {
     keys: keyboardRows.map(([, jamo]) => jamo).join(""), submit: "확인", count: "번 도전했어요.", entry: "입력한 자모 ",
-    hint: "ㄲ은 ㄱㄱ, ㅐ는 ㅏㅣ로 두 칸을 써요.", empty: "초록은 자리까지, 노랑은 글자만 맞아요.",
+    hint: "ㄲ은 ㄱㄱ, ㅔ는 ㅓㅣ로 나눠 입력해요.", empty: "초록은 자리까지, 노랑은 글자만 맞아요.",
     invalid: "글자로 만들 수 없는 조합이에요.", repeated: "이미 낸 답이에요.",
   },
 };
@@ -103,10 +98,10 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
   }
 
   function blocked(key: string, value = entry) {
-    return value.length + (parts.get(key) ?? key).length > length || (!word && value.includes(key));
+    return value.length + key.length > length || (!word && value.includes(key));
   }
   function append(key: string) {
-    setEntry(current => blocked(key, current) ? current : current + (parts.get(key) ?? key));
+    setEntry(current => blocked(key, current) ? current : current + key);
   }
   function erase() {
     setEntry(current => current.slice(0, -1));
@@ -126,10 +121,10 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
       erase();
     } else {
       // 한글 IME가 key를 Process로 보내도 물리 키 위치는 code로 알 수 있다.
-      const key = (event.shiftKey && shiftedKeys.get(event.code)) || physicalKeys.get(event.code);
+      const key = physicalKeys.get(event.code);
       if (!key) return;
       event.preventDefault();
-      if (!event.repeat) append(key);
+      if (!event.repeat) append(event.shiftKey && doubledKeys.has(event.code) ? key + key : key);
     }
   });
   useEffect(() => {

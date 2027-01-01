@@ -51,13 +51,13 @@
 .word .guess-records li { padding-block: 2px; justify-content: center; }
 .word .guess-entry span { font-family: var(--ui); }
 .word .guess-entry .filled { background: white; }
-.word .guess-keys { grid-template-columns: repeat(20, minmax(0, 1fr)); gap: 5px clamp(2px,1cqw,4px); }
+.word .guess-keys { grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 5px clamp(2px,1cqw,4px); }
 .word .guess-keys button {
   grid-column: span 2; height: clamp(34px,5.6cqh,46px); border-width: 1.5px;
   border-radius: 9px; font: clamp(16px,5cqw,20px)/1 var(--ui);
 }
-.word .guess-keys button:nth-child(11), .word .guess-keys button:nth-child(20) { grid-column: 2 / span 2; }
-.word .guess-keys button:last-child { grid-column: span 5; }
+.word .guess-keys button:nth-child(9), .word .guess-keys button:nth-child(18) { grid-column: 1 / span 2; }
+.word .guess-keys button:last-child { grid-column: span 4; }
 /* 칸이 다 차도 알아낸 색은 그대로 보여 준다. */
 .word .guess-keys button[data-mark]:disabled { border-color: var(--ink); color: var(--ink); }
 .word .guess-keys [data-mark="2"] { background: var(--hit); }
