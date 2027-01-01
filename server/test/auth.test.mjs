@@ -85,10 +85,11 @@ test("입력 타입·ID 규칙·비밀번호 길이를 검사하고 비밀번호
   const { app, db } = await setup(t);
   for (const payload of [null, [], {}, { id: 1, pwd: PWD }, { id: "ab", pwd: PWD },
     { id: "bad space", pwd: PWD }, { id: "good_id", pwd: "short" },
+    { id: "good_id", pwd: "abc123" }, { id: "good_id", pwd: "abc1234" },
     { id: "good_id", pwd: "a".repeat(129) }]) {
     assert.equal((await signup(app, payload)).status, 400);
   }
-  const minimum = { id: "six_char_user", pwd: "abc123" };
+  const minimum = { id: "eight_char_user", pwd: "abc12345" };
   assert.equal((await signup(app, minimum)).status, 201);
   assert.equal((await login(app, minimum)).status, 200);
   const padded = { id: "space_user", pwd: ` ${PWD} ` };
