@@ -43,8 +43,9 @@ async function requestAlbum(owner: string, change: { action: "load"; guest: Albu
 
 export function useAlbum(matched: boolean, pair: number) {
   const [entries, setEntries] = useState(loadGuest);
+  const [meetings, setMeetings] = useState(0);
   const achievements = useAchievements(entries.reduce((n, e) => n + (e?.count ?? 0), 0), entries.length > 0 && entries.every(e => !!e?.count),
-    entries.map(e => e?.count ?? 0));
+    entries.map(e => e?.count ?? 0), meetings);
   const { sync, reset, flush } = achievements;
   const [username, setUsername] = useState<string | null>(null);
   const [isAdmin, setAdmin] = useState(false);
@@ -203,6 +204,7 @@ export function useAlbum(matched: boolean, pair: number) {
       return entry ? { ...entry, count: entry.count + 1 } : { first, count: 1, unread: true };
     });
     setEntries(updated);
+    if (action === "meet") setMeetings(n => n + 1);
     if (!username) {
       guest.current = updated;
       try { localStorage.setItem(key, JSON.stringify(updated)); } catch { /* Current tab only. */ }
