@@ -1,3 +1,4 @@
+import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
 import { AlbumButton, AlbumScreen, type useAlbum } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
@@ -19,12 +20,13 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, setScreen] = useState<"home" | "album" | "account">("home");
+  const [screen, setScreen] = useState<"home" | "album" | "account" | "lunch">("home");
   const [dismissed, setDismissed] = useState(false);
   if (notice && !dismissed) {
     return <Result title="연결이 끊겼어요" detail={notice} action="다시 연결하기"
       onStart={onStart} onHome={() => setDismissed(true)} joining={joining} />;
   }
+  if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen home={() => setScreen("home")} />;
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
     start={() => { setScreen("home"); onStart(); }} />;
@@ -35,7 +37,12 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     </header>
     <div className="logo"><h1>여보냥!</h1><p className="pen">저쪽엔 누가 있을까?</p></div>
     <CatPair />
-    <p className="intro">몰입캠프에서 만나는 1:1 익명 채팅</p>
+    <div className="home-actions">
+      <p className="intro">몰입캠프에서 만나는 1:1 익명 채팅</p>
+      <button className="lunch-open" disabled={joining} onClick={() => setScreen("lunch")}>
+        <img src="/lunch/chef.svg" alt="" />오늘 점심 뭐 먹지?<span aria-hidden="true">›</span>
+      </button>
+    </div>
     <button className="primary" onClick={onStart} disabled={joining}>
       {joining ? <>연결 중<InlineDots /></> : "랜덤으로 연결하기　→"}
     </button>
