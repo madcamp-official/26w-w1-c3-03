@@ -17,58 +17,64 @@ function Wheel({ group, spinning, finish, startSpin, pick }: {
   group: LunchGroup; spinning: boolean; finish: (index: number) => void; startSpin: () => void; pick: () => void;
 }) {
   const rotor = useRef<HTMLDivElement>(null);
-  const step = useRef(0);
+  const position = useRef(0);
   const [current, setCurrent] = useState(0);
-  const [stopping, setStopping] = useState(false);
+  const [phase, setPhase] = useState<"running" | "slowing" | "picked">("running");
+  const picked = phase === "picked";
   const generic = !group.choices[0].link;
   const item = group.choices[current];
 
   useEffect(() => {
-    if (stopping) {
-      const timer = window.setTimeout(() => finish(current), 240);
-      return () => window.clearTimeout(timer);
-    }
-  }, [stopping, current, finish]);
+    if (!picked) return;
+    const timer = window.setTimeout(() => finish(current), 700);
+    return () => window.clearTimeout(timer);
+  }, [picked, current, finish]);
 
   useLayoutEffect(() => {
-    if (!spinning || stopping) return;
+    if (!spinning || phase === "picked") return;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const slowing = phase === "slowing";
     const start = performance.now();
-    const initial = Math.floor(Math.random() * 6);
+    const initial = slowing ? position.current : Math.floor(Math.random() * 6);
+    // 누른 순간의 후보에 한 바퀴 뒤 다시 도착하도록 같은 속도에서 감속한다.
+    const target = Math.round(initial) + (reduced ? 0 : 6);
+    const stepMs = reduced ? 700 : 115;
+    const duration = reduced ? 0 : 2 * (target - initial) * stepMs;
     let frame: number;
-    step.current = -1;
+    let previous = -1;
     function tick(time: number) {
-      // 회전과 결과를 같은 각도에서 계산해 화살표와 결과를 일치시킨다.
-      const steps = initial + (time - start) / (reduced ? 700 : 115);
+      const elapsed = Math.max(0, time - start);
+      const progress = duration ? Math.min(1, elapsed / duration) : 1;
+      const steps = slowing
+        ? target - (target - initial) * (1 - progress) ** 2
+        : initial + elapsed / stepMs;
       const nearest = Math.round(steps);
-      if (step.current !== nearest) {
-        step.current = nearest;
+      position.current = reduced ? nearest : steps;
+      if (previous !== nearest) {
+        previous = nearest;
         setCurrent(nearest % 6);
       }
       if (rotor.current) rotor.current.style.transform =
-        "rotate(" + (-60 * (reduced ? nearest : steps)) + "deg)";
+        "rotate(" + (-60 * position.current) + "deg)";
+      if (slowing && progress === 1) {
+        setPhase("picked");
+        return;
+      }
       frame = requestAnimationFrame(tick);
     }
     tick(start);
     return () => cancelAnimationFrame(frame);
-  }, [spinning, stopping]);
-
-  function stop() {
-    if (!rotor.current || stopping) return;
-    const nearest = step.current;
-    rotor.current.style.transform = "rotate(" + (-60 * nearest) + "deg)";
-    setStopping(true);
-  }
+  }, [spinning, phase]);
 
   return <>
     <section className="wheel-panel">
-      <h1>{spinning ? "돌아간다냥!" : "오늘 점심 뭐 먹지?"}</h1>
-      <p className={spinning ? "" : "pen"}>{spinning
+      <h1>{picked ? "골랐다냥!" : phase === "slowing" ? "과연 오늘은?" : spinning ? "돌아간다냥!" : "오늘 점심 뭐 먹지?"}</h1>
+      <p className={spinning ? "" : "pen"}>{picked ? (generic ? item.name : "오늘 점심은 여기다냥!") : phase === "slowing" ? "마지막 한 바퀴!" : spinning
         ? generic ? "지금이다 싶을 때 멈춰요." : "먹고 싶은 곳이 보이면 멈춰요."
         : "셰프 냥이에게 맡겨 봐!"}</p>
       <div className="wheel" aria-label="점심 룰렛">
         <div className="wheel-clip">
-        <div className={"rotor" + (stopping ? " stopping" : "")} ref={rotor}>
+        <div className="rotor" ref={rotor}>
           {group.choices.map((c, i) => <div className="slice" key={c.name}
             style={{ transform: "rotate(" + i * 60 + "deg)", backgroundImage: "url(/lunch/slice" + i + ".svg)" }}>
             <Art name={c.icon} /><span>{shortName(c)}</span>
@@ -83,8 +89,8 @@ function Wheel({ group, spinning, finish, startSpin, pick }: {
         <i key={c} className={i === current ? "active" : ""} />)}</div>
         : <strong>{item.name}　·　{item.meal}</strong>}
     </section>
-    {!spinning ? <button className="primary" onClick={startSpin}>룰렛 돌리기</button> : <button className="primary stop-wheel" onClick={stop} disabled={stopping}>
-      {stopping ? "골랐다냥!" : "여기서 멈추기!"}
+    {!spinning ? <button className="primary" onClick={startSpin}>룰렛 돌리기</button> : <button className="primary stop-wheel" onClick={() => setPhase("slowing")} disabled={phase !== "running"}>
+      {picked ? "결과 공개!" : phase === "slowing" ? "멈추는 중…" : "여기서 멈추기!"}
     </button>}
   </>;
 }
