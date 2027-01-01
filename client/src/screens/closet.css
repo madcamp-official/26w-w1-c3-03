@@ -10,14 +10,15 @@
 .closet .primary { width:100%; height:clamp(48px,7.1cqh,60px); margin-top:auto; font:700 16px var(--text); color:var(--paper); background:var(--ink) }
 .closet .piece { width:87%; height:auto; max-height:100%; object-fit:contain; margin:auto }
 .closet-hero { background:var(--green); overflow:hidden; position:relative; border-radius:28px; width:100%; aspect-ratio:350/244; container-type:inline-size }
-.closet-cat { position:absolute; left:15.43%; top:2.46%; width:57.43%; height:114%; overflow:hidden }
-.closet-cat img:first-child { position:absolute; left:4.975%; width:217.21% }
-.closet-cat img:nth-child(2) { position:absolute; left:44.78%; top:32.37%; width:30.85% }
+.closet-cat { position:absolute; inset:0; width:100%; height:100% }
+.closet-overview, .closet-inventory, .closet-controls { display:contents }
 .worn,.closet-hero > img { position:absolute }
 .worn { display:grid; place-items:center; aspect-ratio:10/7 }
 .worn.slot-0 { left:40%; top:7.79%; width:20% }
-.worn.slot-1 { left:38.57%; top:35.66%; width:22.86% }
-.worn.slot-2 { left:39.71%; top:58.2%; width:19.71% }
+.worn.slot-1 { left:38.85%; top:45.3%; width:22.86%; transform:translateY(-50%) }
+.worn.slot-2 { left:48.7%; top:69%; width:19%; transform:translate(-50%,-50%) }
+.worn[data-piece="taster"] { width:26%; top:73% }
+.worn[data-piece="talk"] { width:26%; top:75% }
 .worn:not(.slot-0) .piece { width:96% }
 .spark { left:11%; top:22%; width:7% }
 .spark2 { left:77.5%; top:54%; width:9% }
@@ -63,7 +64,7 @@
 .closet-open img[src$="/lock.svg"] { width:14px }
 .home .closet-open { margin:auto; background:var(--paper); min-height:35px }
 .home .home-actions:has(.closet-open) { gap:clamp(6px,1cqh,10px) }
-.closet { width:min(100%,390px); margin-inline:auto }
+.closet { margin-inline:auto }
 @container (height < 826px) {
   .closet { gap:clamp(8px,calc(10cqh - 65px),17px) }
   .closet-hero { width:min(100%, calc(100cqh - 468px)); align-self:center }
@@ -82,6 +83,50 @@
   .closet .closet-info { min-height:90px; padding:9px 12px }
   .closet:is(.saved,.unlock) h1 { margin:0; font-size:28px }
   .outfit-summary .piece { height:44px }
+}
+@media (541px <= width < 800px) {
+  .closet { padding-inline:6cqw }
+  .closet .closet-hero { width:min(100%, 42cqh); align-self:center }
+}
+@media (min-width:800px) {
+  .closet {
+    display:grid;
+    grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);
+    grid-template-rows:auto 1fr auto auto 1fr;
+    padding:3cqh 5cqw 5cqh;
+    gap:clamp(12px,2.5cqh,24px) 5cqw;
+    font-size:16px;
+  }
+  .closet > .mast { grid-column:1 / -1 }
+  .closet .mast :is(button,b) { font-size:18px }
+  .closet h1, .closet:is(.saved,.unlock) h1 { font-size:clamp(28px,3.3cqw,42px); margin:0 }
+  .closet > .closet-line, .closet > h1 { grid-area:3 / 1; text-align:left }
+  .closet .closet-hero { grid-area:4 / 1; width:100%; align-self:start }
+  .closet:not(.edit) > .closet-hero { grid-area:2 / 1 / -1; align-self:center }
+  .closet:is(.saved,.unlock) > h1 { grid-area:3 / 2; text-align:center }
+  .closet:is(.saved,.unlock) > p { grid-area:4 / 2 }
+  .closet:is(.saved,.unlock) { grid-template-rows:auto 1fr auto auto auto 1fr }
+  .closet:is(.saved,.unlock) .closet-controls { grid-area:5 / 2 }
+  .closet-controls, .closet-overview, .closet-inventory {
+    display:flex; flex-direction:column; gap:clamp(14px,2.6cqh,26px); min-width:0;
+  }
+  .closet.edit .closet-controls { grid-area:2 / 2 / -1; align-self:center }
+  .closet .closet-tabs button { height:46px }
+  .closet .closet-tiles button { height:clamp(105px,16cqh,148px); font-size:16px }
+  .closet .closet-tiles .piece { height:clamp(44px,8cqh,74px) }
+  .closet .closet-info { padding:20px 22px; gap:10px }
+  .closet .primary { font-size:18px; min-height:50px }
+  .closet.rewards { grid-template-rows:auto 1fr auto auto 1fr }
+  .closet-overview { grid-area:3 / 1 }
+  .closet-inventory { grid-area:2 / 2 / -1; min-height:0; max-height:68cqh; align-self:center }
+  .closet.rewards > .primary { grid-area:4 / 1 }
+  .closet .reward-list { flex:0 1 auto }
+  .closet .reward-list button { gap:18px; padding:8px; border-radius:20px; margin-bottom:4px }
+  .closet .reward-list button:hover { background:#f3f2e8 }
+  .closet .reward-list button div { font-size:14px }
+  .closet .gift-card span { font-size:16px }
+  .closet .gift-card .piece { max-height:98px }
+  .closet .outfit-summary .piece { height:70px }
 }
 .cat-art .cat-piece { position:absolute; pointer-events:none; width:16%; transform:translate(-50%,-50%); left:25.4%; top:11% }
 .cat-art .cat-piece.s1 { top:30.6%; width:18% }
