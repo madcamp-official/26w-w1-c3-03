@@ -1,13 +1,20 @@
 import { publicTitle } from "../achievements.mjs";
+import { sessionOwner } from "../auth.mjs";
 import { USER_STATUS } from "../state.mjs";
 import { matchWaitingUsers } from "../services/matching.mjs";
 
 export function registerQueueHandlers(socket, context) {
-  const { state } = context;
+  const { state, store } = context;
 
   socket.on("join_queue", preference => {
     const user = state.users.get(socket.id);
     if (!user || user.status !== USER_STATUS.IDLE) return;
+
+    // 계정은 세션 종료 시 대기를 취소할 때만 쓰고, 대화 기록과 연결하지 않는다.
+    const sessionId = preference?.sessionId;
+    socket.data.account = typeof sessionId === "string" ? sessionOwner(store.database, sessionId) : undefined;
+    // 이미 종료된 세션이면 대기열에 넣지 않는다. 화면은 이 연결 해제를 세션 종료로 처리한다.
+    if (socket.data.account === null) return socket.disconnect();
 
     socket.data.cat = preference?.cat;
     socket.data.title = publicTitle(preference?.title);

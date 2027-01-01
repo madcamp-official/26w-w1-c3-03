@@ -140,7 +140,7 @@ test("매칭 등록 응답 누락 시 재접속하고 확인·취소·30초 만�
   function useState(v) {
     const n = i++;
     if (!(n in slots)) slots[n] = v;
-    return [slots[n], x => slots[n] = x];
+    return [slots[n], x => slots[n] = typeof x === "function" ? x(slots[n]) : x];
   }
   const ctx = { window, socket, catalog:{chatSeconds:120}, useState,
     useRef:v => useState({current:v})[0], useEffect:f => { const n = i++; slots[n] ??= f(); } };
@@ -164,4 +164,14 @@ test("매칭 등록 응답 누락 시 재접속하고 확인·취소·30초 만�
   assert.equal(render().status, "home");
   assert.ok(render().notice);
   assert.equal(window.tasks.size, 0);
+  render().start(4);
+  socket.emit("waiting");
+  const before = joins.length;
+  socket.connected = false;
+  socket.emit("disconnect", "io server disconnect");
+  assert.equal(render().status, "home");
+  assert.match(render().notice, /세션이 종료/);
+  assert.equal(render().sessionEnded, 1);
+  assert.equal(window.tasks.size, 0);
+  assert.equal(joins.length, before);
 });

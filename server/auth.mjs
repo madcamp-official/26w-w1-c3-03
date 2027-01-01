@@ -26,7 +26,15 @@ async function readCredentials(req) {
   }
 }
 
-export function withAuth(db, fallback, getActivity, health = createHealth()) {
+// 대기열에 등록한 로그인 세션의 주인을 찾는다. 끝난 세션이면 null, DB를 쓸 수 없으면 undefined다.
+export function sessionOwner(db, sessionId) {
+  try {
+    return db.prepare("SELECT username FROM sessions WHERE token_hash = ? AND expires_at > ?")
+      .get(sessionId, Date.now())?.username ?? null;
+  } catch { return undefined; }
+}
+
+export function withAuth(db, fallback, getActivity, health = createHealth(), onSessionsEnded = () => {}) {
   health.attach(db);
   const collect = createErrorCollector(db, health.record);
   const attempts = new Map();
@@ -94,7 +102,9 @@ export function withAuth(db, fallback, getActivity, health = createHealth()) {
           if (!entries) return fail(400, "도감 정보를 확인해 주세요.");
           return send(200, { entries });
         }
-        if (!admin) return send(200, { username: session?.username ?? null, ...(session?.is_admin && { isAdmin: true }) });
+        if (!admin) return send(200, { username: session?.username ?? null,
+          // 쿠키의 토큰이 아닌 해시라서 이 값으로는 로그인할 수 없다. 대기열 등록에만 쓴다.
+          ...(session && { sessionId: hash(token) }), ...(session?.is_admin && { isAdmin: true }) });
         if (!session) return fail(401, "로그인이 필요해요.");
         if (!session.is_admin) return fail(403, "관리자만 접근할 수 있어요.");
         const actor = session.username;
@@ -103,7 +113,9 @@ export function withAuth(db, fallback, getActivity, health = createHealth()) {
           if (typeof body?.username !== "string") return fail(400, "회원 아이디가 필요합니다.");
           const member = db.prepare("SELECT username FROM accounts WHERE username = ? AND username NOT IN (SELECT username FROM administrators)").get(body.username);
           if (!member) return fail(403, "일반 회원의 세션만 종료할 수 있습니다.");
-          return send(200, updateAdmin(db, actor, "revoke", member.username));
+          const result = updateAdmin(db, actor, "revoke", member.username);
+          onSessionsEnded(member.username);
+          return send(200, result);
         }
         const { current, next } = body ?? {};
         if (typeof current !== "string" || current.length > 128 || typeof next !== "string" ||
@@ -121,6 +133,7 @@ export function withAuth(db, fallback, getActivity, health = createHealth()) {
           const key = await passwordKey(next, salt);
           if (!getSession()?.is_admin) return fail(401, "다시 로그인해 주세요.");
           const result = updateAdmin(db, actor, "password", actor, salt, key);
+          onSessionsEnded(actor);
           setCookie("", 0);
           return send(200, result);
         } finally {

@@ -165,7 +165,7 @@ flowchart TD
 
 | 끊긴 시점 | 처리 |
 |---|---|
-| 연결 중, 대기 중 | 약 30초 동안 다시 연결해 대기열에 등록한다. 실패하면 안내 화면을 보여 주고 다시 시도할 수 있게 한다. |
+| 연결 중, 대기 중 | 약 30초 동안 다시 연결해 대기열에 등록한다. 실패하면 안내 화면을 보여 주고 다시 시도할 수 있게 한다. 관리자가 로그인 세션을 종료했으면 다시 연결하지 않고 안내한다. |
 | 대화 중 | 결과 화면으로 이동한다. 이전 대화는 이어갈 수 없다. 상대에게는 퇴장으로 알린다. |
 | 홈, 결과 화면 | 안내 없이 15초 간격으로 연결을 복구한다. |
 
@@ -472,7 +472,7 @@ erDiagram
 
 | 이벤트 | 데이터 | 설명 |
 |---|---|---|
-| `join_queue` | `{ cat, title? }` (선택) | 대기열에 들어간다. `cat`은 화면에 보이던 고양이 번호(0~11), `title`은 장착한 칭호의 ID다. |
+| `join_queue` | `{ cat, title?, sessionId? }` (선택) | 대기열에 들어간다. `cat`은 화면에 보이던 고양이 번호(0~11), `title`은 장착한 칭호의 ID, `sessionId`는 `/api/auth/me`에서 받은 값이다. |
 | `leave_queue` | 없음 | 대기를 취소한다. |
 | `send_message` | `{ text }` | 메시지를 보낸다. |
 | `typing` | boolean | 입력 중인지 알린다. |
@@ -497,7 +497,7 @@ erDiagram
 
 - 브라우저 ID는 이벤트에 넣지 않고 연결할 때 `auth: { clientId }`로 전달한다. 형식은 UUID v4이며, 다른 형식이면 서버가 연결을 거절한다.
 - `revision`은 마지막으로 받은 버전이며, 매칭 직후에는 0이다. 서버의 현재 버전과 다르면 요청을 무시하므로, 두 사람이 동시에 주제를 바꿔도 한 번만 반영된다. 텔레파시 게임의 `pick`은 버전을 올리지 않아 두 사람의 선택이 모두 반영된다.
-- 잘못된 요청은 오류를 보내지 않고 무시한다.
+- 잘못된 요청은 오류를 보내지 않고 무시한다. 단, `join_queue`의 `sessionId`가 이미 끝난 세션이면 연결을 끊는다.
 - 화면은 `new_message`를 받았을 때만 메시지를 목록에 추가한다.
 - 칭호 ID와 이름은 [server/titles.json](server/titles.json), 빠른 반응 목록은 [server/catalog.json](server/catalog.json)에 있다.
 
@@ -523,18 +523,18 @@ POST 요청은 `Content-Type: application/json`으로 보낸다.
 |---|---|---|---|---|---|
 | POST | `/api/auth/signup` | 회원가입 | `{ username, password }` | 201 `{ username }` | 없음 |
 | POST | `/api/auth/login` | 로그인. 세션 쿠키를 발급한다. | `{ username, password }` | 200 `{ username }` | 없음 |
-| GET | `/api/auth/me` | 로그인 상태 확인 | 없음 | 200 `{ username, isAdmin? }` | 선택 |
+| GET | `/api/auth/me` | 로그인 상태 확인 | 없음 | 200 `{ username, sessionId?, isAdmin? }` | 선택 |
 | POST | `/api/auth/logout` | 로그아웃 | 없음 | 200 `{ username: null }` | 선택 |
 | POST | `/api/auth/album` | 도감을 불러오거나 기록한다. | `{ owner, action, guest?, cat?, requestId? }` | 200 `{ entries }` | 회원 |
 | POST | `/api/auth/album` | 업적 진행도를 저장하고 합계를 받는다. | `{ owner, action: "achievements", progress }` | 200 `{ clicks, wins, spins, secrets? }` | 회원 |
 | GET | `/api/auth/admin` | 관리자 페이지 | 없음 | 200 HTML | 관리자 |
 | GET | `/api/auth/admin/dashboard` | 현황과 통계, 회원, 작업 기록, 오류 조회 | `?view=overview`, `members`, `security`, `health`, `errors` | 200 공통 현황 + `view`별 데이터 | 관리자 |
 | GET | `/api/auth/admin/stats` | 접속 현황과 회원 목록 요약 | `?page=1&q=검색어` | 200 `{ online, waiting, rooms, total, count, page, pages, members }` | 관리자 |
-| POST | `/api/auth/admin/revoke` | 일반 회원의 모든 로그인 해제 | `{ username }` | 200 `{ removed }` | 관리자 |
+| POST | `/api/auth/admin/revoke` | 일반 회원의 모든 로그인 해제. 매칭 대기 중이면 바로 취소한다. | `{ username }` | 200 `{ removed }` | 관리자 |
 | POST | `/api/auth/admin/password` | 자기 비밀번호 변경. 모든 기기에서 로그아웃된다. | `{ current, next }` | 200 `{ removed }` | 관리자 |
 
 - 아이디는 영문, 숫자, 밑줄(`_`) 4~20자이고 대소문자를 구분하지 않는다. 가입할 때 비밀번호는 8~20자다. 더 긴 비밀번호를 쓰는 기존 회원과 관리자를 위해 로그인은 128자까지 받는다.
-- 로그인하지 않은 상태에서 `/api/auth/me`를 부르면 `username`이 `null`이다. `isAdmin`은 관리자에게만 있다.
+- 로그인하지 않은 상태에서 `/api/auth/me`를 부르면 `username`이 `null`이다. `sessionId`는 로그인했을 때만, `isAdmin`은 관리자에게만 있다.
 - `album`의 `owner`는 로그인한 아이디다. `action`이 `load`면 브라우저의 도감 `guest`를 계정에 합친 뒤 불러온다. `meet`은 만난 고양이를, `read`는 확인한 카드를 `cat` 번호로 기록한다. `meet`에 `requestId`를 함께 보내면 같은 요청이 다시 와도 한 번만 센다.
 - 업적의 `progress`는 `{ source, clicks, wins, spins, secrets? }`다. 횟수는 브라우저가 센 누적값이며, 서버는 `source`마다 가장 큰 값을 저장한다.
 - 관리자 POST 요청에는 `X-Flow-Admin: 1` 헤더도 필요하다. 관리자가 바꾸는 새 비밀번호는 12~128자다.

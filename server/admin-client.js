@@ -296,7 +296,7 @@ function openDialog(username) {
   el("passwords").hidden = !!target;
   for (const input of el("passwords").querySelectorAll("input")) input.disabled = !!target;
   put("title", target ? "로그인 세션을 종료할까요?" : "내 비밀번호 변경");
-  put("description", target ? target + "님의 모든 기기에서 로그인 권한이 만료됩니다. 계정과 진행 중인 익명 채팅은 유지됩니다."
+  put("description", target ? target + "님의 모든 기기에서 로그인 권한이 만료되고, 매칭을 기다리는 중이면 바로 취소됩니다. 계정과 진행 중인 익명 채팅은 유지됩니다."
     : "변경 후 모든 기기에서 다시 로그인해야 합니다.");
   put("submit", target ? "세션 종료" : "변경 후 로그아웃");
   el("modal").showModal();

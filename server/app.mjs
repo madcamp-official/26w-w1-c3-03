@@ -33,7 +33,14 @@ export function createChatServer({ databasePath = process.env.DB_PATH ?? DEFAULT
       oldestRoom: state.rooms.values().next().value?.startedAt ?? null,
     };
   }
-  const httpServer = createServer(withAuth(store.database, createStaticHandler(staticDir), activity, health));
+  // 세션이 종료된 계정의 매칭 대기를 바로 끝낸다. 진행 중인 익명 채팅은 유지한다.
+  function cancelWaiting(username) {
+    for (const id of [...state.waitingQueue]) {
+      const socket = io.sockets.sockets.get(id);
+      if (socket?.data.account === username) socket.disconnect();
+    }
+  }
+  const httpServer = createServer(withAuth(store.database, createStaticHandler(staticDir), activity, health, cancelWaiting));
   httpServer.on(errorMonitor, error => health.record("server", "http", error));
 
   // 화면 파일(HTTP)과 Socket.IO가 같은 포트를 사용한다. 개발 중에는 Vite 프록시를 거친다.

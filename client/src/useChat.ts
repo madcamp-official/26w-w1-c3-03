@@ -27,6 +27,7 @@ export function useChat() {
   const [elapsedMs, setElapsedMs] = useState(0);
   const [clock, setClock] = useState({ remainingMs: CHAT_DURATION, runningSince: 0 });
   const [timedOut, setTimedOut] = useState(false);
+  const [sessionEnded, setSessionEnded] = useState(0); // 서버가 세션 종료로 대기를 취소한 횟수
   const [match, setMatch] = useState<MatchInfo>({
     startedAt: 0,
     topicOffset: 0,
@@ -38,7 +39,7 @@ export function useChat() {
   // 그래서 최신 값은 ref에서 읽고, 화면에는 state로 보여준다.
   const statusRef = useRef<Status>("home");
   const clockRef = useRef(clock);
-  const preference = useRef<{ cat: number; title?: string }>({ cat: 0 });
+  const preference = useRef<{ cat: number; title?: string; sessionId?: string }>({ cat: 0 });
   const joiningRef = useRef(false); // 시작을 누른 뒤 waiting을 받을 때까지 true
   const retryTimer = useRef<number | undefined>(undefined);
   const deadline = useRef<number | undefined>(undefined);
@@ -108,8 +109,17 @@ export function useChat() {
       }, 1500);
     }
 
-    function onDisconnect() {
-      if (joiningRef.current || statusRef.current === "waiting") return retryQueue();
+    function onDisconnect(reason?: string) {
+      if (joiningRef.current || statusRef.current === "waiting") {
+        if (reason !== "io server disconnect") return retryQueue();
+        // 서버는 로그인 세션이 종료됐을 때만 대기 중인 연결을 직접 끊는다. 다시 등록하지 않는다.
+        stopRetry();
+        changeJoining(false);
+        changeStatus("home");
+        setNotice("로그인 세션이 종료되어 매칭을 취소했어요.");
+        setSessionEnded(n => n + 1);
+        return;
+      }
       // 홈과 결과 화면에는 유지해야 할 소켓 상태가 없다.
       if (statusRef.current !== "chatting") return;
       setElapsedMs(elapsed());
@@ -233,10 +243,10 @@ export function useChat() {
   }, []);
 
   // "대화 시작"과 "새 상대 찾기"가 함께 쓴다.
-  function start(cat: number, title?: string) {
+  function start(cat: number, title?: string, sessionId?: string) {
     if (joiningRef.current) return;
     if (statusRef.current !== "home" && statusRef.current !== "ended") return;
-    preference.current = { cat, title };
+    preference.current = { cat, title, sessionId };
     changeJoining(true);
     setNotice("");
     beginRetryWindow();
@@ -296,6 +306,7 @@ export function useChat() {
     elapsedMs,
     clock,
     timedOut,
+    sessionEnded,
     typing,
     topic,
     react: (index: number) => {

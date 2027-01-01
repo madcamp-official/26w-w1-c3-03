@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { once } from "node:events";
 import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -186,4 +187,60 @@ test("관리자 통계, 회원 필터, 일반 회원 세션 종료 및 관리자
   const log = await (await get("view=security",updated)).json();
   assert.deepEqual(log.events.map(e=>e.action),["password","revoke"]);
   assert.doesNotMatch(JSON.stringify(log),/new-password-test-123/);
+});
+
+test("세션 종료 시 해당 회원의 매칭 대기만 바로 취소하고 진행 중인 채팅은 유지한다", {timeout:20000}, async t => {
+  const app = await startServer(t);
+  const post = (path, body, cookie="") => fetch(app.url + "/api/auth/" + path, {
+    method:"POST", headers:{"Content-Type":"application/json", cookie, "X-Flow-Admin":"1"}, body:JSON.stringify(body),
+  });
+  const login = async username => {
+    const response = await post("login", {username, password:"only-for-testing"});
+    const cookie = response.headers.get("set-cookie").split(";")[0];
+    const me = await (await fetch(app.url + "/api/auth/me", {headers:{cookie}})).json();
+    return {cookie, sessionId:me.sessionId};
+  };
+  for (const username of ["operator", "ordinary", "Chatting"]) await post("signup", {username, password:"only-for-testing"});
+  app.store.database.exec("INSERT INTO administrators VALUES ('operator')");
+  const admin = await login("operator");
+  const member = await login("ordinary");
+  const talker = await login("chatting");
+  const closed = client => once(client, "disconnect").then(([reason]) => reason);
+
+  const talking = await connectClient(t, app.url);
+  const partner = await connectClient(t, app.url);
+  const matched = once(talking, "matched");
+  await dispatch(app, talking, "join_queue", {cat:0, sessionId:talker.sessionId});
+  await dispatch(app, partner, "join_queue");
+  await matched;
+
+  // 같은 브라우저 ID끼리는 매칭되지 않으므로 둘 다 대기열에 남는다.
+  const auth = {clientId:randomUUID()};
+  const waiting = await connectClient(t, app.url, {auth});
+  const guest = await connectClient(t, app.url, {auth});
+  await dispatch(app, waiting, "join_queue", {cat:1, sessionId:member.sessionId});
+  await dispatch(app, guest, "join_queue", {cat:2});
+  assert.equal(app.state.waitingQueue.size, 2);
+
+  const kicked = closed(waiting);
+  assert.deepEqual(await (await post("admin/revoke", {username:"ORDINARY"}, admin.cookie)).json(), {removed:1});
+  assert.deepEqual([...app.state.waitingQueue], [guest.id]);
+  assert.equal(await kicked, "io server disconnect");
+  assert.equal((await post("admin/revoke", {username:"Chatting"}, admin.cookie)).status, 200);
+  assert.ok(talking.connected && guest.connected);
+  assert.equal(app.state.rooms.size, 1);
+
+  // 종료된 세션으로는 다시 등록할 수 없다.
+  const again = await connectClient(t, app.url);
+  const refused = closed(again);
+  again.emit("join_queue", {cat:1, sessionId:member.sessionId});
+  assert.equal(await refused, "io server disconnect");
+  assert.equal(app.state.waitingQueue.size, 1);
+
+  // DB를 쓸 수 없어도 매칭은 계속된다.
+  app.store.database.exec("ALTER TABLE sessions RENAME TO unavailable");
+  const other = await connectClient(t, app.url);
+  const met = once(other, "matched");
+  other.emit("join_queue", {cat:3, sessionId:admin.sessionId});
+  await met;
 });

@@ -46,6 +46,7 @@ export function useAlbum(matched: boolean, pair: number) {
   const { sync, reset, flush } = achievements;
   const [username, setUsername] = useState<string | null>(null);
   const [isAdmin, setAdmin] = useState(false);
+  const [sessionId, setSessionId] = useState<string>();
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const recorded = useRef(false);
@@ -61,6 +62,7 @@ export function useAlbum(matched: boolean, pair: number) {
     ++edits.current;
     setUsername(null);
     setAdmin(false);
+    setSessionId(undefined);
     setEntries(empty());
   }, []);
 
@@ -78,6 +80,7 @@ export function useAlbum(matched: boolean, pair: number) {
         owner.current = session.username;
         setUsername(session.username);
         setAdmin(session.isAdmin === true);
+        setSessionId(session.sessionId);
         void sync(session.username);
         if (!session.username) {
           setEntries(guest.current);
@@ -215,5 +218,5 @@ export function useAlbum(matched: boolean, pair: number) {
     if (entries[index]?.unread) change("read", index);
   }
   return { entries, markRead, count: entries.filter(Boolean).length, fresh: entries.findIndex(e => e?.unread),
-    username, isAdmin, busy, error, login, logout, achievements };
+    username, isAdmin, sessionId, busy, error, login, logout, refresh, achievements };
 }

@@ -12,7 +12,7 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 |---|---|
 | POST /api/auth/signup | 201, 아이디 반환. 가입 후 별도로 로그인한다. |
 | POST /api/auth/login | 200, 아이디 반환 및 7일간 유효한 HttpOnly 세션 쿠키 발급 |
-| GET /api/auth/me | 200, `{"username":"cat_12"}` 또는 비로그인 시 `{"username":null}` |
+| GET /api/auth/me | 200, `{"username":"cat_12","sessionId":"..."}` 또는 비로그인 시 `{"username":null}` |
 | POST /api/auth/logout | 200, 세션과 쿠키 삭제 |
 | POST /api/auth/album | 로그인 세션과 owner가 일치할 때 도감을 동기화하고 entries를 반환 |
 
@@ -62,7 +62,7 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 | GET /dashboard?view=security | 최근 50건의 관리자 작업 기록 |
 | GET /dashboard?view=health | 가동 시간, 메모리, DB 크기, 프록시 적용 여부, 서버·DB 오류 최근 100건. DB 쓰기 실패 시 최대 100건을 메모리에 보관하고 상태 조회 시 저장을 재시도한다. 재시작 시 미저장 내역은 사라진다. |
 | GET /dashboard?view=errors | 최근 24시간 유형별 집계 및 최근 7일 중 최신 100건의 브라우저 오류 |
-| POST /revoke | username에 해당하는 일반 회원의 모든 세션 종료. 관리자 대상은 거부하며 익명 채팅은 유지 |
+| POST /revoke | username에 해당하는 일반 회원의 모든 세션 종료. 매칭 대기는 바로 취소하고 진행 중인 익명 채팅은 유지한다. 관리자 대상은 거부 |
 | POST /password | current 확인 후 본인의 비밀번호를 next(12~128자)로 변경하고 모든 세션 종료 |
 
 POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·회수는 서버 CLI에서만 가능하다. 가입일과 로그인 이력은 스키마 적용 이후부터 기록한다. 기존 회원의 알 수 없는 날짜는 빈 값으로 둔다. 일별 참여자는 그날 시작된 방의 브라우저 ID 해시를 중복 제거한 수다. 채팅 내용, 브라우저 ID, 비밀번호 해시, 세션 토큰은 관리자 응답에 포함하지 않는다. CSV는 회원 정보 없이 일별 집계만 제공한다.
@@ -172,6 +172,8 @@ socket.emit("join_queue");
 연결된 사용자가 `idle`이면 대기열에 한 번 등록하고 본인에게 `waiting`을 보낸다. 유효한 대기자가 두 명이면 등록 순서대로 선택하여 방을 만들고 두 사용자에게 `matched`를 보낸다.
 
 각 사용자는 자신의 `waiting`을 `matched`보다 먼저 받는다. 대기 시간이 거의 없는 즉시 매칭에서도 순서는 같다. 한 방의 두 별명은 서로 다르며 직전 상대와 다시 매칭될 수도 있다. 대기 시간제한은 없다.
+
+로그인한 화면은 `/api/auth/me`의 `sessionId`를 `join_queue`에 함께 보낸다. 서버는 대기 중인 연결의 계정을 메모리에만 기억하고, 관리자가 세션을 종료하거나 비밀번호를 바꾸면 해당 계정의 대기 연결을 끊는다. 이미 끝난 `sessionId`로 등록해도 연결을 끊는다. 클라이언트는 대기 중 해제 사유가 `io server disconnect`면 재시도하지 않고 홈에서 세션 종료를 안내한다.
 
 이미 `waiting` 또는 `chatting`인 사용자의 요청은 무시한다. `waiting` 확인도 반복해서 보내지 않는다. 한 연결이 자기 자신과 매칭되지 않는다.
 

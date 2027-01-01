@@ -38,7 +38,10 @@ test("username signup, login and session lifecycle", async t => {
   const header = login.headers.get("set-cookie");
   assert.match(header, /HttpOnly/);
   const cookie = header.split(";")[0];
-  assert.deepEqual(await me(cookie), { username: credentials.username });
+  const session = await me(cookie);
+  assert.equal(session.username, credentials.username);
+  assert.match(session.sessionId, /^[0-9a-f]{64}$/);
+  assert.ok(!cookie.includes(session.sessionId));
   assert.equal((await post("logout", {}, cookie)).status, 200);
   assert.deepEqual(await me(cookie), { username: null });
   const next = await post("login", credentials);

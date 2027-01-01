@@ -54,6 +54,10 @@ export function App() {
     chat.messages.some(m => m.sender === "partner" && !m.reaction);
   const album = useAlbum(exchanged && inRoom, current);
   const { track, badge } = album.achievements;
+  const { refresh } = album;
+  useEffect(() => {
+    if (chat.sessionEnded) void refresh(); // 화면의 로그인 상태도 바로 해제한다.
+  }, [chat.sessionEnded, refresh]);
   useEffect(() => {
     if (album.busy) return;
     const hour = new Date().getHours();
@@ -145,7 +149,7 @@ function ChatFlow({ chat, album, exchanged, pair, finished, setFinished, onNewPa
   function rematch() {
     if (chat.joining) return;
     setFinished(false);
-    chat.start(onNewPair(), album.achievements.equipped);
+    chat.start(onNewPair(), album.achievements.equipped, album.sessionId);
   }
 
   function home() {
@@ -167,7 +171,7 @@ function ChatFlow({ chat, album, exchanged, pair, finished, setFinished, onNewPa
     if (finished && !chat.notice) return <Result finished title="대화를 마쳤어요"
       detail="이 방에는 다시 들어올 수 없어요." joining={chat.joining}
       {...summary} onHome={home} onStart={rematch} />;
-    return <StartScreen album={album} joining={chat.joining} notice={chat.notice} onStart={() => chat.start(pair, album.achievements.equipped)} />;
+    return <StartScreen album={album} joining={chat.joining} notice={chat.notice} onStart={() => chat.start(pair, album.achievements.equipped, album.sessionId)} />;
   }
   if (screen === "waiting") return <WaitingScreen onCancel={chat.cancel} />;
   if (screen === "ended" && chat.notice) return <Result finished title="대화가 종료됐어요"
