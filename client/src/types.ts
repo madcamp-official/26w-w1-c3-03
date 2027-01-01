@@ -25,7 +25,14 @@ export type Reaction = { sender: "me" | "partner"; index: number };
 
 export type Topic = { revision: number; topicIndex?: number };
 
+export type Again = {
+  id: string;
+  state: "available" | "sent" | "received" | "expired" | "closed";
+  remainingMs?: number;
+};
+
 export type MatchInfo = {
+  againId?: string;
   partnerTitle?: string;
   startedAt: number;
   topicOffset?: number;
@@ -69,13 +76,15 @@ export type ClientToServerEvents = {
   reaction: (index: number) => void;
   change_topic: (request: { revision: number }) => void;
   typing: (active: boolean) => void;
-  join_queue: (preference?: { cat: number; title?: string; sessionId?: string }) => void;
+  chat_again: (request: { id: string; accept: boolean }) => void;
+  join_queue: (preference?: { canRepeat?: boolean; cat: number; title?: string; sessionId?: string }) => void;
   leave_queue: () => void;
   send_message: (data: { text: string }) => void;
   leave_room: () => void;
 };
 
 export type ServerToClientEvents = {
+  chat_again: (offer: Again) => void;
   partner_title: (title: string | null) => void;
   game_state: (game: Game, remainingMs: number) => void;
   reaction: (reaction: Reaction) => void;

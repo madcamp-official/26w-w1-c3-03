@@ -1,4 +1,6 @@
 import titles from "../../../server/titles.json";
+import { useSecondsLeft } from "./useSecondsLeft";
+import type { Again } from "../types";
 import { useScreenBack } from "../useScreenBack";
 import { preloadLunch } from "../preload";
 import { LunchScreen } from "./LunchScreen";
@@ -106,6 +108,10 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
 }
 
 type ResultProps = {
+  again?: (Again & { until: number }) | null;
+  partner?: string;
+  onAgain?: () => void;
+  onDismiss?: () => void;
   duration?: string;
   discovery?: string;
   openCard?: () => void;
@@ -119,22 +125,44 @@ type ResultProps = {
   onHome: () => void;
 };
 
-export function Result({duration, discovery, openCard, title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
+export function Result({again, partner, onAgain, onDismiss, duration, discovery, openCard, title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
   useScreenBack(waiting ? undefined : onHome);
-  return <main className={"page result" + (waiting ? " prolonged" : "")}>
+  const seconds = useSecondsLeft(again?.until);
+  const active = again && seconds > 0;
+  const sent = again?.state === "sent";
+  const received = again?.state === "received";
+  const note = !again ? detail : again.state === "closed" ? "다시 대화할 수 없어요."
+    : !active ? "다시 대화할 시간이 지났어요."
+    : sent ? partner + "님의 답을 기다리고 있어요."
+    : received ? partner + "님이 한 번 더 대화하고 싶어 해요."
+    : "둘 다 원하면 새 채팅방에서 2분 더 이야기해요.";
+  return <main className={"page result" + (waiting ? " prolonged" : "") + (active ? " again" : "")}>
     <Masthead />
-    <section role="status"><h1>{title}</h1><p>{duration && <>{duration} 동안 함께했어요.<br /></>}{detail}</p></section>
+    <section role="status"><h1>{title}</h1><p>{duration && <>{duration} 동안 함께했어요.<br /></>}{note}</p></section>
     <div>
       {(finished || duration) ? <Farewell /> :
         <Cat variant="portrait" label={waiting ? "대기 중인 고양이와 놀기" : "고양이와 놀기"} />}
       {discovery ? <button className="discovery" onClick={openCard}>
         <b>NEW</b> {discovery} 도감 카드 보기　→
-      </button> : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>몰입 냥이<InlineDots />?</> : "몰입 냥이…?"}</p>}
+      </button> : active ? null : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>몰입 냥이<InlineDots />?</> : "몰입 냥이…?"}</p>}
     </div>
-    <button className="primary" disabled={joining} onClick={onStart}>
-      {joining ? <>연결 중<InlineDots /></> : action ?? "새 상대 찾기"}
-    </button>
-    <button className="plain" onClick={onHome}>홈으로</button>
+    {active ? <>
+      <button className={"primary again-button" + (sent ? " pending" : "")}
+        onClick={sent ? onDismiss : onAgain}>
+        {sent ? "요청 취소" : received ? "수락하고 2분 더 대화하기" : partner + "님과 한 번 더"}
+        <span>{seconds}초</span>
+      </button>
+      <nav aria-label="다른 선택">
+        <button onClick={onStart}>새 상대 찾기</button>
+        {received && <button onClick={onDismiss}>거절</button>}
+        <button onClick={onHome}>홈으로</button>
+      </nav>
+    </> : <>
+      <button className="primary" disabled={joining} onClick={onStart}>
+        {joining ? <>연결 중<InlineDots /></> : action ?? "새 상대 찾기"}
+      </button>
+      <button className="plain" onClick={onHome}>홈으로</button>
+    </>}
   </main>;
 }
 

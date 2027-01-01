@@ -149,7 +149,7 @@ const MessageLine = memo(function MessageLine({ message, nickname, gaming }: {
 
 export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof useAlbum>; chat: ReturnType<typeof useChat>; onLeave: ChatScreenProps["onLeave"] }) {
   const { messages, myNickname, partnerNickname, typing, changeTopic, send: onSend } = chat;
-  const [intro, setIntro] = useState(true);
+  const [intro, setIntro] = useState(!chat.againId);
   const [gaming, setGaming] = useState(false);
   const { game, play } = chat;
   const panelChat = useMemo(() => ({ game, play, myNickname, partnerNickname }),
@@ -500,7 +500,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     </dialog>
     <dialog ref={dialog} aria-labelledby="leave-title">
       <h2 id="leave-title">대화를 끝낼까요?</h2>
-      <p>대화는 서버에 저장돼요.<br />이 방에는 다시 들어올 수 없어요.</p>
+      <p>대화는 서버에 저장돼요.<br />나가면 두 사람의 대화가 끝나요.</p>
       <button className="primary" onClick={() => dialog.current?.close()}>계속 대화하기</button>
       <button className="plain" onClick={onLeave}>나가기</button>
     </dialog>

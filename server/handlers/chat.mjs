@@ -85,6 +85,13 @@ export function registerChatHandlers(socket, context) {
     partnerSocket.emit("new_message", { sender: "partner", text, sentAt });
   });
 
+  socket.on("chat_again", request => {
+    const offer = socket.data.again;
+    if (offer && offer.id === request?.id && typeof request.accept === "boolean") {
+      offer.reply(socket, request.accept);
+    }
+  });
+
   socket.on("leave_room", () => {
     closeRoom(socket, context);
   });
