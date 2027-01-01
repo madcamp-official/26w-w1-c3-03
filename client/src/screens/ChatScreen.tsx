@@ -80,7 +80,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const [expanded, expand] = useState(false);
   const [menu, setMenu] = useState<number>();
   const [results, setResults] = useState<{ revision: number; index: number; kind: keyof typeof names; label: string }[]>([]);
-  const inlineChat = gaming && (game.phase === "play" || game.phase === "over") && game.kind === "balance" && menu !== game.revision;
+  const inlineChat = gaming && (game.phase === "play" || game.phase === "over") && menu !== game.revision;
   const gameNotice = !gaming && (game.phase === "invite" || game.phase === "play");
   const incoming = game.phase === "invite" && game.mine === 2;
   const swipe = useRef(0);
@@ -255,7 +255,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     <small>잠시 후 자동으로 채팅방으로 이동해요.</small>
   </main>;
 
-  return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat || undefined}>
+  return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat ? game.kind : undefined}>
     <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} gaming={gaming}
       onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
     {gaming && <>

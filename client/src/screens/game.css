@@ -199,6 +199,31 @@
   .balance-result h2 { margin: 0; }
   .balance-result progress { display: block; height: 10px; }
 }
+/* 키보드가 화면을 줄이면 게임판 옆에 차례와 조작 버튼을 배치한다. */
+@container (height < 550px) {
+  .gaming:is([data-inline-chat="tic"], [data-inline-chat="gomoku"]):not(.expanded) {
+    & .match-board {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(108px, 32cqw, 130px);
+      grid-template-rows: auto minmax(0, 1fr) auto;
+      gap: 5px 10px;
+      padding: 5px 9px;
+      align-items: center;
+      word-break: keep-all;
+    }
+    & .board-space { grid-area: 1 / 1 / -1 / 2; min-height: 0; height: 100%; }
+    & .board { border-radius: 14px; }
+    & .game-title { grid-area: 1 / 2; justify-content: center; }
+    & .game-title h2 { font-size: 17px; }
+    & .game-title .pen, & .result-face, & .players { display: none; }
+    & .match-board > p { display: block; grid-area: 2 / 2; font-size: 14px; }
+    & .game-actions, & .gomoku-controls { flex-direction: column; gap: 5px; }
+    & .game-actions { grid-area: 3 / 2; position: static; }
+    & .gomoku-controls { grid-area: 2 / 2 / 4; height: 100%; justify-content: space-evenly; font-size: 14px; }
+    & .game-actions button, & .gomoku-controls button { width: 100%; flex: none; height: 36px; font-size: 14px; }
+    & textarea { max-height: 40px; }
+  }
+}
 @container (height < 520px) {
   .gaming:not(.expanded, [data-inline-chat]) .log { display: none; }
   .gaming[data-inline-chat]:not(.expanded) .log {
