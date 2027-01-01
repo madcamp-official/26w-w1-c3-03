@@ -49,7 +49,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
       <button className="lunch-open" disabled={joining} onClick={() => setScreen("lunch")}>
-        <img src="/lunch/chef.svg" alt="" />오늘 점심 뭐 먹지?<span aria-hidden="true">›</span>
+        <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 점심 뭐 먹지?<span aria-hidden="true">›</span>
       </button>
     </div>
     <button className="primary" onClick={onStart} disabled={joining}>

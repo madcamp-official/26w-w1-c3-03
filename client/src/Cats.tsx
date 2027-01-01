@@ -36,15 +36,15 @@ export function CatArt({ className = "", describe = false, expression }: { class
   const [, left, right = left] = coats[pair];
   const name = receiver === pair ? coats[pair][0] : "두 고양이";
   return <span className={"cat-art " + className} data-pair={pair + 1}>
-    {receiver !== pair && <img className="coat other-coat" src={`/cats/sets/pair-${receiver + 1}.svg`} alt="" />}
-    <img className="coat" src={`/cats/sets/pair-${pair + 1}.svg`} alt={describe ? "실전화로 이야기하는 " + name : ""} />
+    {receiver !== pair && <img draggable={false} className="coat other-coat" src={`/cats/sets/pair-${receiver + 1}.svg`} alt="" />}
+    <img draggable={false} className="coat" src={`/cats/sets/pair-${pair + 1}.svg`} alt={describe ? "실전화로 이야기하는 " + name : ""} />
     <span className={eyes === 0 ? "auto-eyes" : undefined}>
       <span className="pupil left" style={{ background: left }} />
       <span className="pupil right" style={{ background: right }} />
     </span>
     {eyes !== 0 && <span className="eyes">
-      <img className={"expression eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />
-      {pair === 5 && <img className={"expression second eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />}
+      <img draggable={false} className={"expression eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />
+      {pair === 5 && <img draggable={false} className={"expression second eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />}
     </span>}
   </span>;
 }
@@ -126,7 +126,7 @@ export function CatPair({ className = "", onPlay, children }: {
     {children ? children(left?.eyes) : <CatArt expression={left?.eyes} describe />}
     {left && <Doodle key={left.icon} icon={left.icon} side="left" />}
     {right && <span key={right} aria-hidden="true">
-      {!children && <img className={`cat-ears ${right}`} src={`/cats/sets/pair-${pair + 1}.svg`} alt="" />}
+      {!children && <img draggable={false} className={`cat-ears ${right}`} src={`/cats/sets/pair-${pair + 1}.svg`} alt="" />}
       <Doodle icon={right} side="right" />
     </span>}
     <button type="button" aria-label="왼쪽 고양이와 놀기 · 나" onClick={() => { greet(); onPlay?.(); }} />
@@ -145,8 +145,8 @@ export function ReceiverArt({ reaction }: { reaction?: keyof typeof doodles }) {
   const pair = useContext(Cats);
   const src = `/cats/sets/pair-${pair + 1}.svg`;
   return <span className="cat-art receiver" data-pair={pair + 1}>
-    <img className="coat" src={src} alt="" />
-    {reaction && <img key={reaction} className={`cat-ears ${reaction}`} src={src} alt="" />}
+    <img draggable={false} className="coat" src={src} alt="" />
+    {reaction && <img draggable={false} key={reaction} className={`cat-ears ${reaction}`} src={src} alt="" />}
   </span>;
 }
 
@@ -188,7 +188,7 @@ export function Cat({ variant = "caller", label, alert = false, expression, gree
       bounce(event.currentTarget);
       play();
     }}>
-    {variant === "chef" ? <img className="food-art" src="/lunch/chef.svg" alt="" /> :
+    {variant === "chef" ? <img draggable={false} className="food-art" src="/lunch/chef.svg" alt="" /> :
       <span className="cat-crop">
         {receiver ? <ReceiverArt reaction={effect?.icon} /> : <CatArt expression={effect?.eyes ?? expression} />}
       </span>}

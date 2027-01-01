@@ -35,6 +35,15 @@ button:disabled { cursor: default; }
 button:enabled:active { transform: scale(.975); }
 button:focus-visible { outline: 3px solid #ac4b20; outline-offset: 2px; }
 img { display: block; }
+.cat-art, .cat-ears, .playful, .pair, .lunch-open img {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.cat-art img, .cat-ears, .playful img, .lunch-open img {
+  -webkit-user-drag: none;
+  pointer-events: none;
+}
 main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--paper); }
 .page {
   --action: clamp(48px,7.35cqh,62px);
