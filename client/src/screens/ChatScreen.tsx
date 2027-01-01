@@ -1,6 +1,8 @@
 import { useScreenBack } from "../useScreenBack";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type Game, type ChatScreenProps } from "../types";
+import { AchievementButton, AchievementScreen } from "./AchievementScreen";
+import type { useAlbum } from "../useAlbum";
 import { Masthead } from "./StartScreen";
 import { GamePanel, gameLabel, names, score, InviteTime, RoundSummary } from "./GamePanel";
 import { Cat, CatPair } from "../Cats";
@@ -84,7 +86,9 @@ function ReactionPicker({ onPick }: { onPick: (index: number) => void }) {
   </div>;
 }
 
-export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>; onLeave: ChatScreenProps["onLeave"] }) {
+export function ChatScreen({ chat, album, onLeave }: {
+  chat: ReturnType<typeof useChat>; album: ReturnType<typeof useAlbum>; onLeave: ChatScreenProps["onLeave"];
+}) {
   const { messages, myNickname, partnerNickname, typing, changeTopic, send: onSend } = chat;
   const lastSignal = useRef(0);
   function draft(value: string) {
@@ -184,8 +188,14 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const topicTitle = topics[topic.topicIndex ?? fallbackIndex] ?? topics[fallbackIndex] ?? topics[0];
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
+  const achievements = useRef<HTMLDialogElement>(null);
+  const [showAchievements, setShowAchievements] = useState(false);
+  useLayoutEffect(() => {
+    if (showAchievements) achievements.current?.showModal();
+  }, [showAchievements]);
   useScreenBack(() => {
-    if (historyDialog.current?.open) historyDialog.current.close();
+    if (achievements.current?.open) achievements.current.close();
+    else if (historyDialog.current?.open) historyDialog.current.close();
     else if (pickerOpen) setPicking(false);
     else if (expanded) returnToBoard();
     else if (gaming) closePanel();
@@ -342,6 +352,11 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat ? game.kind : undefined}>
     <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} partnerTitle={chat.partnerTitle} gaming={gaming}
       onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
+    {!gaming && <AchievementButton chat album={album} open={() => setShowAchievements(true)} />}
+    {showAchievements && <dialog className="achievement-dialog" ref={achievements} aria-label="나의 업적"
+      onClose={() => setShowAchievements(false)}>
+      <AchievementScreen chat album={album} home={() => achievements.current?.close()} />
+    </dialog>}
     {(gaming || game.phase === "play") &&
       <GamePanel key={game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={chat} close={closePanel} startMenu={menu === game.revision} />}
     {notice && (!gaming || expanded) && <small className="invite-feedback" role="status">{notice}</small>}

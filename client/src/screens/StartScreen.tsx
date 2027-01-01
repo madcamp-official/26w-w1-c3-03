@@ -1,7 +1,7 @@
 import { useScreenBack } from "../useScreenBack";
 import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
-import { AchievementScreen, Trophy } from "./AchievementScreen";
+import { AchievementButton, AchievementScreen } from "./AchievementScreen";
 import type { useAlbum } from "../useAlbum";
 import { AlbumButton, AlbumScreen } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
@@ -79,9 +79,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
         <button className="lunch-open" disabled={joining || busy} onClick={() => setScreen("lunch")}>
           <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 뭐 먹지? 룰렛<span aria-hidden="true">›</span>
         </button>
-        <button className="achieve-open" disabled={joining || busy} onClick={() => setScreen("achievements")}>
-          <Trophy />업적
-        </button>
+        <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("achievements")} />
       </div>
     </div>
     <button className="primary" onClick={onStart} disabled={joining || busy}>
