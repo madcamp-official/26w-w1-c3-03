@@ -75,6 +75,8 @@ export function createGame(players) {
     : game.winner !== null || game.draw;
 
   return {
+    isOpen: () => game !== null,
+
     start(player, request) {
       if (game) return false;
       const type = request?.type;

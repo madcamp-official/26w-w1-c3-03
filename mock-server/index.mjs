@@ -3,7 +3,7 @@
 // 채팅에서 "/leave"를 보내면 상대가 나간 상황을 확인할 수 있다.
 import { Server } from "socket.io";
 
-import { createConversation, names } from "../server/conversation.mjs";
+import { CHAT_MS, createConversation, names } from "../server/conversation.mjs";
 import { createGame } from "../server/game.mjs";
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -18,6 +18,7 @@ io.on("connection", (socket) => {
   let timers = [];
   let conversation;
   let game;
+  let expiry = {}; // 대화 종료 예약 { timer, at, pausedAt }
   let matchIndex = Math.floor(Math.random() * names.length);
 
   const later = (fn, delay) => timers.push(setTimeout(fn, delay));
@@ -26,7 +27,25 @@ io.on("connection", (socket) => {
   const reset = () => {
     timers.forEach(clearTimeout);
     timers = [];
+    clearTimeout(expiry.timer);
     state = "idle";
+  };
+
+  const scheduleExpiry = (at) => {
+    expiry = { at, pausedAt: null, timer: setTimeout(() => {
+      reset();
+      socket.emit("room_expired", at);
+    }, at - Date.now()) };
+  };
+
+  // 실제 서버처럼 게임이 열려 있는 동안 대화 시간을 멈춘다.
+  const syncExpiry = () => {
+    if (game.isOpen() && expiry.pausedAt === null) {
+      clearTimeout(expiry.timer);
+      expiry.pausedAt = Date.now();
+    } else if (!game.isOpen() && expiry.pausedAt !== null) {
+      scheduleExpiry(expiry.at + Date.now() - expiry.pausedAt);
+    }
   };
 
   socket.on("join_queue", preference => {
@@ -39,8 +58,10 @@ io.on("connection", (socket) => {
       game = createGame(["me", "partner"]);
       const mine = names[preference?.cat] ?? names[0];
       if (names[matchIndex % names.length] === mine) matchIndex++;
+      const startedAt = Date.now();
+      scheduleExpiry(startedAt + CHAT_MS);
       socket.emit("matched", {
-        startedAt: Date.now(),
+        startedAt,
         myNickname: mine,
         partnerNickname: names[matchIndex++ % names.length],
       });
@@ -75,7 +96,9 @@ io.on("connection", (socket) => {
     ["start_game", "start"], ["game_move", "move"], ["next_game", "next"], ["close_game", "close"],
   ]) {
     socket.on(event, request => {
-      if (state === "chatting" && game[action]("me", request)) sendGame();
+      if (state !== "chatting" || !game[action]("me", request)) return;
+      syncExpiry();
+      sendGame();
     });
   }
 

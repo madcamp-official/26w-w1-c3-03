@@ -131,8 +131,9 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
   if (showCard) return <AlbumScreen album={album} initial={pair} home={home}
     start={() => { setShowCard(false); rematch(); }} />;
   const seconds = Math.max(0, Math.floor((chat.endedAt - chat.startedAt) / 1000));
+  const minutes = Math.floor(seconds / 60);
   const summary = {
-    duration: (seconds >= 60 ? Math.floor(seconds / 60) + "분 " : "") + seconds % 60 + "초",
+    duration: [minutes && minutes + "분", (seconds % 60 || !minutes) && seconds % 60 + "초"].filter(Boolean).join(" "),
     discovery: album.entries[pair]?.count === 1 ? chat.partnerNickname : undefined,
     openCard: () => { album.markRead(pair); setShowCard(true); },
   };

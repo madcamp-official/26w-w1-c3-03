@@ -53,7 +53,6 @@
 }
 .wheel-clip { position: absolute; inset: 0; overflow: clip; border-radius: 50%; }
 .rotor, .slice { position: absolute; inset: 0; }
-.rotor.stopping { transition: transform .16s ease-out; }
 .slice { background-size: contain; background-repeat: no-repeat; font: 4.8cqw Jua,sans-serif; }
 .slice img { width: 12.8%; height: 12.8%; margin: 6% auto 1%; }
 .generic .slice { font-size: 5.4cqw; }

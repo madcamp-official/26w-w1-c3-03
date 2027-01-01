@@ -41,7 +41,7 @@ export function RoomHeader({ timer, partnerNickname, onLeave }: { timer: ChatTim
   const showThirty = !paused && seconds <= 30 && seconds > 27;
   const showTen = !paused && seconds <= 10 && seconds > 7;
   const alert = showThirty || showTen;
-  const label = paused ? "게임 중" : seconds === 0 ? "2분 경과" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
+  const label = paused ? "게임 중" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
   return <><header className="top">
     <Cat avatar alert={alert} />
     <div className="partner-info">

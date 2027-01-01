@@ -168,3 +168,42 @@ test("방이 끝나면 게임도 끝나고 새 방으로 이어지지 않는다"
   assert.equal(states.length, 0);
   assert.equal(app.state.rooms.values().next().value.game.view(first.id), null);
 });
+
+test("게임이 열려 있는 동안 대화 시간이 멈추고 닫으면 남은 시간부터 이어진다", options, async (t) => {
+  const { app, clients: [first, second] } = await setup(t);
+  await matchPair(app, first, second);
+  const expired = [first, second].map(client => recordEvents(client, "room_expired"));
+  const [room] = app.state.rooms.values();
+  room.expiresAt = Date.now() + 200; // 2분을 기다리지 않도록 남은 시간을 줄인다.
+  await dispatch(app, first, "start_game", { type: "omok" });
+  await new Promise(resolve => setTimeout(resolve, 300));
+
+  // 원래 종료 시각이 지나도 방과 게임이 유지된다.
+  const { id } = room.game.view(first.id);
+  await dispatch(app, first, "game_move", { id, value: 0 });
+  await flushClients(app, first, second);
+  assert.equal(room.game.view(first.id).board[0], "me");
+  assert.equal(app.state.rooms.size, 1);
+  assert.deepEqual(expired, [[], []]);
+
+  const ends = [first, second].map(client => once(client, "room_expired"));
+  await dispatch(app, second, "close_game", { id });
+  assert.ok(room.expiresAt > Date.now());
+  const [[a], [b]] = await Promise.all(ends);
+  assert.equal(a, room.expiresAt);
+  assert.equal(b, room.expiresAt);
+  assert.equal(app.state.rooms.size, 0);
+});
+
+test("게임 중에 나가면 시간 종료가 아니라 퇴장으로 알린다", options, async (t) => {
+  const { app, clients: [first, second] } = await setup(t);
+  await matchPair(app, first, second);
+  const expired = recordEvents(second, "room_expired");
+  const [room] = app.state.rooms.values();
+  await dispatch(app, first, "start_game", { type: "balance" });
+  room.expiresAt = Date.now() - 1;
+  const left = once(second, "partner_left");
+  await dispatch(app, first, "leave_room");
+  await left;
+  assert.equal(expired.length, 0);
+});

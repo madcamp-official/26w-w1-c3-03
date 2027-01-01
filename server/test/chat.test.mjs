@@ -16,6 +16,35 @@ async function setup(t, count) {
 
 const options = { timeout: 10000 };
 
+test("매칭 120초 후 양쪽을 종료하고 즉시 재매칭할 수 있다", options, async t => {
+  const { app, clients: [a, b] } = await setup(t, 2);
+  // Socket.IO 자체의 타이머는 실제 시간으로 유지한다.
+  const schedule = globalThis.setTimeout;
+  let expire;
+  const timer = t.mock.method(globalThis, "setTimeout", (callback, delay, ...args) => {
+    if (delay !== 120000) return schedule(callback, delay, ...args);
+    expire = callback;
+    return schedule(callback, delay, ...args);
+  });
+  const expired = [a, b].map(client => recordEvents(client, "room_expired"));
+  const [match] = await matchPair(app, a, b);
+  timer.mock.restore();
+  const [room] = app.state.rooms.values();
+  assert.equal(room.expiresAt - match.startedAt, 120000);
+  await dispatch(app, a, "send_message", { text: "마지막 메시지" });
+  await flushClients(app, a, b);
+  assert.equal(app.state.rooms.size, 1);
+  expire();
+  assert.equal(app.state.rooms.size, 0);
+  const messages = recordEvents(b, "new_message");
+  await dispatch(app, a, "send_message", { text: "늦은 메시지" });
+  await flushClients(app, a, b);
+  assert.deepEqual(messages, []);
+  assert.deepEqual(expired, [[match.startedAt + 120000], [match.startedAt + 120000]]);
+  await matchPair(app, a, b);
+  assert.equal(app.state.rooms.size, 1);
+});
+
 test("waiting 다음에 matched를 보내고 서로 다른 별명으로 두 명을 매칭한다", options, async (t) => {
   const { app, clients: [first, second] } = await setup(t, 2);
   const order = [[], []];

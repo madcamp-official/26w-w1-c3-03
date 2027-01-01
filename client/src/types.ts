@@ -81,5 +81,6 @@ export type ServerToClientEvents = {
   waiting: () => void;
   matched: (data: MatchInfo) => void;
   new_message: (message: Message) => void;
+  room_expired: (endedAt: number) => void;
   partner_left: () => void;
 };

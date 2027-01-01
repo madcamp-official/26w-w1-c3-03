@@ -222,6 +222,9 @@ erDiagram
 | 서버 → 클라이언트 | `topic_changed` | `{ revision, round, choice, start }` | 두 사람에게 같은 질문과 시작 메시지 번호를 전달한다. 인덱스는 0부터 시작한다. |
 | 양방향 | `typing` | boolean | 입력 여부만 상대에게 전달한다. 초안은 전송하지 않는다. |
 | 서버 → 클라이언트 | `new_message` | `{ sender: "me" \| "partner", text, sentAt }` | 새 메시지. 보낸 사람에게도 전달한다. |
+| 서버 → 클라이언트 | `room_expired` | 종료 시각(ms) | 게임 시간을 뺀 120초 후 양쪽 대화를 종료하고 재매칭을 허용한다. |
+| 클라이언트 → 서버 | `start_game`, `game_move`, `next_game`, `close_game` | `server/API.md` 참고 | 채팅방 미니게임을 시작하고, 두고, 이어 하고, 그만한다. |
+| 서버 → 클라이언트 | `game_state` | `GameState` 또는 `null` | 받는 사람 기준의 게임 상태. 게임 중에는 대화 시간이 멈춘다. |
 | 서버 → 클라이언트 | `partner_left` | 없음 | 상대가 나갔다. |
 
 `sentAt`은 밀리초 단위 숫자다.
