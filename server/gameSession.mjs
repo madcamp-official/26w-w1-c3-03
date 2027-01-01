@@ -100,7 +100,7 @@ export function createGameSession(clock, emit) {
       turnUntil = 0;
       if (request.action === "spin") {
         timer = setTimeout(() => {
-          if (game.finishSpin()) publish(Date.now());
+          if (game.timeout()) publish(Date.now());
         }, 3400);
       } else if (state.phase === "play" && state.board) {
         startTurn(state.kind);

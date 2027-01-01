@@ -82,8 +82,18 @@ export function createBalance() {
 
   const revealed = ({ picks }) => !picks.includes(null);
 
-  return {
+  const balance = {
     start: () => round(1, 0, []),
+
+    act(game, player, { action, at }) {
+      // 둘이 동시에 골라도 모두 반영되도록 한 문제 안에서는 버전을 올리지 않는다.
+      if (action === "pick") return balance.pick(game, player, at) ? { state: game, bump: false } : null;
+      const result = action === "next" && balance.next(game);
+      return result ? { state: { ...game, ...result }, bump: true } : null;
+    },
+
+    // 승패 없이 그만둔다.
+    resign: game => ({ ...game, phase: "over" }),
 
     pick(game, player, at) {
       if (game.picks[player] !== null || (at !== 0 && at !== 1)) return false;
@@ -117,4 +127,5 @@ export function createBalance() {
       };
     },
   };
+  return balance;
 }

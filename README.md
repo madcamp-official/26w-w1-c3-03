@@ -600,7 +600,9 @@ DB를 DynamoDB로 옮기는 방안은 설계 단계이며 아직 연동하지 �
 │  ├─ services/            매칭, 방 관리, 배포 대기
 │  ├─ db/                  스키마, 저장, 관리자 권한 명령
 │  ├─ test/                서버 테스트
-│  ├─ game.mjs             틱택토와 오목, 게임 진행
+│  ├─ games/board.mjs      틱택토와 오목
+│  ├─ games/wheel.mjs      공동 룰렛
+│  ├─ game.mjs             게임 초대, 기권, 진행 관리
 │  ├─ gameSession.mjs      초대와 게임 중 채팅 시간 관리
 │  ├─ renju.mjs            오목 승리와 금수 판정
 │  ├─ balance.mjs          텔레파시 게임
