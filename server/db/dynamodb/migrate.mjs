@@ -7,15 +7,18 @@ import { isDeepStrictEqual } from "node:util";
 import { accountKey, sessionKey, shard, dayOf, dayMs, ttl, directoryItem } from "./model.mjs";
 import catalog from "../../catalog.json" with { type: "json" };
 import { secretIds } from "../../achievements.mjs";
+import { boardGroups } from "../../community.mjs";
+import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem } from "./board-model.mjs";
 
 export const sourceTables=["accounts","account_activity","administrators","sessions","cat_album","album_imports","album_encounters",
-  "achievement_counts","achievement_secrets","rooms","participants","messages","admin_events","client_errors","album_error_details","server_events"];
+  "achievement_counts","achievement_secrets","rooms","participants","messages","admin_events","client_errors","album_error_details","server_events","board_entries"];
 const columns={accounts:"username salt password_hash",account_activity:"username registered_at last_login",administrators:"username",
   sessions:"token_hash username expires_at",cat_album:"username cat first_met encounters unread",album_imports:"digest username",
   album_encounters:"username request_id created_at",achievement_counts:"username source clicks wins spins",achievement_secrets:"username secret",
   rooms:"id started_at ended_at",participants:"id room_id client_id_hash nickname",messages:"id room_id participant_id text sent_at",
   admin_events:"id created_at actor action target",client_errors:"id created_at kind retry build browser line column_no",
-  album_error_details:"error_id operation status reason retries",server_events:"id created_at area operation code"};
+  album_error_details:"error_id operation status reason retries",server_events:"id created_at area operation code",
+  board_entries:"id parent category title body author cat created"};
 export async function snapshot(source,destination) {
   source=resolve(source);destination=resolve(destination);
   if(source===destination||existsSync(destination))throw new Error("Backup destination must be a new file");
@@ -41,13 +44,13 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
   try {
     if(sql.prepare("PRAGMA integrity_check").get().integrity_check!=="ok"||sql.prepare("PRAGMA foreign_key_check").all().length)throw new Error("SQLite integrity check failed");
     const names=sql.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name).filter(x=>!x.startsWith("sqlite_"));
-    if(names.some(x=>!sourceTables.includes(x))||sourceTables.some(x=>!names.includes(x)))throw new Error("Source schema differs from supported 16-table schema");
-    for(const table of sourceTables){
+    if(names.some(x=>!sourceTables.includes(x))||sourceTables.filter(x=>x!=="board_entries").some(x=>!names.includes(x)))throw new Error("Source schema differs from supported schema");
+    for(const table of names){
       const actual=sql.prepare('PRAGMA table_info("'+table+'")').all().map(x=>x.name).sort();
       if(!isDeepStrictEqual(actual,columns[table].split(" ").sort()))throw new Error("Source columns differ from supported schema");
     }
     sql.exec("BEGIN");
-    for(const table of sourceTables)rows[table]=sql.prepare('SELECT * FROM "'+table+'"').all();
+    for(const table of sourceTables)rows[table]=names.includes(table)?sql.prepare('SELECT * FROM "'+table+'"').all():[];
     sql.exec("COMMIT");
   }finally{sql.close();}
   const integer=n=>Number.isSafeInteger(n)&&n>=0;
@@ -61,6 +64,26 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
     const key=pk+"\0"+sk;if(items.has(key))throw new Error("Duplicate migration key");
     items.set(key,{pk,sk,item:{...item,schemaVersion:1,migrationId:id,sourceSha256:sha256}});
   };
+  const posts=new Map(rows.board_entries.filter(x=>x.parent===null).map(x=>[x.id,x]));
+  const replies=new Map(),authors=new Map();let maxBoardId=0;
+  for(const row of rows.board_entries){
+    if(!integer(row.id)||row.id<1||!integer(row.created)||!Number.isInteger(row.cat)||row.cat<0||row.cat>=catalog.cats.length||
+      !/^[a-f0-9]{64}$/.test(row.author)||typeof row.body!=="string"||!row.body.trim()||row.body.length>(row.parent===null?1000:200))throw new Error("Invalid source board entry");
+    maxBoardId=Math.max(maxBoardId,row.id);
+    if(row.parent!==null){
+      if(!posts.has(row.parent)||row.category!==null||row.title!==null)throw new Error("Invalid board parent relationship");
+      replies.set(row.parent,(replies.get(row.parent)??0)+1);
+    }else if(!boardGroups.includes(row.category)||typeof row.title!=="string"||!row.title.trim()||row.title.length>60||/[\r\n]/.test(row.title))throw new Error("Invalid source board post");
+    if(row.created>now-60000){const recent=authors.get(row.author)??[];recent.push(row.created);authors.set(row.author,recent);}
+  }
+  for(const row of rows.board_entries){
+    if(row.parent===null){
+      put(boardPK(row.id),"META",boardRecord(row,replies.get(row.id)??0));
+      for(const category of [null,row.category])put(boardFeed(category),"ENTRY#"+boardId(row.id),boardFeedItem(row.id));
+    }else put(boardPK(row.parent),"COMMENT#"+boardId(row.id),boardRecord(row));
+  }
+  put("BOARD#SYSTEM","SEQUENCE",{entityType:"BOARD_SEQUENCE",next:maxBoardId});
+  for(const [author,recent]of authors)put("BOARD#AUTHOR#"+author,"RATE",{entityType:"BOARD_RATE",recent:recent.sort((a,b)=>a-b),version:1,ttlExpiresAt:ttl(Math.max(...recent)+60000)});
   const metric=(date,bucket,fields)=>{
     const pk="METRIC#"+date+"#"+bucket, values=metrics.get(pk)??{};
     for(const [key,n]of Object.entries(fields))values[key]=(values[key]??0)+n;
@@ -141,7 +164,7 @@ export async function verifyMigration(db,plan) {
   let checked=0;
   for(const entry of plan.items){
     const actual=await db.get(entry.pk,entry.sk),expected={...entry.item,...db.key(entry.pk,entry.sk)};
-    if(!actual&&["SESSION","SESSION_REF","ALBUM_MEET","CLIENT_ERROR"].includes(entry.item.entityType)&&entry.item.ttlExpiresAt*1000<=Date.now()){checked++;continue;}
+    if(!actual&&["SESSION","SESSION_REF","ALBUM_MEET","CLIENT_ERROR","BOARD_RATE"].includes(entry.item.entityType)&&entry.item.ttlExpiresAt*1000<=Date.now()){checked++;continue;}
     if(!isDeepStrictEqual(normalize(actual),normalize(expected)))throw new Error("Migration verification mismatch at item "+checked);
     checked++;
   }
@@ -149,6 +172,7 @@ export async function verifyMigration(db,plan) {
 }
 export async function applyMigration(db,plan) {
   const existing=await db.get("SYSTEM","SCHEMA"),lock=await db.get("SYSTEM","MIGRATION");
+  if(existing&&existing.boardVersion!==1)throw new Error("Existing destination requires a separately reviewed board upgrade");
   if(existing&&existing.migrationId!==plan.id)throw new Error("Destination already has another schema/migration");
   if(lock&&lock.sourceSha256!==plan.sha256)throw new Error("Destination migration has another source");
   if(!lock)await db.transact([
@@ -164,7 +188,7 @@ export async function applyMigration(db,plan) {
   }
   const checked=await verifyMigration(db,plan);
   if(!existing)await db.transact([
-    db.put("SYSTEM","SCHEMA",{entityType:"SYSTEM",schemaVersion:1,migrationId:plan.id,sourceSha256:plan.sha256}),
+    db.put("SYSTEM","SCHEMA",{entityType:"SYSTEM",schemaVersion:1,boardVersion:1,migrationId:plan.id,sourceSha256:plan.sha256}),
     db.update("SYSTEM","MIGRATION","SET #s=:done",{":done":"COMPLETE",":sha":plan.sha256},"sourceSha256=:sha",{"#s":"status"})]);
   return {written,checked,migrationId:plan.id,sourceSha256:plan.sha256,referenceTime:plan.now,preserveSessions:plan.preserveSessions};
 }

@@ -6,6 +6,7 @@ import { syncAlbum } from "./album.mjs";
 import { syncAchievements } from "./achievements.mjs";
 import { createErrorCollector } from "./clientErrors.mjs";
 import { accountRepository } from "./db/accounts.mjs";
+import { community } from "./community.mjs";
 
 const derive = promisify(scrypt);
 const hash = token => createHash("sha256").update(token).digest("hex");
@@ -65,6 +66,12 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
       res.end(JSON.stringify(body));
     }
     const fail = (status, error) => send(status, { error });
+    if(action==="board") {
+      if(!["GET","POST"].includes(req.method))return fail(405,"잘못된 요청 방식이에요.");
+      if(req.method==="POST"&&!/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""))return fail(415,"JSON 요청이 필요해요.");
+      try{return await community(db,req,res,req.method==="POST"?await readCredentials(req):null,send,fail);}
+      catch(error){health.record("db","board",error);return fail(503,"잠시 후 다시 시도해 주세요.");}
+    }
     const write = ["admin/revoke", "admin/password"].includes(action);
     const admin = write || ["admin", "admin/stats", "admin/dashboard"].includes(action);
     if (!admin && !["signup", "login", "me", "logout", "album"].includes(action)) return fail(404, "잘못된 경로예요.");

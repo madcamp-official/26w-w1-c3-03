@@ -142,7 +142,7 @@ test("DynamoDB 실제 저장소: 인증·도감·업적·관리자·채팅·지�
 });
 
 test("DynamoDB 실제 이전 리허설: 재실행·전수 대조·기존 로그인·원본 보존",{
-  skip:process.env.DYNAMODB_INTEGRATION!=="1",timeout:180000,
+  skip:process.env.DYNAMODB_INTEGRATION!=="1",timeout:300000,
 },async t=>{
   const {createDynamoClient}=await import("../db/dynamodb/client.mjs");
   const namespace="TEST#"+randomUUID()+"#",keys=new Map();
@@ -181,5 +181,33 @@ test("DynamoDB 실제 이전 리허설: 재실행·전수 대조·기존 로그�
   assert.equal(stats.status,200);const report=await stats.json();
   assert.equal(report.series.reduce((n,x)=>n+x.messages,0),2);
   assert.equal(report.series.reduce((n,x)=>n+x.participants,0),2);
+  const boardCookie="flow_board="+fixture.boardToken;
+  async function board(path="",payload,cookie=boardCookie){
+    const response=await fetch(app.url+"/api/auth/board"+path,{method:payload?"POST":"GET",headers:{Connection:"close",Cookie:cookie,
+      ...(payload?{"Content-Type":"application/json"}:{})},body:payload?JSON.stringify(payload):undefined});
+    return {status:response.status,body:await response.json()};
+  }
+  const firstPost=await board("?id=1");assert.equal(firstPost.status,200);
+  assert.equal(firstPost.body.title,"첫 게시글");assert.equal(firstPost.body.mine,1);
+  assert.equal(firstPost.body.comments[0].id,2);assert.equal(firstPost.body.comments[0].writer,1);
+  assert.ok(!("author" in firstPost.body)&&!("author" in firstPost.body.comments[0]));
+  assert.equal((await board("?id=20")).body.comments[0].writer,0);
+  const newPost=await board("",{category:"잡담",title:"새 글",body:"이전 후 작성"});
+  assert.equal(newPost.status,201);assert.equal(newPost.body.id,22);
+  assert.equal((await board("?id=1",{body:"이전된 글에 새 댓글"})).status,201);
+  assert.equal((await board("?id=1")).body.comments.length,2);
+  assert.equal((await board("?id=2",{body:"댓글에 댓글은 거절"})).status,404);
+  for(let i=0;i<22;i++)assert.equal((await board("",{category:"잡담",title:"목록 "+i,body:"페이지 검증"},"flow_board="+(i%2?"b":"c").repeat(48))).status,201);
+  const page1=await board();assert.equal(page1.body.posts.length,20);assert.equal(page1.body.more,true);
+  const page2=await board("?before="+page1.body.posts.at(-1).id);
+  assert.equal(page2.body.posts.length,6);assert.equal(page2.body.more,false);
+  assert.equal(new Set([...page1.body.posts,...page2.body.posts].map(x=>x.id)).size,26);
+  const category=await board("?category=질문");assert.deepEqual(category.body.posts.map(x=>[x.id,x.replies]),[[1,2]]);
+  const limitedCookie="flow_board="+"f".repeat(48);
+  for(let i=0;i<19;i++)assert.equal((await board("?id=1",{body:"횟수 검증"},limitedCookie)).status,201);
+  const limited=await Promise.all([board("?id=1",{body:"동시 등록 A"},limitedCookie),board("?id=1",{body:"동시 등록 B"},limitedCookie)]);
+  assert.deepEqual(limited.map(x=>x.status).sort(),[201,429]);
+  const finalPost=await board("?id=1");assert.equal(finalPost.body.comments.length,22);
+  assert.equal((await board("?category=질문")).body.posts[0].replies,22);
   assert.deepEqual(readFileSync(target),before);
 });

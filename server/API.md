@@ -6,6 +6,8 @@
 
 ## 계정 HTTP API
 
+게시판은 기존 운영 계약인 GET/POST /api/auth/board를 지원하며 SQLite와 DynamoDB 모두 같은 응답을 사용한다. 게시판 익명 쿠키·번호·분류·댓글·페이지 계약은 [게시판 문서](./ops/BOARD-DYNAMODB.md)를 따른다.
+
 POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로그인에는 `{"username":"cat_12","password":"example-password"}` 형식으로 보낸다. 아이디는 영문, 숫자, 밑줄 4~20자로 대소문자를 구분하지 않는다. 회원가입 비밀번호는 8~20자다. 기존 계정의 로그인을 위해 로그인 시에는 8~128자를 허용한다.
 
 | 요청 | 성공 시 동작 |

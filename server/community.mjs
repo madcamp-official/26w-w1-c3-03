@@ -1,0 +1,40 @@
+import { createHash, randomBytes } from "node:crypto";
+import catalog from "./catalog.json" with { type: "json" };
+import { boardRepository } from "./db/board.mjs";
+
+export const boardGroups=["같이해요","질문","잡담"];
+const clean=value=>typeof value==="string"?value.trim():"";
+const publicEntry=(entry,owner)=>({id:entry.id,category:entry.category,title:entry.title,body:entry.body,
+  cat:entry.cat,created:entry.created,mine:Number(entry.author===owner)});
+
+export async function community(db,req,res,body,send,fail) {
+  const board=boardRepository(db),query=new URLSearchParams(req.url.split("?")[1]);
+  const cookie=req.headers.cookie?.match(/(?:^|;\s*)flow_board=([a-f0-9]{48})(?:;|$)/)?.[1];
+  const key=cookie??randomBytes(24).toString("hex");
+  if(!cookie){
+    const secure=req.socket.encrypted||req.headers["x-forwarded-proto"]==="https";
+    res.setHeader("Set-Cookie","flow_board="+key+"; Path=/api/auth/board; Max-Age=31536000; HttpOnly; SameSite=Lax"+(secure?"; Secure":""));
+  }
+  const owner=createHash("sha256").update(key).digest("hex"),cat=parseInt(owner.slice(0,8),16)%catalog.cats.length;
+  const writing=req.method==="POST",id=Number(query.get("id")),group=writing?body?.category:query.get("category");
+  if(query.has("id")&&(!Number.isSafeInteger(id)||id<1))return fail(400,"글 번호를 확인해 주세요.");
+  if(!id&&(writing||group)&&!boardGroups.includes(group))return fail(400,"분류를 선택해 주세요.");
+  if(writing){
+    const text=clean(body?.body),title=clean(body?.title);
+    if(!text||text.length>(id?200:1000))return fail(400,"내용과 글자 수를 확인해 주세요.");
+    if(!id&&(!title||title.length>60||/[\r\n]/.test(title)))return fail(400,"제목을 확인해 주세요.");
+    const result=await board.create({parent:id||null,category:id?null:group,title:id?null:title,body:text,author:owner,cat,created:Date.now()});
+    if(result.status===429)return fail(429,"잠시 후 다시 등록해 주세요.");
+    if(result.status===404)return fail(404,"글을 찾을 수 없어요.");
+    return send(201,{id:id||result.id});
+  }
+  if(id){
+    const post=await board.post(id);if(!post)return fail(404,"글을 찾을 수 없어요.");
+    const comments=await board.comments(id);
+    return send(200,{...publicEntry(post,owner),comments:comments.map(c=>({...publicEntry(c,owner),writer:Number(c.author===post.author)}))});
+  }
+  const before=Number(query.get("before")??Number.MAX_SAFE_INTEGER);
+  if(!Number.isSafeInteger(before)||before<1)return fail(400,"목록 위치를 확인해 주세요.");
+  const posts=await board.list(group||null,before);
+  return send(200,{cat,posts:posts.slice(0,20).map(p=>({...publicEntry(p,owner),replies:p.replies})),more:posts.length>20});
+}

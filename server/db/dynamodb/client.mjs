@@ -58,6 +58,16 @@ export function createDynamoClient({ tableName = process.env.DYNAMODB_TABLE_NAME
     },3);
     return items;
   }
+  async function range(PK,low,high,limit,descending=false){
+    const items=[];let cursor;
+    do{
+      const page=await send(new QueryCommand({...table,KeyConditionExpression:"PK=:pk AND SK BETWEEN :low AND :high",
+        ExpressionAttributeValues:{":pk":namespace+PK,":low":low,":high":high},ConsistentRead:true,
+        ScanIndexForward:!descending,ExclusiveStartKey:cursor,Limit:limit-items.length}));
+      items.push(...(page.Items??[]));cursor=page.LastEvaluatedKey;
+    }while(cursor&&items.length<limit);
+    return items;
+  }
   const put = (PK, SK, item, condition = "attribute_not_exists(PK)") => ({ Put: { ...table,
     Item: { ...item, ...key(PK, SK), schemaVersion: 1 }, ConditionExpression: condition } });
   const update = (PK, SK, expression, values = {}, condition = "attribute_exists(PK)", names = {}) => ({ Update: {
@@ -103,7 +113,7 @@ export function createDynamoClient({ tableName = process.env.DYNAMODB_TABLE_NAME
     await get("SYSTEM", "SCHEMA");
     return Table;
   }
-  return { tableName, region, namespace, raw, doc, key, get, query, batchGet, put, update, remove, guard, transact, single, init,
+  return { tableName, region, namespace, raw, doc, key, get, query, range, batchGet, put, update, remove, guard, transact, single, init,
     destroy: () => raw.destroy() };
 }
 

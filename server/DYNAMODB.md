@@ -8,6 +8,8 @@
 
 ## 1. 목적과 범위
 
+게시판 보완: 현재 구현은 [게시판 저장·이전 문서](./ops/BOARD-DYNAMODB.md)에 따라 board_entries도 보존한다. 기존 16개 테이블만 있는 과거 백업과 게시판이 추가된 17개 테이블 백업을 지원하며 다른 미등록 테이블은 거절한다. 운영 전환은 아직 실행하지 않았다.
+
 EC2의 Node.js 서버가 AWS SDK v3로 DynamoDB를 읽고 쓴다. 프론트는 기존 HTTP·Socket.IO 서버를 이용한다.
 
 ~~~mermaid

@@ -34,7 +34,7 @@ SSM 스킬은 진단 명령도 root 권한의 SendCommand로 분류하므로, �
 npm ci --prefix server --omit=dev --no-audit --no-fund
 ```
 
-공용 .github/workflows/deploy.yml에 대한 [검토용 패치](./deploy-dynamodb.patch)는 CI와 EC2의 서버 의존성 설치 두 곳만 추가한다. CLAUDE.md의 담당 범위 규칙에 따라 원본 워크플로는 수정하지 않았다. 담당자 확인 후 패치를 적용하고 테스트된 커밋을 배포한다. 프론트 요청 형식은 유지한다.
+공용 .github/workflows/deploy.yml에 대한 [패치](./deploy-dynamodb.patch)는 CI와 EC2의 서버 의존성 설치 두 곳만 추가한다. 사용자 승인 후 로컬 워크플로에 적용했다. 원격 저장소 게시·실제 배포는 별도 작업이며, 프론트 요청 형식은 유지한다.
 
 ## 3. 쓰기 중단·최종 백업
 
@@ -60,3 +60,22 @@ npm ci --prefix server --omit=dev --no-audit --no-fund
 - 적재 중 실패: 같은 원본 hash·기준 시각·세션 정책으로만 재개한다. 완료 마커가 없으면 DynamoDB 서버가 시작되지 않는다.
 - DynamoDB 새 쓰기 이후: 드라이버만 SQLite로 되돌리지 않는다. 다시 쓰기를 막고 신규 변경을 보존·반영하거나 DynamoDB를 복구한다. 세션 취소·비밀번호·권한 변경까지 포함한다.
 - 테스트 항목은 TEST#UUID# 네임스페이스의 본인 기록만 정리한다. 이미 생성한 개발 테이블·역할은 유지한다. 운영 리소스 삭제·비용 정리는 별도 선택 사항이다.
+
+구체적인 Git 복원 명령과 배포 실패 시 순서는 [ROLLBACK.md](./ROLLBACK.md)를 따른다.
+
+## 6. 승인된 사전 점검 실행 결과
+
+2027-01-01, 명령 ID 7b3d1488-0638-464b-a8f1-ea8144e8b003. 승인한 AWS-RunShellScript 버전 1·대상 한 대·동시 1·오류 0·실행 제한 120초의 명령을 그대로 실행했다. SSM 결과 Success, 종료 코드 0, /healthz 200이다.
+
+- 운영 작업 경로: /home/ubuntu/campfire
+- 프로세스: campfire.service(systemd), Node.js v24.24.0, PORT=3000
+- SQLite 경로: /home/ubuntu/campfire/server/data/campfire.sqlite
+- DB 본체와 WAL 모두 존재한다. quick_check 정상, 외래키 위반 0.
+- 운영 커밋: ca778c2cf5effde2dd08990f47c420f48406d31c. 점검 당시 tracked 파일 변경 없음.
+- 예상 16개 외에 테이블 1개가 있어 schemaSupported=false다. 승인된 점검은 추가 테이블의 이름·본문을 출력하지 않았으므로 실제 이름·행 수는 아직 확인하지 않았다.
+
+로컬에 있는 해당 운영 커밋의 schema.sql에는 board_entries가 추가돼 있다. 이는 운영 DB의 추가 테이블과 일치할 가능성을 설명하는 코드상의 근거이며, 실제 DB에서 이름을 확인한 결과는 아니다. 운영 코드에도 community.mjs와 다른 변경이 있으므로 현재 main과 기능·스키마를 다시 맞추고 게시판 데이터의 이전·검증 범위를 추가한 후 실제 전환해야 한다. 알 수 없는 테이블을 무시하는 우회는 넣지 않는다.
+
+후속 보완으로 게시판의 공통 저장 인터페이스·DynamoDB 저장·기존 글/댓글 이전과 검증을 구현했다. 상세 계약·키·검증은 [BOARD-DYNAMODB.md](./BOARD-DYNAMODB.md)를 따른다. 운영 원본의 추가 테이블 확인·백업·실제 적재와 서비스 전환은 아직 실행하지 않았다.
+
+이번 실행은 점검과 로컬 배포 파일 패치 적용까지다. 운영 DB 이전, 설정 변경, 서비스 중지·재시작, prod 테이블 생성·IAM 수정은 하지 않았다. 로컬 서버 의존성 설치와 일반 테스트 132개는 통과했다(AWS 전용 2개는 별도 실행 대상).

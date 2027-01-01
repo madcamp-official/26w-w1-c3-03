@@ -3,6 +3,7 @@ import { createDynamoClient, retry, dayOf, shard, counters } from "./client.mjs"
 import { createAccounts } from "./accounts.mjs";
 import { createProgress } from "./progress.mjs";
 import { createAdmin } from "./admin.mjs";
+import { createBoard } from "./board.mjs";
 
 export async function createDynamoStore({ logger = console, onFailure = () => {}, initialize = false, ...options } = {}) {
   const db = createDynamoClient(options);
@@ -10,16 +11,18 @@ export async function createDynamoStore({ logger = console, onFailure = () => {}
     await db.init();
     const schema = await db.get("SYSTEM", "SCHEMA");
     if (schema && schema.schemaVersion !== 1) throw new Error("Unsupported DynamoDB schema version");
+    if(schema&&schema.boardVersion!==1)throw new Error("DynamoDB board migration marker is missing");
     if (!schema) {
       if (!initialize) throw new Error("DynamoDB migration/schema marker is missing");
-      await db.single(db.put("SYSTEM", "SCHEMA", { entityType:"SYSTEM", schemaVersion:1 }));
+      await db.transact([db.put("SYSTEM", "SCHEMA", { entityType:"SYSTEM", schemaVersion:1,boardVersion:1 }),
+        db.put("BOARD#SYSTEM","SEQUENCE",{entityType:"BOARD_SEQUENCE",next:0})]);
     }
   } catch (error) { db.destroy(); throw error; }
   const account = createAccounts(db), progress = createProgress(db), admin = createAdmin(db);
   const pending = new Set();
   let closing;
-  const database = { driver:"dynamodb", accounts:account.accounts, updateAdmin:account.updateAdmin, ...progress, ...admin,
-    async probe() { try { return (await db.get("SYSTEM","SCHEMA"))?.schemaVersion === 1; } catch { return false; } },
+  const database = { driver:"dynamodb", accounts:account.accounts, board:createBoard(db), updateAdmin:account.updateAdmin, ...progress, ...admin,
+    async probe() { try { const schema=await db.get("SYSTEM","SCHEMA");return schema?.schemaVersion===1&&schema.boardVersion===1; } catch { return false; } },
     async clientError(event) { await admin.appendLog("CLIENT",event); },
     async recordServer(event) { await admin.appendLog("SERVER",event); },
     async healthSnapshot() { return { dbBytes: null, storageType:"dynamodb", failures:await admin.serverErrors() }; },

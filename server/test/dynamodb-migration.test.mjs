@@ -35,7 +35,23 @@ test("SQLite 일관된 백업과 결정적 이전 계획: Binary·참조·순서
   assert.equal(metrics.reduce((n,x)=>n+(x.messages??0),0),2);
   assert.equal(metrics.reduce((n,x)=>n+(x.completed??0),0),1);
   assert.equal(plan.items.find(x=>x.item.entityType==="CLIENT_ERROR").item.reason,"network");
+  const posts=plan.items.filter(x=>x.item.entityType==="BOARD_POST");
+  const comments=plan.items.filter(x=>x.item.entityType==="BOARD_COMMENT");
+  assert.deepEqual(posts.map(x=>x.item.id),[1,9,20]);assert.deepEqual(comments.map(x=>x.item.id),[2,21]);
+  assert.equal(posts.find(x=>x.item.id===1).item.replies,1);
+  assert.ok(comments.every(x=>x.pk==="BOARD#POST#"+x.item.parent));
+  assert.equal(plan.items.find(x=>x.item.entityType==="BOARD_SEQUENCE").item.next,21);
+  assert.equal(posts[0].item.author,fixture.boardAuthor);
   await assert.rejects(snapshot(source,target),/new file/);
+});
+
+test("게시판의 고아 댓글·잘못된 부모 관계는 이전을 거절한다",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"flowcat-board-invalid-"));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const source=join(dir,"source.sqlite"),target=join(dir,"backup.sqlite"),now=Date.now();
+  const fixture=migrationFixture(source,now);
+  fixture.store.database.prepare("UPDATE board_entries SET parent=2 WHERE id=21").run();
+  fixture.store.close();await snapshot(source,target);
+  assert.throws(()=>migrationPlan(target,{now}),/board parent/);
 });
 
 test("지원하지 않는 운영 스키마를 발견하면 조용히 버리지 않고 이전을 중단한다",async t=>{
@@ -46,4 +62,20 @@ test("지원하지 않는 운영 스키마를 발견하면 조용히 버리지 �
   fixture.store.close();
   await snapshot(source,target);
   assert.throws(()=>migrationPlan(target,{now}),/columns differ/);
+});
+
+test("게시판이 없는 과거 16테이블 스냅샷도 지원하되 다른 미등록 테이블은 거절한다",async t=>{
+  const dir=mkdtempSync(join(tmpdir(),"flowcat-board-legacy-"));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const now=Date.now(),source=join(dir,"source.sqlite"),target=join(dir,"legacy.sqlite");
+  const fixture=migrationFixture(source,now);
+  try {
+    fixture.store.database.exec("DELETE FROM board_entries; DROP TABLE board_entries");
+    await snapshot(source,target);
+    const plan=migrationPlan(target,{now});
+    assert.equal(plan.sourceCounts.board_entries,0);
+    assert.equal(plan.items.find(x=>x.item.entityType==="BOARD_SEQUENCE").item.next,0);
+    fixture.store.database.exec("CREATE TABLE unknown_data(id INTEGER)");
+    const unsupported=join(dir,"unsupported.sqlite");await snapshot(source,unsupported);
+    assert.throws(()=>migrationPlan(unsupported,{now}),/schema differs/);
+  }finally{fixture.store.close();}
 });

@@ -172,3 +172,16 @@ BEGIN
 END;
 
 COMMIT;
+
+CREATE TABLE IF NOT EXISTS board_entries (
+  id INTEGER PRIMARY KEY,
+  parent INTEGER REFERENCES board_entries(id) ON DELETE CASCADE,
+  category TEXT,
+  title TEXT,
+  body TEXT NOT NULL,
+  author TEXT NOT NULL,
+  cat INTEGER NOT NULL,
+  created INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS board_parent ON board_entries(parent,id);
+CREATE INDEX IF NOT EXISTS board_rate ON board_entries(author,created);

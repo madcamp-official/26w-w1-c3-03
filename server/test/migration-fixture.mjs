@@ -30,5 +30,12 @@ export function migrationFixture(path, now) {
   db.prepare("INSERT INTO client_errors VALUES(?,?,?,?,?,?,?,?)").run(1,now-800,"album",0,"test-build","other",0,0);
   db.prepare("INSERT INTO album_error_details VALUES(?,?,?,?,?)").run(1,"meet",503,"network",1);
   db.prepare("INSERT INTO server_events VALUES(?,?,?,?,?)").run(1,now-700,"db","save_message","TIMEOUT");
-  return {store,salt,passwordHash,password,hash,token};
+  const boardToken="d".repeat(48),boardAuthor=createHash("sha256").update(boardToken).digest("hex");
+  for(const entry of [[1,null,"질문","첫 게시글","본문",boardAuthor,0,now-120000],
+    [2,1,null,null,"글쓴이 댓글",boardAuthor,0,now-119000],
+    [9,null,"같이해요","산책","함께해요","a".repeat(64),1,now-118000],
+    [20,null,"잡담","마지막 글","보존 검증",boardAuthor,0,now-117000],
+    [21,20,null,null,"다른 작성자 댓글","a".repeat(64),1,now-116000]])
+    db.prepare("INSERT INTO board_entries VALUES(?,?,?,?,?,?,?,?)").run(...entry);
+  return {store,salt,passwordHash,password,hash,token,boardToken,boardAuthor};
 }
