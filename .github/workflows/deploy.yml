@@ -1,0 +1,133 @@
+# main에 푸시될 때마다 빌드와 테스트를 통과한 코드를 EC2에 배포한다.
+# 배포하면 서버가 재시작되므로 진행 중인 채팅은 모두 끊긴다.
+#
+# GitHub 저장소 Settings → Secrets and variables → Actions 에 등록할 값
+#   Secrets
+#     EC2_HOST         EC2 탄력적 IP (도메인이 바뀌어도 영향받지 않도록 IP를 권장)
+#     EC2_USER         접속 계정 (예: ubuntu)
+#     EC2_SSH_KEY      배포용 SSH 개인키 전체
+#     EC2_KNOWN_HOSTS  `ssh-keyscan -t ed25519 <EC2_HOST>` 출력
+#   Variables
+#     APP_DIR          EC2의 프로젝트 폴더 절대 경로 (예: /home/ubuntu/26w-w1-c3-03)
+#     RESTART_COMMAND  pm2나 systemd의 재시작 명령 (예: pm2 restart campfire)
+#                      node server/index.mjs를 직접 실행하는 명령은 쓸 수 없다.
+#     APP_PORT         배포 후 확인할 서버 포트. 없으면 3000 (서버의 포트를 바꾸지는 않는다)
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# 배포가 겹치지 않게 하고, 진행 중인 배포는 중간에 끊지 않는다.
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+      - run: node --test server/test/*.test.mjs
+
+      - name: EC2에 배포
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
+          APP_DIR: ${{ vars.APP_DIR }}
+          RESTART_COMMAND: ${{ vars.RESTART_COMMAND }}
+          APP_PORT: ${{ vars.APP_PORT || '3000' }}
+        run: |
+          for name in EC2_HOST EC2_USER EC2_SSH_KEY EC2_KNOWN_HOSTS APP_DIR RESTART_COMMAND; do
+            if [ -z "${!name}" ]; then
+              echo "::error::$name 값이 등록되지 않았습니다."
+              exit 1
+            fi
+          done
+
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$EC2_SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$EC2_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          options=(-i ~/.ssh/deploy_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15)
+
+          # 작은 EC2에서 메모리가 부족하지 않도록 화면은 여기서 빌드해 결과만 보낸다.
+          tar -czf dist.tar.gz -C client/dist .
+          scp "${options[@]}" dist.tar.gz "$EC2_USER@$EC2_HOST:campfire-dist.tar.gz"
+
+          remote=$(printf '%q ' bash -s -- "$APP_DIR" "$GITHUB_SHA" "$RESTART_COMMAND" "$APP_PORT")
+          ssh "${options[@]}" "$EC2_USER@$EC2_HOST" "$remote" <<'REMOTE'
+          set -euo pipefail
+
+          main() {
+            local app_dir=$1 sha=$2 restart_command=$3 port=$4
+            local archive="$HOME/campfire-dist.tar.gz"
+            local pattern='(^|[ /])server/index\.mjs'
+
+            # SSH로 명령만 실행하면 nvm으로 설치한 node를 찾지 못하므로 직접 불러온다.
+            if [ -s "$HOME/.nvm/nvm.sh" ]; then
+              set +eu
+              . "$HOME/.nvm/nvm.sh"
+              set -eu
+            fi
+            node -e 'const [a, b] = process.versions.node.split(".").map(Number);
+              if (a < 22 || (a === 22 && b < 13)) {
+                console.error(`Node 22.13 이상이 필요합니다. 현재: ${process.version}`);
+                process.exit(1);
+              }'
+
+            # 테스트를 통과한 커밋으로만 옮긴다. EC2에서 직접 고친 내용이 있으면 덮어쓰지 않고 멈춘다.
+            cd "$app_dir"
+            GIT_TERMINAL_PROMPT=0 git fetch origin main
+            git merge --ff-only "$sha"
+            if [ "$(git rev-parse HEAD)" != "$sha" ]; then
+              echo "EC2의 코드가 배포하려는 커밋($sha)과 다릅니다."
+              return 1
+            fi
+            npm ci --omit=dev --no-audit --no-fund
+
+            rm -rf client/dist.next
+            mkdir client/dist.next
+            tar -xzf "$archive" -C client/dist.next
+            rm -rf client/dist
+            mv client/dist.next client/dist
+            rm -f "$archive"
+
+            local old_pids pid old_running
+            old_pids=$(pgrep -f "$pattern" || true)
+            bash -c "$restart_command"
+
+            # 이전 서버가 꺼졌고, 새 서버가 방금 배포한 화면을 주는지 확인한다.
+            for _ in $(seq 30); do
+              sleep 1
+              old_running=
+              for pid in $old_pids; do
+                if [ -d "/proc/$pid" ]; then old_running=1; fi
+              done
+              if [ -z "$old_running" ] && pgrep -f "$pattern" > /dev/null &&
+                curl -fsS --max-time 3 "http://localhost:$port/" 2> /dev/null | cmp -s - client/dist/index.html; then
+                echo "배포 완료: $sha"
+                return 0
+              fi
+            done
+            echo "재시작 후 서버를 확인하지 못했습니다. RESTART_COMMAND, APP_PORT와 서버 로그를 확인하세요."
+            return 1
+          }
+
+          main "$@" < /dev/null
+          REMOTE
