@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { extname, join, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import { gzip } from "node:zlib";
 
 export const DEFAULT_STATIC_DIR = fileURLToPath(new URL("../client/dist", import.meta.url));
 
@@ -16,6 +18,10 @@ const CONTENT_TYPES = {
   ".ico": "image/x-icon",
   ".woff2": "font/woff2",
 };
+
+// PNG와 WOFF2는 이미 압축된 형식이라 다시 압축해도 줄지 않는다.
+const COMPRESSIBLE = new Set([".html", ".js", ".css", ".json", ".svg"]);
+const compress = promisify(gzip);
 
 function sendText(res, status, text) {
   res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
@@ -33,6 +39,10 @@ function cacheControl(pathname) {
 
 // npm run build로 만든 화면 파일을 보내준다.
 export function createStaticHandler(staticDir = DEFAULT_STATIC_DIR) {
+  // assets 파일은 내용이 바뀌면 이름도 달라지므로 한 번만 압축해 계속 쓴다.
+  const assetsDir = join(staticDir, "assets") + sep;
+  const compressedAssets = new Map();
+
   return async (req, res) => {
     if (req.method !== "GET" && req.method !== "HEAD") {
       sendText(res, 404, "Not found");
@@ -65,11 +75,22 @@ export function createStaticHandler(staticDir = DEFAULT_STATIC_DIR) {
       return;
     }
 
-    res.writeHead(200, {
-      "Content-Type": CONTENT_TYPES[extname(filePath).toLowerCase()] ?? "application/octet-stream",
-      "Content-Length": content.length,
+    const extension = extname(filePath).toLowerCase();
+    const headers = {
+      "Content-Type": CONTENT_TYPES[extension] ?? "application/octet-stream",
       "Cache-Control": cacheControl(pathname),
-    });
+    };
+    if (COMPRESSIBLE.has(extension)) {
+      // 중간 캐시가 압축을 모르는 브라우저에 압축된 파일을 주지 않게 한다.
+      headers.Vary = "Accept-Encoding";
+      if (/\bgzip\b/.test(req.headers["accept-encoding"] ?? "")) {
+        content = compressedAssets.get(filePath) ?? await compress(content);
+        if (filePath.startsWith(assetsDir)) compressedAssets.set(filePath, content);
+        headers["Content-Encoding"] = "gzip";
+      }
+    }
+    headers["Content-Length"] = content.length;
+    res.writeHead(200, headers);
     res.end(content);
   };
 }

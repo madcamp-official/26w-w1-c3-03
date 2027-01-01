@@ -5,6 +5,7 @@ import { request } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { USER_STATUS } from "../state.mjs";
 import { startServer, connectClient } from "./helpers.mjs";
 
@@ -23,13 +24,14 @@ async function createStaticDir(t) {
 }
 
 // fetch는 "../"를 미리 정리하므로, 경로를 그대로 보내기 위해 http.request를 쓴다.
-function getRaw(url, path, method = "GET") {
+function getRaw(url, path, method = "GET", headers = {}) {
   return new Promise((resolve, reject) => {
     const { hostname, port } = new URL(url);
-    const req = request({ hostname, port, path, method, agent: false }, async (res) => {
-      let body = "";
-      for await (const chunk of res) body += chunk;
-      resolve({ status: res.statusCode, headers: res.headers, body });
+    const req = request({ hostname, port, path, method, headers, agent: false }, async (res) => {
+      const chunks = [];
+      for await (const chunk of res) chunks.push(chunk);
+      const raw = Buffer.concat(chunks);
+      resolve({ status: res.statusCode, headers: res.headers, body: raw.toString(), raw });
     });
     req.on("error", reject);
     req.end();
@@ -54,6 +56,29 @@ test("빌드된 화면 파일을 보내준다", { timeout: 5000 }, async (t) => 
   const image = await getRaw(url, "/lunch/pin.svg");
   assert.equal(image.headers["content-type"], "image/svg+xml");
   assert.equal(image.headers["cache-control"], "public, max-age=3600");
+});
+
+test("압축을 지원하는 브라우저에만 글자로 된 파일을 압축해 보낸다", { timeout: 5000 }, async (t) => {
+  const staticDir = await createStaticDir(t);
+  await writeFile(join(staticDir, "assets", "font.woff2"), "font");
+  const { url } = await startServer(t, { staticDir });
+  const gzip = { "Accept-Encoding": "gzip, deflate, br" };
+
+  // 두 번째 요청은 저장해 둔 압축본을 쓴다.
+  for (const path of ["/", "/assets/app.js", "/assets/app.js", "/lunch/pin.svg"]) {
+    const plain = await getRaw(url, path);
+    assert.equal(plain.headers["content-encoding"], undefined, path);
+    assert.equal(plain.headers.vary, "Accept-Encoding", path);
+
+    const zipped = await getRaw(url, path, "GET", gzip);
+    assert.equal(zipped.headers["content-encoding"], "gzip", path);
+    assert.equal(Number(zipped.headers["content-length"]), zipped.raw.length, path);
+    assert.equal(gunzipSync(zipped.raw).toString(), plain.body, path);
+  }
+
+  const font = await getRaw(url, "/assets/font.woff2", "GET", gzip);
+  assert.equal(font.headers["content-encoding"], undefined);
+  assert.equal(font.body, "font");
 });
 
 test("화면 폴더 밖의 파일과 없는 파일은 보내지 않는다", { timeout: 5000 }, async (t) => {
