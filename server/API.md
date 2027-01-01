@@ -23,6 +23,12 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 `action: "meet"` 또는 `"read"`는 0부터 시작하는 cat 번호 한 개를 받는다.
 로그아웃하면 브라우저의 도감과 화면 상태를 초기화하며 계정 기록은 보존한다.
 
+같은 경로의 `action: "achievements"`는 `owner`와 `progress`를 받는다.
+`progress`는 브라우저가 만든 32자리 소문자 16진수 `source`와 누적 횟수
+`clicks`, `wins`, `spins`로 구성된다. 서버는 같은 출처에서 받은 각 항목의 최댓값을
+저장하고 계정 전체의 합계를 반환한다. 대화 횟수는 도감의 만남 횟수를 합산한다.
+업적은 본인 확인용이며 게임 승수를 포함해 클라이언트가 보고한 값이다.
+
 오류는 `{"error":"안내 문구"}` 형식이다. 입력 오류는 400, 인증 실패는 401, 아이디 중복은 409, 요청 제한은 429다.
 
 `npm start`와 `npm run dev`는 기본적으로 같은 SQLite 파일(`server/data/campfire.sqlite`)에 계정과 세션을 저장한다. 서버를 재시작해도 계정과 만료 전 세션이 유지된다. 개발용 DB를 분리하려면 `DB_PATH` 환경 변수로 다른 파일을 지정한다. 모의 서버는 채팅 기록을 저장하지 않는다.
@@ -30,6 +36,10 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 운영 환경에서는 HTTPS를 사용하고 TLS 종료 프록시에서 `X-Forwarded-Proto`를 설정한다. 요청 제한은 서버에 직접 연결한 IP를 기준으로 하므로 프록시 뒤에서는 여러 사용자가 한도를 공유한다.
 
 ## 관리자 페이지
+
+첫 화면은 모듈 또는 스타일 로드 실패, 앱 시작 오류, 20초 초과 시 온라인 상태에서 한 번만 다시 연다. 재시도 여부는 URL의 `flow_retry=1`로 구분하며 정상 렌더링 후 제거한다. 실행 중인 채팅은 자동 새로고침하지 않는다. 배포 시 새 HTML을 마지막에 교체하고 이전 assets 파일은 교체 후 48시간이 지난 다음 배포에서 정리한다.
+
+`POST /api/client-errors`는 로그인 없이 브라우저가 보고한 오류 유형, 재시도 여부, 번들 버전, 줄과 열을 받는다. 서버에서 수신 시간과 브라우저 종류·주 버전을 추가한다. 오류 본문과 스택은 받지 않는다. JSON 512바이트 이내, 전체 서버 분당 120건으로 제한한다. 최근 5천 건까지 저장하고 서버 시작 및 새 기록 추가 시 7일이 지난 항목을 정리한다. 네트워크 단절 등 전송할 수 없는 오류는 누락될 수 있다.
 
 사용할 계정으로 회원가입 후 서버의 프로젝트 루트에서 `node server/db/admin.mjs grant 아이디`를 실행한다. 실행 중인 서버와 같은 DB_PATH를 사용한다. 계정 소유자를 확인하고 권한을 부여한다. 권한 회수는 `node server/db/admin.mjs revoke 아이디`로 한다. 권한 변경 시 해당 계정의 세션을 모두 삭제하므로 다시 로그인해야 한다.
 
@@ -44,6 +54,7 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 | GET /dashboard?view=overview&days=7 | 최근 7·14·30일 한국 시간 기준 일별 통계, 시간대별 매칭과 게임별 현재 방 수 |
 | GET /dashboard?view=members | 회원별 가입일, 최근 로그인, 유효 세션 수. q, page, filter(all/admin/member/active), sort(name/recent/joined/sessions) 지원 |
 | GET /dashboard?view=security | 최근 50건의 관리자 작업 기록 |
+| GET /dashboard?view=errors | 최근 24시간 유형별 집계 및 최근 7일 중 최신 100건의 브라우저 오류 |
 | POST /revoke | username에 해당하는 일반 회원의 모든 세션 종료. 관리자 대상은 거부하며 익명 채팅은 유지 |
 | POST /password | current 확인 후 본인의 비밀번호를 next(12~128자)로 변경하고 모든 세션 종료 |
 

@@ -2,6 +2,79 @@
 <html lang="ko">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // 번들을 전혀 받지 못해도 실행되어야 하므로 외부 파일에 의존하지 않는다.
+      (function () {
+        var ready = false, failed = false, sent = {};
+        var retried = /(?:^|[?&])flow_retry=1(?:&|$)/.test(location.search);
+        var timer = setTimeout(function () { fail("timeout"); }, 20000);
+        function report(kind, event) {
+          if (sent[kind]) return;
+          sent[kind] = true;
+          try {
+            var entry = document.querySelector('script[type="module"][src*="/assets/index-"]');
+            var version = entry && entry.src.match(/index-([A-Za-z0-9_-]{8})\.js/);
+            var same = entry && event && event.filename === entry.src;
+            fetch("/api/client-errors", {
+              method: "POST", credentials: "omit", keepalive: true, referrerPolicy: "no-referrer",
+              headers: {"Content-Type":"application/json"},
+              body: JSON.stringify({kind:kind, retry:retried, build:version ? version[1] : null,
+                line:same ? event.lineno : 0, column:same ? event.colno : 0})
+            }).catch(function () {});
+          } catch (_) {}
+        }
+        function show() {
+          var panel = document.getElementById("boot-panel");
+          if (!panel) return;
+          panel.hidden = false;
+          document.getElementById("boot-title").textContent = "화면을 열지 못했어요";
+          document.getElementById("boot-detail").textContent = "인터넷 연결을 확인한 뒤 다시 시도해 주세요.";
+        }
+        function fail(kind, event) {
+          if (failed) return;
+          failed = true;
+          clearTimeout(timer);
+          report(kind, event);
+          if (!ready && !retried && navigator.onLine !== false) {
+            try {
+              var url = new URL(location.href);
+              url.searchParams.set("flow_retry", "1");
+              location.replace(url.href);
+              return;
+            } catch (_) {}
+          }
+          show();
+        }
+        window.addEventListener("error", function (event) {
+          var node = event.target;
+          if (node && node.tagName === "SCRIPT" && node.type === "module" && !ready) fail("script");
+          else if (node && node.tagName === "LINK" && node.rel === "stylesheet" && !ready) fail("style");
+          else if (node === window && event.filename && event.filename.indexOf(location.origin + "/") === 0) {
+            if (!ready) fail("startup", event);
+            else report("runtime", event);
+          }
+        }, true);
+        window.addEventListener("unhandledrejection", function () { report("promise"); });
+        document.addEventListener("DOMContentLoaded", function () { if (failed) show(); });
+        window.flowBoot = {
+          report: report,
+          fatal: function () { fail(ready ? "render" : "startup"); },
+          mounted: function () {
+            clearTimeout(timer);
+            ready = true;
+            if (failed) return;
+            document.getElementById("boot-panel").hidden = true;
+            if (retried) {
+              try {
+                var url = new URL(location.href);
+                url.searchParams.delete("flow_retry");
+                history.replaceState(history.state, "", url.href);
+              } catch (_) {}
+            }
+          }
+        };
+      })();
+    </script>
     <link rel="preload" href="/src/fonts/noto-sans-kr.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/fonts/jua.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/fonts/bagel-fat-one.woff2" as="font" type="font/woff2" crossorigin />
@@ -10,6 +83,13 @@
     <title>몰입 냥이 flow cat · 몰입캠프 익명 채팅</title>
   </head>
   <body>
+    <section id="boot-panel" role="status" style="position:fixed;inset:0;z-index:9999;background:#fffef5;color:#202c24;text-align:center;padding:25vh 18px 20px;font:16px/1.6 system-ui,sans-serif">
+      <b style="font-size:24px">flow cat</b>
+      <h1 id="boot-title" style="font-size:22px;margin:22px 0 8px">몰입 냥이를 불러오고 있어요</h1>
+      <p id="boot-detail" style="margin:0 0 22px">오래 걸리면 아래 버튼을 눌러 주세요.</p>
+      <noscript>이 사이트를 이용하려면 자바스크립트를 켜 주세요.<br></noscript>
+      <a href="/" style="display:inline-block;padding:12px 34px;background:#deefac;color:inherit;text-decoration:none;border-radius:32px;font-weight:bold">다시 시도하기</a>
+    </section>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -1,10 +1,26 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import catalog from "../../server/catalog.json";
+import { useAchievements } from "./achievements";
 
 type Entry = { first: number; count: number; unread: boolean };
 type Album = Array<Entry | null>;
 const key = "catline.album.v1";
 const empty = (): Album => catalog.cats.map(() => null);
+
+async function loadJson(path: string, options?: RequestInit) {
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 8000);
+  try {
+    const response = await fetch(path, { ...options, signal: controller.signal });
+    if (!response.ok) throw new Error("Request failed");
+    return await response.json();
+  } catch (error) {
+    window.flowBoot?.report(path === "/api/auth/me" ? "session" : "album");
+    throw error;
+  } finally {
+    window.clearTimeout(timeout);
+  }
+}
 
 function loadGuest(): Album {
   try {
@@ -24,16 +40,17 @@ function clearGuest() {
 
 async function requestAlbum(owner: string, change: { action: "load"; guest: Album } |
   { action: "meet" | "read"; cat: number }): Promise<Album> {
-  const response = await fetch("/api/auth/album", {
+  const response = await loadJson("/api/auth/album", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ owner, ...change }), keepalive: true,
   });
-  if (!response.ok) throw new Error("Album sync failed");
-  return (await response.json()).entries;
+  return response.entries;
 }
 
 export function useAlbum(matched: boolean, pair: number) {
   const [entries, setEntries] = useState(loadGuest);
+  const achievements = useAchievements(entries.reduce((n, e) => n + (e?.count ?? 0), 0));
+  const { sync, reset, flush } = achievements;
   const [username, setUsername] = useState<string | null>(null);
   const [isAdmin, setAdmin] = useState(false);
   const [busy, setBusy] = useState(true);
@@ -49,32 +66,35 @@ export function useAlbum(matched: boolean, pair: number) {
     setBusy(true);
     try {
       await pending.current;
-      const response = await fetch("/api/auth/me");
-      if (!response.ok) throw new Error();
-      const session = await response.json();
+      const session = await loadJson("/api/auth/me");
       if (current !== revision.current) return;
       setUsername(session.username);
       setAdmin(session.isAdmin === true);
       if (session.username) {
-        const saved = await requestAlbum(session.username, { action: "load", guest: guest.current });
+        const [saved] = await Promise.all([
+          requestAlbum(session.username, { action: "load", guest: guest.current }),
+          sync(session.username),
+        ]);
         if (current !== revision.current) return;
         guest.current = empty();
         clearGuest();
         setEntries(saved);
       } else {
+        await sync(null);
         setEntries(guest.current);
       }
       setError("");
     } catch {
-      if (current === revision.current) setError("도감을 불러오지 못했어요. 새로고침해 주세요.");
+      if (current === revision.current) setError("계정 정보를 불러오지 못했어요. 새로고침해 주세요.");
     } finally {
       if (current === revision.current) setBusy(false);
     }
-  }, []);
+  }, [sync]);
 
   useEffect(() => {
     void refresh();
-    const bus = typeof BroadcastChannel === "function" ? new BroadcastChannel("catline.session") : null;
+    let bus: BroadcastChannel | null = null;
+    try { bus = new BroadcastChannel("catline.session"); } catch { /* 제한된 브라우저는 탭 복귀 시 동기화 */ }
     channel.current = bus;
     function reload() {
       guest.current = loadGuest();
@@ -114,12 +134,13 @@ export function useAlbum(matched: boolean, pair: number) {
   async function logout() {
     setBusy(true);
     try {
-      await pending.current;
+      await Promise.all([pending.current, flush()]);
       const response = await fetch("/api/auth/logout", {
         method: "POST", headers: { "Content-Type": "application/json" },
       });
       if (!response.ok) throw new Error();
       ++revision.current;
+      reset();
       clearGuest();
       guest.current = empty();
       setEntries(guest.current);
@@ -165,5 +186,5 @@ export function useAlbum(matched: boolean, pair: number) {
     if (entries[index]?.unread) change("read", index);
   }
   return { entries, markRead, count: entries.filter(Boolean).length, fresh: entries.findIndex(e => e?.unread),
-    username, isAdmin, busy, error, login, logout };
+    username, isAdmin, busy, error, login, logout, achievements };
 }

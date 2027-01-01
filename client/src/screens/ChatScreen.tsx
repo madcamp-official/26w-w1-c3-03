@@ -10,7 +10,9 @@ import type { useChat } from "../useChat";
 
 const { greetings, topics, reactions: reactionList } = catalog;
 const REACTION_COOLDOWN = 1000;
-const isEmoji = (text: string) => !/[가-힣]/.test(text);
+const isEmoji = (text: string) => !/[ㄱ-ㅎ가-힣]/.test(text);
+// 이모지만, 이모지와 짧은 말, 문장 순으로 버튼이 넓어진다.
+const reactionSize = (text: string) => isEmoji(text) ? "emoji" : /^\p{Extended_Pictographic}/u.test(text) ? "short" : undefined;
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
 const CHAT_SECONDS = catalog.chatSeconds;
 
@@ -74,10 +76,18 @@ function ReactionBubble({ chat, sender }: { chat: ReturnType<typeof useChat>; se
   return <p key={reaction.id} className={"reaction from-" + sender + (isEmoji(text) ? " emoji" : "")}>{text}</p>;
 }
 
+function ReactionIcon() {
+  return <svg viewBox="0 0 32 32" width="28" height="28" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path fill="#ffce85" d="M4 14 5 4l8 5q3-1 6 0l8-5 1 10c6 19-30 19-24 0Z" />
+    <path d="M9 16q2-4 4 0m6 0q2-4 4 0m-10 4q1 3 3 0 2 3 3 0M2 19l5 1m18 0 5-1" />
+  </svg>;
+}
+
 function ReactionPicker({ onPick }: { onPick: (index: number) => void }) {
   return <div id="reaction-picker" className="reaction-picker" role="group" aria-label="빠른 반응">
     {reactionList.map((text, i) => <button key={text} type="button"
-      className={isEmoji(text) ? "emoji" : undefined} onClick={() => onPick(i)}>{text}</button>)}
+      className={reactionSize(text)} onClick={() => onPick(i)}>{text}</button>)}
   </div>;
 }
 
@@ -102,7 +112,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const incoming = game.phase === "invite" && game.mine === 2;
   const swipe = useRef(0);
   // 게임판은 수를 둘 때마다 새로 만들어지므로 반응 상태는 여기에 둔다.
-  const canReact = inlineChat && !expanded;
+  const canReact = inlineChat;
   const [picking, setPicking] = useState(false);
   const [cooling, setCooling] = useState(false);
   const pickerOpen = picking && canReact;
@@ -123,7 +133,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     if (!picking) return;
     if (!canReact) return setPicking(false);
     const onPointer = (e: PointerEvent) => {
-      if (!(e.target as Element).closest(".reaction-picker, .reaction-open")) setPicking(false);
+      if (!(e.target as Element).closest(".reaction-picker, .reaction-toggle")) setPicking(false);
     };
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setPicking(false); };
     document.addEventListener("pointerdown", onPointer);
@@ -363,7 +373,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       }}>
       {!gaming ? <div className="connected"><CatPair className="mini" />
         <span>{partnerNickname}님과 연결됐어요</span>
-      </div> : !messages.length && (!expanded || first) && !typing && <small>게임 중에도 메시지를 주고받을 수 있어요.</small>}
+      </div> : !messages.length && (!expanded || first) && !typing && <small>고양이 버튼으로 이모티콘을 보내 보세요.</small>}
       {cards(0)}
       {messages.map((message, i) => (
         <Fragment key={i}><div className={"line " + message.sender + "-line"}>
@@ -385,9 +395,9 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       {pickerOpen && <ReactionPicker onPick={react} />}
     </div>
     <form onSubmit={submit}>
-      {canReact && <button type="button" className="game-open reaction-open" disabled={cooling}
+      {canReact && <button type="button" className="reaction-toggle" disabled={cooling} aria-label="빠른 반응"
         aria-expanded={pickerOpen} aria-controls={pickerOpen ? "reaction-picker" : undefined}
-        onMouseDown={e => e.preventDefault()} onClick={() => setPicking(!pickerOpen)}>반응</button>}
+        onMouseDown={e => e.preventDefault()} onClick={() => setPicking(!pickerOpen)}><ReactionIcon /></button>}
       {!gaming && !gameNotice && <button type="button" className="game-open" onClick={() => { setMenu(game.revision); setGaming(true); }}>게임</button>}
       <textarea ref={input} onFocus={() => { if (gaming && !inlineChat) expand(true); }} rows={1} enterKeyHint="send" aria-label="메시지" placeholder="메시지를 적어 주세요" value={text}
         onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"

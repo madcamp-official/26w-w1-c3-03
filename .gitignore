@@ -58,3 +58,5 @@ DerivedDataCache/
 
 # 빌드 결과물
 dist/
+client/.retired-assets.json*
+client/dist.next/

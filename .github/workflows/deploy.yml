@@ -112,8 +112,8 @@ jobs:
             rm -rf client/dist.next
             mkdir client/dist.next
             tar -xzf "$archive" -C client/dist.next
-            rm -rf client/dist
-            mv client/dist.next client/dist
+            # 기존 HTML이 참조한 번들은 교체 후 최소 48시간 유지한다.
+            node scripts/publish-client.mjs
             rm -f "$archive"
 
             local old_pids pid old_running

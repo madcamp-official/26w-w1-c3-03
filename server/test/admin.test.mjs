@@ -25,9 +25,12 @@ test("관리자 전용 페이지, 권한 변경, 검색 및 실시간 통계", {
   const login = async () => (await post("login")).headers.get("set-cookie").split(";")[0];
   let cookie = "";
   const get = path => fetch(base + path, { headers: { cookie } });
+  const errors = "admin/dashboard?view=errors";
+  assert.equal((await get(errors)).status, 401);
   for (const path of ["admin", "admin/stats"]) assert.equal((await get(path)).status, 401);
   assert.equal((await post("signup")).status, 201);
   cookie = await login();
+  assert.equal((await get(errors)).status, 403);
   for (const path of ["admin", "admin/stats"]) assert.equal((await get(path)).status, 403);
   role("grant");
   assert.equal((await get("admin")).status, 401);
@@ -38,6 +41,24 @@ test("관리자 전용 페이지, 권한 변경, 검색 및 실시간 통계", {
   assert.equal(page.headers.get("cache-control"), "no-store");
   const html = await page.text();
   assert.match(html, /회원 목록/);
+  assert.match(html, /브라우저 오류/);
+  const incident = {kind:"script", retry:true, build:"abcdEF12", line:0, column:0};
+  const submit = event => fetch(app.url + "/api/client-errors", {
+    method:"POST", headers:{"Content-Type":"application/json","User-Agent":"private-data Chrome/123.1"},
+    body:JSON.stringify(event),
+  });
+  assert.equal((await submit({...incident, message:"private"})).status,400);
+  assert.equal((await submit({...incident, kind:"secret"})).status,400);
+  assert.equal((await submit({...incident, build:"https://example.org/secret"})).status,400);
+  assert.equal((await submit(incident)).status,204);
+  const errorResponse = await get(errors);
+  assert.equal(errorResponse.headers.get("cache-control"), "no-store");
+  const reports = await errorResponse.json();
+  assert.deepEqual(reports.errorCounts, [{kind:"script", n:1}]);
+  assert.equal(reports.errors.length,1);
+  assert.equal(reports.errors[0].browser, "Chrome 123");
+  assert.equal(reports.errors[0].retry,1);
+  assert.doesNotMatch(JSON.stringify(reports), /private|secret/);
   new Function(html.match(/<script>([\s\S]+)<\/script>/)[1]);
   const insert = db.prepare("INSERT INTO accounts VALUES (?, randomblob(16), randomblob(32))");
   for (let i = 0; i < 22; i++) insert.run("user_" + i);
