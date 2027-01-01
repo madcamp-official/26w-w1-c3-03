@@ -126,7 +126,7 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 .result .pen { margin-top: 2cqh; }
 .result .plain, dialog .plain { width: 100%; min-height: 45px; }
 .chat { display: flex; flex-direction: column; }
-.top { display: flex; align-items: center; gap: 12px; background: var(--green); padding: 0 18px; flex: none; height: clamp(66px,12.32cqh,104px); border-bottom: 1px solid; }
+.top { display: flex; align-items: center; gap: 12px; background: var(--green); padding: 0 18px; flex: none; height: clamp(64px,10cqh,66px); border-bottom: 1px solid; }
 .avatar { width: 54px; height: 54px; border-radius: 50%; position: relative; overflow: hidden; flex: none; }
 .playful { display: block; overflow: visible; }
 .playful .cat-crop { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
@@ -137,9 +137,26 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 .playful .solo.fish { animation-name: cat-pop; }
 .avatar .cat-art { position: absolute; width: 395.46%; top: -40.9%; left: -50%; }
 
-.top h1 { font: 22px Jua,sans-serif; overflow-wrap: anywhere; }
-.top > div > span { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 13px; }
-.exit { margin-left: auto; width: 81px; height: 46px; border: 1.2px solid; flex-shrink: 0; }
+.top .partner-info { min-width: 0; flex: 1 0 auto; max-width: calc(100% - 241px); }
+.top h1 { font: 18px Jua,sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-timer { flex: 0 1 98px; min-width: 70px; text-align: center; }
+.top h1.long-name { font-size: 16px; white-space: normal; word-break: keep-all; }
+.chat-timer small { display: block; width: 70px; color: var(--muted); font: 500 11px/16px "Noto Sans KR Variable",sans-serif; }
+.chat-timer strong { display: block; width: 70px; font: 400 18px/23px Jua,sans-serif; letter-spacing: 1px; }
+@container (width < 380px) {
+  .top { gap: 7px; padding-inline: 10px; }
+  .top h1 { font-size: 17px; }
+  .top .partner-info { flex: 1; max-width: none; }
+  .chat-timer { flex: none; min-width: 0; }
+  .chat-timer small { width: auto; }
+  .chat-timer strong { width: 58px; font-size: 17px; }
+  .top .exit { width: 66px; font-size: 14px; }
+}
+.top > div > span { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.top .avatar .cat-crop { inset: 4px; }
+.top .avatar .solo { width: 38%; right: 0; top: 5%; }
+.exit { position: relative; margin-left: auto; width: 81px; height: 46px; font-size: 14px; flex-shrink: 0; }
+.exit::before { content: ""; position: absolute; inset: 4px 6px; border: 1.2px solid; border-radius: inherit; }
 .topic {
   display: grid; grid-template-columns: 17px 1fr 52px; gap: 8px; align-items: center;
   margin: 13px 14px 0; padding: 10px 10px 10px 14px; background: #f2f5df; border-radius: 18px;
@@ -268,8 +285,10 @@ dialog .plain { margin-top: 20px; }
 @container (height < 330px) {
   .top { height: 46px; padding-inline: 10px; gap: 8px; }
   .top h1 { font-size: 17px; }
-  .top > div > span { display: none; }
+  .top > div > span, .chat-timer small { display: none; }
   .avatar { width: 36px; height: 36px; }
+  .top .avatar .cat-crop { inset: 2px; }
+  .exit::before { inset: 2px 4px; }
 
   .exit { height: 36px; width: 65px; font-size: 14px; }
   .topic { margin: 2px 8px; padding: 0 6px; }
@@ -281,10 +300,14 @@ dialog .plain { margin-top: 20px; }
 @container (height < 235px) {
   .chat { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0,1fr) auto; }
   .top { grid-area: 1 / 1 / 2 / -1; padding-left: 8px; }
-  .chat:has(.topic, .next) .top > :not(.exit) { display: none; }
+  .chat:has(.topic, .next) .top > :not(.exit, .chat-timer) { display: none; }
+  .chat:has(.topic, .next) .top { justify-content: flex-end; gap: 4px; }
+  .chat:has(.topic, .next) .exit { margin-left: 0; }
+  .chat-timer { flex: none; min-width: 0; }
+  .chat-timer strong { width: 46px; font-size: 16px; letter-spacing: 0; }
   .chat :is(.topic, .next) {
     grid-area: 1 / 1 / 2 / -1;
-    z-index: 1; margin: 0 84px 0 6px; justify-self: start;
+    z-index: 1; margin: 0 136px 0 6px; justify-self: start;
   }
   .topic { display: flex; gap: 4px; align-self: center; }
   .topic img { display: none; }

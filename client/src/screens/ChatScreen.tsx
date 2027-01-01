@@ -12,6 +12,40 @@ const topics = [
 
 type Topic = { round: number; choice: number; start: number };
 
+const CHAT_SECONDS = 120;
+
+function ChatTimer() {
+  const [seconds, setSeconds] = useState(CHAT_SECONDS);
+
+  useEffect(() => {
+    const end = Date.now() + CHAT_SECONDS * 1000;
+    let timeout: number;
+    // 탭이 숨겨져 타이머가 늦게 실행돼도 실제 경과 시간으로 보정한다.
+    function update() {
+      window.clearTimeout(timeout);
+      const remaining = Math.max(0, end - Date.now());
+      const next = Math.ceil(remaining / 1000);
+      setSeconds(next);
+      if (next > 0) {
+        timeout = window.setTimeout(update, remaining - (next - 1) * 1000);
+      }
+    }
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => {
+      window.clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", update);
+    };
+  }, []);
+
+  const clock = [Math.floor(seconds / 60), seconds % 60]
+    .map(value => String(value).padStart(2, "0")).join(":");
+  return <div className="chat-timer" role="timer" aria-label="남은 시간">
+    <small>남은 시간</small>
+    <strong>{clock}</strong>
+  </div>;
+}
+
 export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLeave }: Pick<ChatScreenProps, "messages" | "myNickname" | "partnerNickname" | "onSend" | "onLeave">) {
   const [intro, setIntro] = useState(true);
   const [introTaps, setIntroTaps] = useState(0);
@@ -116,7 +150,11 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
   return <main className="chat">
     <header className="top">
       <Cat avatar />
-      <div><h1>{partnerNickname}</h1><span><img src="/cats/dot.svg" alt="" />연결됨</span></div>
+      <div className="partner-info">
+        <h1 className={partnerNickname.length > 6 ? "long-name" : undefined}>{partnerNickname}</h1>
+        <span><img src="/cats/dot.svg" alt="" />연결됨</span>
+      </div>
+      <ChatTimer />
       <button className="exit" onClick={() => dialog.current?.showModal()}>나가기</button>
     </header>
 
