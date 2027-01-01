@@ -6,12 +6,15 @@ import {
   type Game,
   type GameAction,
   type Message,
+  type Reaction,
   type Status,
   type Topic,
 } from "./types";
 
 import catalog from "../../server/catalog.json";
 const CHAT_DURATION = catalog.chatSeconds * 1000;
+
+const REACTION_MS = 2800;
 
 const initialTopic: Topic = { revision: 0, topicIndex: 0 };
 
@@ -23,6 +26,7 @@ export function useChat() {
   const [game, setGame] = useState<Game>({ phase: "idle", revision: 0 });
   const [topic, setTopic] = useState(initialTopic);
   const [typing, setTyping] = useState(false);
+  const [reactions, setReactions] = useState<(Reaction & { id: number })[]>([]);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [clock, setClock] = useState({ remainingMs: CHAT_DURATION, runningSince: 0 });
   const [timedOut, setTimedOut] = useState(false);
@@ -122,6 +126,7 @@ export function useChat() {
       setTopic({ revision: 0, topicIndex: data.topicOffset });
       onTyping(false);
       setMessages([]);
+      setReactions([]);
       setGame({ phase: "idle", revision: 0 });
       changeStatus("chatting");
     }
@@ -158,6 +163,14 @@ export function useChat() {
       setTyping(active);
       if (active) timeout = window.setTimeout(() => setTyping(false), 3000);
     }
+    // 보낸 사람마다 마지막 반응 하나만 잠시 보여 준다.
+    let reactionId = 0;
+    function onReaction(reaction: Reaction) {
+      if (statusRef.current !== "chatting") return;
+      const id = ++reactionId;
+      setReactions(prev => [...prev.filter(r => r.sender !== reaction.sender), { ...reaction, id }]);
+      window.setTimeout(() => setReactions(prev => prev.filter(r => r.id !== id)), REACTION_MS);
+    }
     function onTopic(topic: Topic) {
       if (statusRef.current === "chatting") {
         setTopic(topic);
@@ -166,6 +179,7 @@ export function useChat() {
 
     socket.on("game_state", onGame);
     socket.on("typing", onTyping);
+    socket.on("reaction", onReaction);
     socket.on("topic_changed", onTopic);
     socket.on("connect", onConnect);
     socket.on("connect_error", retryQueue);
@@ -187,6 +201,7 @@ export function useChat() {
       window.clearTimeout(timeout);
       socket.off("game_state", onGame);
       socket.off("typing", onTyping);
+      socket.off("reaction", onReaction);
       socket.off("topic_changed", onTopic);
       socket.off("connect", onConnect);
       socket.off("connect_error", retryQueue);
@@ -264,6 +279,10 @@ export function useChat() {
     timedOut,
     typing,
     topic,
+    reactions,
+    react: (index: number) => {
+      if (statusRef.current === "chatting") socket.volatile.emit("reaction", index);
+    },
     changeTopic: () => socket.emit("change_topic", { revision: topic.revision }),
     signalTyping: (active: boolean) => socket.volatile.emit("typing", active),
     start,
