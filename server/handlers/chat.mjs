@@ -1,7 +1,10 @@
 import { USER_STATUS } from "../state.mjs";
 import { closeRoom } from "../services/rooms.mjs";
+import catalog from "../catalog.json" with { type: "json" };
 
 const MAX_MESSAGE_LENGTH = 500;
+// 클라이언트는 1초 동안 버튼을 막는다. 전송 지연으로 간격이 줄 수 있어 조금 짧게 잡는다.
+const REACTION_COOLDOWN = 700;
 
 export function registerChatHandlers(socket, context) {
   const { io, state, store } = context;
@@ -21,6 +24,19 @@ export function registerChatHandlers(socket, context) {
     if (!room) return;
     const player = room.participants.findIndex(member => member.socketId === socket.id);
     room.game.update(player, request);
+  });
+
+  // 게임 중 짧은 반응. 정해진 목록의 번호만 받고 대화로 저장하지 않는다.
+  let lastReaction = -Infinity;
+  socket.on("reaction", index => {
+    if (!Number.isInteger(index) || index < 0 || index >= catalog.reactions.length) return;
+    const now = Date.now();
+    const room = currentRoom(now);
+    if (!room || !["play", "over"].includes(room.game.view(0).phase)) return;
+    if (now - lastReaction < REACTION_COOLDOWN) return;
+    lastReaction = now;
+    socket.emit("reaction", { sender: "me", index });
+    socket.to(room.id).emit("reaction", { sender: "partner", index });
   });
 
   socket.on("change_topic", request => {

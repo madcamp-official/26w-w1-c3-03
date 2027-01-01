@@ -135,9 +135,22 @@ function draw(data) {
   put("warning", warning);
   el("warning").hidden = !warning;
   if (view === "members") return drawMembers(data);
+  if (view === "health") {
+    const mib = bytes => (bytes / 1048576).toFixed(1) + " MiB";
+    put("healthMode", data.draining ? "배포 준비 중" : "서버 응답 정상");
+    put("healthStats", "가동 " + duration(data.uptime * 1000) + " · 메모리 " + mib(data.rss)
+      + " · DB 조회 정상 · DB 크기 " + mib(data.dbBytes));
+    put("healthProxy", "현재 요청의 로그인 제한 기준 · " + (data.forwarded ? "프록시가 전달한 접속 IP" : "직접 연결 IP"));
+    put("healthPending", data.unsaved ? "DB에 저장하지 못한 오류 " + data.unsaved + "건은 메모리에 보관 중입니다." : "");
+    el("failures").replaceChildren(...data.failures.map(e => row(kst(e.created_at),
+      e.area === "db" ? "데이터베이스" : "서버", e.operation, e.code)));
+    el("noFailures").hidden = data.failures.length > 0;
+    return;
+  }
   if (view === "errors") {
     const names = { script:"JS 로드 실패", style:"CSS 로드 실패", startup:"앱 시작 실패", timeout:"첫 화면 지연",
-      runtime:"스크립트 실행", render:"화면 렌더링", promise:"비동기 처리", session:"로그인 상태 조회", album:"도감 동기화" };
+      runtime:"스크립트 실행", render:"화면 렌더링", promise:"비동기 처리", session:"로그인 상태 조회", album:"도감 동기화",
+      achievement:"업적 저장", account:"계정 요청", queue:"매칭 등록 지연" };
     const counts = data.errorCounts.map(({kind,n}) => names[kind] + " " + number(n) + "건");
     put("errorCounts", "최근 24시간 · " + (counts.join(" · ") || "0건"));
     el("errorRows").replaceChildren(...data.errors.map(e => row(
@@ -162,6 +175,8 @@ function draw(data) {
   drawReport(data);
 }
 function clearPrivate() {
+  for (const id of ["healthMode","healthStats","healthProxy","healthPending","failures"]) put(id, "");
+  el("noFailures").hidden = true;
   el("errorRows").replaceChildren();
   put("errorCounts", "");
   el("noErrors").hidden = true;
@@ -184,6 +199,8 @@ async function load() {
   clearTimeout(timer);
   request?.abort();
   const task = request = new AbortController();
+  let timedOut = false;
+  const timeout = setTimeout(() => { timedOut = true; task.abort(); }, 12000);
   const params = new URLSearchParams({view});
   if (view === "members") {
     params.set("page", page);
@@ -191,7 +208,7 @@ async function load() {
   } else if (view === "overview") params.set("days", el("days").value);
   try {
     const response = await fetch("/api/auth/admin/dashboard?" + params, {
-      signal: typeof AbortSignal.any === "function" ? AbortSignal.any([task.signal, AbortSignal.timeout(12000)]) : task.signal,
+      signal: task.signal,
       cache:"no-store",
     });
     if ([401,403].includes(response.status)) return exit();
@@ -202,11 +219,11 @@ async function load() {
     el("status").className = "live";
     put("status", kst(data.now) + ":" + String(new Date(data.now).getSeconds()).padStart(2,"0") + " 기준 · 한국 시간");
   } catch {
-    if (task.signal.aborted) return;
+    if (task !== request || (task.signal.aborted && !timedOut)) return;
     clearPrivate();
     el("status").className = "error";
-    put("status", "조회하지 못했습니다. 새로고침해 주세요.");
-  }
+    put("status", timedOut ? "서버 응답이 지연됩니다. 다시 시도해 주세요." : "조회 실패 · 서버와 DB 상태를 확인해 주세요.");
+  } finally { clearTimeout(timeout); }
   schedule();
 }
 for (const tab of tabs) tab.onclick = () => {
@@ -236,13 +253,21 @@ el("query").oninput = () => {
   timer = setTimeout(load, 250);
 };
 async function post(action, body) {
-  const response = await fetch("/api/auth/" + action, {
-    method:"POST", headers:{"Content-Type":"application/json","X-Flow-Admin":"1"}, body:JSON.stringify(body),
-  });
-  if (response.status === 401) return exit();
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error);
-  return result;
+  const task = new AbortController();
+  const timeout = setTimeout(() => task.abort(), 10000);
+  try {
+    const response = await fetch("/api/auth/" + action, {
+      method:"POST", headers:{"Content-Type":"application/json","X-Flow-Admin":"1"},
+      body:JSON.stringify(body), signal:task.signal,
+    });
+    if (response.status === 401) return exit();
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error);
+    return result;
+  } catch (error) {
+    if (task.signal.aborted) throw new Error("응답이 지연됩니다. 처리 결과를 확인해 주세요.");
+    throw error;
+  } finally { clearTimeout(timeout); }
 }
 el("logout").onclick = async () => {
   try {

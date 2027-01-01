@@ -33,7 +33,9 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 
 `npm start`와 `npm run dev`는 기본적으로 같은 SQLite 파일(`server/data/campfire.sqlite`)에 계정과 세션을 저장한다. 서버를 재시작해도 계정과 만료 전 세션이 유지된다. 개발용 DB를 분리하려면 `DB_PATH` 환경 변수로 다른 파일을 지정한다. 모의 서버는 채팅 기록을 저장하지 않는다.
 
-운영 환경에서는 HTTPS를 사용하고 TLS 종료 프록시에서 `X-Forwarded-Proto`를 설정한다. 요청 제한은 서버에 직접 연결한 IP를 기준으로 하므로 프록시 뒤에서는 여러 사용자가 한도를 공유한다.
+운영 환경에서는 HTTPS를 사용하고 TLS 종료 프록시에서 `X-Forwarded-Proto`를 설정한다. 로그인·가입·관리자 비밀번호 변경은 IP당 1분에 최대 30회, 서버 전체에서 동시 4건까지 처리한다. 신뢰하는 프록시(기본 127.0.0.1, ::1, 환경 변수 TRUSTED_PROXY_IPS에 쉼표로 구분한 IP를 지정하면 대체, 빈 값으로 비활성화)는 X-Forwarded-For 맨 오른쪽에 실제 접속 주소를 추가하거나 덮어써야 한다. 그 외 연결과 헤더 누락 시 직접 연결 IP를 사용한다.
+
+`GET /healthz`는 계정 테이블 조회가 가능하면 200, 불가능하면 503을 반환한다. 공개 응답에는 ok만 포함한다.
 
 ## 관리자 페이지
 
@@ -54,6 +56,7 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 | GET /dashboard?view=overview&days=7 | 최근 7·14·30일 한국 시간 기준 일별 통계, 시간대별 매칭과 게임별 현재 방 수 |
 | GET /dashboard?view=members | 회원별 가입일, 최근 로그인, 유효 세션 수. q, page, filter(all/admin/member/active), sort(name/recent/joined/sessions) 지원 |
 | GET /dashboard?view=security | 최근 50건의 관리자 작업 기록 |
+| GET /dashboard?view=health | 가동 시간, 메모리, DB 크기, 프록시 적용 여부, 서버·DB 오류 최근 100건. DB 쓰기 실패 시 최대 100건을 메모리에 보관하고 상태 조회 시 저장을 재시도한다. 재시작 시 미저장 내역은 사라진다. |
 | GET /dashboard?view=errors | 최근 24시간 유형별 집계 및 최근 7일 중 최신 100건의 브라우저 오류 |
 | POST /revoke | username에 해당하는 일반 회원의 모든 세션 종료. 관리자 대상은 거부하며 익명 채팅은 유지 |
 | POST /password | current 확인 후 본인의 비밀번호를 next(12~128자)로 변경하고 모든 세션 종료 |
@@ -83,6 +86,10 @@ POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·
 `game_state`의 두 번째 인자는 두 참가자에게 공통으로 전달하는 남은 채팅 시간(ms)이다. 초대 중 `invitePaused`가 참이면 최대 10초 동안 시계를 멈춘다. 그 뒤 초대는 유지하고 시계만 재개한다. 거절·취소 시 즉시 재개한다. 서버는 `play` 진입 시 방 만료 예약을 해제하고, `over` 진입 시 남아 있던 시간만큼 다시 예약한다. 게임판을 접거나 메시지를 보내도 타이머 상태는 변하지 않는다.
 
 텔레파시에서 둘 다 답하면 `next`는 각자의 준비 표시다. `ready`, `partnerReady`와 자동 진행까지 남은 `advanceInMs`를 전달한다. 둘 다 준비하면 공개 후 최소 2초가 지난 시점에, 준비하지 않으면 공개 후 8초에 다음 문제나 최종 결과로 넘어간다.
+
+### 빠른 반응
+
+클라이언트는 `reaction`에 `server/catalog.json`의 `reactions` 배열 번호(0부터 시작하는 정수)를 보낸다. 게임이 `play` 또는 `over`일 때만 받으며, 서버는 두 참가자에게 `reaction`으로 `{ sender: "me" 또는 "partner", index }`를 한 번씩 보낸다. 잘못된 번호와 0.7초 안에 다시 보낸 반응은 무시한다. 게임 버전과 채팅 시간에는 영향을 주지 않고, 메시지로 취급하지 않으므로 DB에 저장하지 않는다.
 
 ## 연결 정보
 

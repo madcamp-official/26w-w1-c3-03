@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { requestJson } from "./request";
 import catalog from "../../server/catalog.json";
 import { useAchievements } from "./achievements";
 
@@ -6,21 +7,6 @@ type Entry = { first: number; count: number; unread: boolean };
 type Album = Array<Entry | null>;
 const key = "catline.album.v1";
 const empty = (): Album => catalog.cats.map(() => null);
-
-async function loadJson(path: string, options?: RequestInit) {
-  const controller = new AbortController();
-  const timeout = window.setTimeout(() => controller.abort(), 8000);
-  try {
-    const response = await fetch(path, { ...options, signal: controller.signal });
-    if (!response.ok) throw new Error("Request failed");
-    return await response.json();
-  } catch (error) {
-    window.flowBoot?.report(path === "/api/auth/me" ? "session" : "album");
-    throw error;
-  } finally {
-    window.clearTimeout(timeout);
-  }
-}
 
 function loadGuest(): Album {
   try {
@@ -40,11 +26,11 @@ function clearGuest() {
 
 async function requestAlbum(owner: string, change: { action: "load"; guest: Album } |
   { action: "meet" | "read"; cat: number }): Promise<Album> {
-  const response = await loadJson("/api/auth/album", {
+  const { data } = await requestJson("/api/auth/album", "album", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ owner, ...change }), keepalive: true,
   });
-  return response.entries;
+  return data.entries;
 }
 
 export function useAlbum(matched: boolean, pair: number) {
@@ -66,21 +52,19 @@ export function useAlbum(matched: boolean, pair: number) {
     setBusy(true);
     try {
       await pending.current;
-      const session = await loadJson("/api/auth/me");
+      const { data: session } = await requestJson("/api/auth/me", "session");
       if (current !== revision.current) return;
       setUsername(session.username);
       setAdmin(session.isAdmin === true);
       if (session.username) {
-        const [saved] = await Promise.all([
-          requestAlbum(session.username, { action: "load", guest: guest.current }),
-          sync(session.username),
-        ]);
+        void sync(session.username);
+        const saved = await requestAlbum(session.username, { action: "load", guest: guest.current });
         if (current !== revision.current) return;
         guest.current = empty();
         clearGuest();
         setEntries(saved);
       } else {
-        await sync(null);
+        void sync(null);
         setEntries(guest.current);
       }
       setError("");
@@ -135,7 +119,7 @@ export function useAlbum(matched: boolean, pair: number) {
     setBusy(true);
     try {
       await Promise.all([pending.current, flush()]);
-      const response = await fetch("/api/auth/logout", {
+      const response = await requestJson("/api/auth/logout", "account", {
         method: "POST", headers: { "Content-Type": "application/json" },
       });
       if (!response.ok) throw new Error();

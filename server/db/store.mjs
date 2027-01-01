@@ -13,7 +13,7 @@ function reportError(logger, operation, error) {
   logger.error(`[db] ${operation} failed (${code})`);
 }
 
-export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = console } = {}) {
+export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = console, onFailure = () => {} } = {}) {
   let database = null;
   let statements;
   let closed = false;
@@ -37,6 +37,7 @@ export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = conso
   } catch (error) {
     database?.close();
     database = null;
+    onFailure("db", "open", error);
     reportError(logger, "open", error);
   }
 
@@ -45,6 +46,7 @@ export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = conso
     try {
       return action();
     } catch (error) {
+      onFailure("db", operation, error);
       reportError(logger, operation, error);
       return null;
     }

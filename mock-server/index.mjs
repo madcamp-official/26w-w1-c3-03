@@ -8,6 +8,7 @@ import { assignClientIdentity } from "../server/identity.mjs";
 import { createChatStore } from "../server/db/store.mjs";
 import { createGameSession } from "../server/gameSession.mjs";
 
+import catalog from "../server/catalog.json" with { type: "json" };
 import { createConversation, names } from "../server/conversation.mjs";
 import { createChatClock } from "../server/chatClock.mjs";
 
@@ -110,6 +111,15 @@ io.on("connection", (socket) => {
       const at = board?.findIndex(cell => !cell);
       play(1, { revision, action: phase === "invite" ? "accept" : "move", at });
     }, REPLY_DELAY);
+  });
+
+  socket.on("reaction", index => {
+    if (state !== "chatting" || !["play", "over"].includes(game.view(0).phase)) return;
+    if (!Number.isInteger(index) || index < 0 || index >= catalog.reactions.length) return;
+    socket.emit("reaction", { sender: "me", index });
+    later(() => socket.emit("reaction", {
+      sender: "partner", index: Math.floor(Math.random() * catalog.reactions.length),
+    }), REPLY_DELAY);
   });
 
   socket.on("change_topic", request => {

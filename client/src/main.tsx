@@ -5,7 +5,7 @@ import { preloadAfterHome } from "./preload";
 
 declare global {
   interface Window {
-    flowBoot?: { mounted(): void; fatal(): void; report(kind: "session" | "album"): void };
+    flowBoot?: { mounted(): void; fatal(): void; report(kind: "session" | "album" | "achievement" | "account" | "queue"): void };
   }
 }
 

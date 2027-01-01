@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import catalog from "../catalog.json" with { type: "json" };
+import { createBalance } from "../balance.mjs";
 import { createGame } from "../game.mjs";
 import { createChatClock } from "../chatClock.mjs";
 import { startServer, connectClient, dispatch, flushClients, matchPair, recordEvents } from "./helpers.mjs";
@@ -183,6 +185,25 @@ test("텔레파시 게임은 둘 다 고른 뒤에만 공개하고 다섯 문제
   assert.ok(act(1, "move", 0));
 });
 
+test("텔레파시 게임은 문제를 다시 채워도 한 게임에 같은 문제를 내지 않는다", () => {
+  // 무작위로 뽑으므로 여러 방에서 반복해 확인한다.
+  for (let room = 0; room < 200; room++) {
+    const balance = createBalance();
+    balance.start(); // 한 문제만 보고 그만두면 이후 게임 도중에 문제가 바닥난다.
+    for (let count = 0; count < 30; count++) {
+      let game = balance.start();
+      const seen = new Set();
+      while (game.phase !== "over") {
+        seen.add(game.options.join());
+        balance.pick(game, 0, 0);
+        balance.pick(game, 1, 0);
+        game = balance.next(game);
+      }
+      assert.equal(seen.size, 5);
+    }
+  }
+});
+
 test("텔레파시 게임 중에는 채팅 시계가 멈추고 그만두면 다시 흐른다", { timeout: 10000 }, async t => {
   const app = await startServer(t);
   const [a, b] = await Promise.all([connectClient(t, app.url), connectClient(t, app.url)]);
@@ -205,4 +226,44 @@ test("텔레파시 게임 중에는 채팅 시계가 멈추고 그만두면 다�
   assert.equal(states.at(-1).answered, 0);
   assert.deepEqual(states.at(-1).review, []);
   assert.equal("winner" in states.at(-1), false);
+});
+
+test("반응은 게임 중과 결과 화면에서만 양쪽에 한 번씩 전달하고 저장하지 않는다", { timeout: 10000 }, async t => {
+  const app = await startServer(t);
+  const [a, b] = await Promise.all([connectClient(t, app.url), connectClient(t, app.url)]);
+  await matchPair(app, a, b);
+  const mine = recordEvents(a, "reaction");
+  const theirs = recordEvents(b, "reaction");
+  const messages = recordEvents(b, "new_message");
+  const states = recordEvents(b, "game_state");
+  const send = (client, revision, action, at) =>
+    dispatch(app, client, "game_action", { revision, action, kind: "tic", at });
+
+  await dispatch(app, a, "reaction", 0); // 게임 전
+  await send(a, 0, "invite");
+  await dispatch(app, a, "reaction", 0); // 초대 중
+  await send(b, 1, "accept");
+  for (const index of [-1, catalog.reactions.length, 1.5, "0", null, undefined, {}]) {
+    await dispatch(app, a, "reaction", index);
+  }
+  await flushClients(app, a, b);
+  assert.deepEqual([mine, theirs], [[], []]);
+
+  await dispatch(app, a, "reaction", 2);
+  await dispatch(app, a, "reaction", 3); // 연달아 보낸 반응은 무시한다.
+  await flushClients(app, a, b);
+  assert.deepEqual(mine, [{ sender: "me", index: 2 }]);
+  assert.deepEqual(theirs, [{ sender: "partner", index: 2 }]);
+
+  // 반응은 게임 버전을 올리지 않으므로 같은 버전으로 보낸 수를 받는다.
+  await send(a, 2, "move", 0);
+  await send(b, 3, "resign");
+  await dispatch(app, b, "reaction", catalog.reactions.length - 1);
+  await flushClients(app, a, b);
+  assert.equal(states.at(-1).phase, "over");
+  assert.equal(states.at(-1).board[0], 1);
+  assert.deepEqual(mine.at(-1), { sender: "partner", index: catalog.reactions.length - 1 });
+  assert.deepEqual(theirs.at(-1), { sender: "me", index: catalog.reactions.length - 1 });
+  assert.deepEqual(messages, []);
+  assert.equal(app.store.database.prepare("SELECT COUNT(*) AS n FROM messages").get().n, 0);
 });

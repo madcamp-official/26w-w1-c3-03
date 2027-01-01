@@ -1,4 +1,4 @@
-const types = new Set(["script", "style", "startup", "timeout", "runtime", "render", "promise", "session", "album"]);
+const types = new Set(["script", "style", "startup", "timeout", "runtime", "render", "promise", "session", "album", "achievement", "account", "queue"]);
 const fields = new Set(["kind", "retry", "build", "line", "column"]);
 const position = value => Number.isInteger(value) && value >= 0 && value <= 10000000;
 
@@ -15,7 +15,7 @@ function browserFamily(agent) {
 }
 
 // 브라우저가 보낸 비인증 진단 자료다. 메시지, 스택, 사용자 식별자, 전체 URL은 수집하지 않는다.
-export function createErrorCollector(db) {
+export function createErrorCollector(db, record = () => {}) {
   let reset = 0, count = 0;
   return async function collect(req, res) {
     const end = status => res.writeHead(status, { "Cache-Control":"no-store" }).end();
@@ -48,6 +48,9 @@ export function createErrorCollector(db) {
         VALUES(?,?,?,?,?,?,?)`).run(Date.now(), value.kind, Number(value.retry), value.build,
           browserFamily(req.headers["user-agent"] ?? ""), value.line, value.column);
       return end(204);
-    } catch { return end(503); }
+    } catch (error) {
+      record("db", "client_errors", error);
+      return end(503);
+    }
   };
 }

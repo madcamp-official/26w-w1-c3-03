@@ -19,6 +19,9 @@ export type ChatScreenProps = {
   onHome: () => void;
 };
 
+// index는 server/catalog.json의 reactions 순서다.
+export type Reaction = { sender: "me" | "partner"; index: number };
+
 export type Topic = { revision: number; topicIndex?: number };
 
 export type MatchInfo = {
@@ -54,6 +57,7 @@ export type BalanceGame = {
 
 export type ClientToServerEvents = {
   game_action: (request: GameAction & { revision: number }) => void;
+  reaction: (index: number) => void;
   change_topic: (request: { revision: number }) => void;
   typing: (active: boolean) => void;
   join_queue: (preference?: { cat: number }) => void;
@@ -64,6 +68,7 @@ export type ClientToServerEvents = {
 
 export type ServerToClientEvents = {
   game_state: (game: Game, remainingMs: number) => void;
+  reaction: (reaction: Reaction) => void;
   topic_changed: (topic: Topic) => void;
   typing: (active: boolean) => void;
   waiting: () => void;

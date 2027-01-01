@@ -6,12 +6,15 @@ import {
   type Game,
   type GameAction,
   type Message,
+  type Reaction,
   type Status,
   type Topic,
 } from "./types";
 
 import catalog from "../../server/catalog.json";
 const CHAT_DURATION = catalog.chatSeconds * 1000;
+
+const REACTION_MS = 2800;
 
 const initialTopic: Topic = { revision: 0, topicIndex: 0 };
 
@@ -23,6 +26,7 @@ export function useChat() {
   const [game, setGame] = useState<Game>({ phase: "idle", revision: 0 });
   const [topic, setTopic] = useState(initialTopic);
   const [typing, setTyping] = useState(false);
+  const [reactions, setReactions] = useState<(Reaction & { id: number })[]>([]);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [clock, setClock] = useState({ remainingMs: CHAT_DURATION, runningSince: 0 });
   const [timedOut, setTimedOut] = useState(false);
@@ -40,11 +44,35 @@ export function useChat() {
   const preference = useRef(0);
   const joiningRef = useRef(false); // 시작을 누른 뒤 waiting을 받을 때까지 true
   const retryTimer = useRef<number | undefined>(undefined);
-  const retryUntil = useRef(0);
+  const deadline = useRef<number | undefined>(undefined);
+
+  function beginRetryWindow() {
+    if (deadline.current !== undefined) return;
+    deadline.current = window.setTimeout(() => {
+      if (!joiningRef.current) return;
+      stopRetry();
+      changeJoining(false);
+      changeStatus("home");
+      socket.disconnect();
+      window.flowBoot?.report("queue");
+      setNotice("서버에 연결하지 못했어요. 다시 시도해 주세요.");
+    }, 30000);
+  }
+
+  function requestQueue() {
+    if (!joiningRef.current || !socket.connected) return;
+    window.clearTimeout(retryTimer.current);
+    // Leave the old socket's queue before reconnecting. A confirmed wait has no time limit.
+    retryTimer.current = window.setTimeout(() => {
+      if (joiningRef.current && socket.connected) socket.disconnect();
+    }, 5000);
+    socket.emit("join_queue", { cat: preference.current });
+  }
 
   function stopRetry() {
     window.clearTimeout(retryTimer.current);
-    retryUntil.current = 0;
+    window.clearTimeout(deadline.current);
+    deadline.current = undefined;
   }
 
   function syncClock(remainingMs: number, runningSince: number) {
@@ -70,21 +98,14 @@ export function useChat() {
 
   useEffect(() => {
     function onConnect() {
-      if (joiningRef.current) socket.emit("join_queue", { cat: preference.current });
+      requestQueue();
     }
 
     function retryQueue() {
       if (!joiningRef.current && statusRef.current !== "waiting") return;
       changeJoining(true);
       window.clearTimeout(retryTimer.current);
-      retryUntil.current ||= Date.now() + 30000;
-      if (Date.now() >= retryUntil.current) {
-        stopRetry();
-        changeJoining(false);
-        changeStatus("home");
-        setNotice("서버에 연결하지 못했어요. 다시 시도해 주세요.");
-        return;
-      }
+      beginRetryWindow();
       retryTimer.current = window.setTimeout(() => {
         if (joiningRef.current) socket.connect();
       }, 1500);
@@ -111,7 +132,7 @@ export function useChat() {
         // 취소와 매칭이 겹친 경우: 화면은 그대로 두고 방에서 나간다.
         socket.emit("leave_room");
         // 그 사이 다시 시작을 눌렀다면, 방에 있어서 무시된 요청을 다시 보낸다.
-        if (joiningRef.current) socket.emit("join_queue", { cat: preference.current });
+        requestQueue();
         return;
       }
       // 휴대폰 시계가 서버와 다르면 대화가 일찍 끝날 수 있어 받은 시각부터 센다.
@@ -122,6 +143,7 @@ export function useChat() {
       setTopic({ revision: 0, topicIndex: data.topicOffset });
       onTyping(false);
       setMessages([]);
+      setReactions([]);
       setGame({ phase: "idle", revision: 0 });
       changeStatus("chatting");
     }
@@ -162,6 +184,14 @@ export function useChat() {
       setTyping(active);
       if (active) timeout = window.setTimeout(() => setTyping(false), 3000);
     }
+    // 보낸 사람마다 마지막 반응 하나만 잠시 보여 준다.
+    let reactionId = 0;
+    function onReaction(reaction: Reaction) {
+      if (statusRef.current !== "chatting") return;
+      const id = ++reactionId;
+      setReactions(prev => [...prev.filter(r => r.sender !== reaction.sender), { ...reaction, id }]);
+      window.setTimeout(() => setReactions(prev => prev.filter(r => r.id !== id)), REACTION_MS);
+    }
     function onTopic(topic: Topic) {
       if (statusRef.current === "chatting") {
         setTopic(topic);
@@ -170,6 +200,7 @@ export function useChat() {
 
     socket.on("game_state", onGame);
     socket.on("typing", onTyping);
+    socket.on("reaction", onReaction);
     socket.on("topic_changed", onTopic);
     socket.on("connect", onConnect);
     socket.on("connect_error", retryQueue);
@@ -191,6 +222,7 @@ export function useChat() {
       window.clearTimeout(timeout);
       socket.off("game_state", onGame);
       socket.off("typing", onTyping);
+      socket.off("reaction", onReaction);
       socket.off("topic_changed", onTopic);
       socket.off("connect", onConnect);
       socket.off("connect_error", retryQueue);
@@ -211,7 +243,8 @@ export function useChat() {
     preference.current = cat;
     changeJoining(true);
     setNotice("");
-    if (socket.connected) socket.emit("join_queue", { cat: preference.current });
+    beginRetryWindow();
+    if (socket.connected) requestQueue();
     else socket.connect(); // 연결되면 onConnect에서 join_queue를 보낸다.
   }
 
@@ -245,8 +278,9 @@ export function useChat() {
     setNotice("");
     // 새 상대 찾기를 누른 직후라면 대기열 등록도 취소한다.
     if (joiningRef.current) {
-      socket.emit("leave_queue");
       changeJoining(false);
+      if (socket.connected) socket.emit("leave_queue");
+      else socket.disconnect();
     }
     changeStatus("home");
   }
@@ -268,6 +302,10 @@ export function useChat() {
     timedOut,
     typing,
     topic,
+    reactions,
+    react: (index: number) => {
+      if (statusRef.current === "chatting") socket.volatile.emit("reaction", index);
+    },
     changeTopic: () => socket.emit("change_topic", { revision: topic.revision }),
     signalTyping: (active: boolean) => socket.volatile.emit("typing", active),
     start,

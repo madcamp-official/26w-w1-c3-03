@@ -136,6 +136,7 @@ td,th{padding:10px}
     <button data-view="overview" aria-pressed="true">이용 통계</button>
     <button data-view="members" aria-pressed="false">회원 관리</button>
     <button data-view="security" aria-pressed="false">계정 보안</button>
+    <button data-view="health" aria-pressed="false">서버 상태</button>
     <button data-view="errors" aria-pressed="false">브라우저 오류</button>
   </div>
   <div id="overview" class="grid">
@@ -189,6 +190,18 @@ td,th{padding:10px}
     <p id="empty" hidden>조건에 맞는 회원이 없습니다.</p>
     <nav><button id="prev" disabled>이전</button><span id="page"></span><button id="next" disabled>다음</button></nav>
     <p>가입일과 최근 로그인 시각은 기록이 없으면 — 로 표시합니다. 유효 세션은 만료되지 않은 로그인 수로, 현재 접속자 수와 다를 수 있습니다.</p>
+  </section>
+  <section id="health" hidden>
+    <div class="flex"><h2>서버 및 데이터베이스</h2><small id="healthMode"></small></div>
+    <p class="detail" id="healthStats"></p>
+    <p id="healthProxy"></p>
+    <div class="flex"><h3>서버 및 DB 오류</h3><small>최신 100건 · 한국 시간</small></div>
+    <p id="healthPending" role="status"></p>
+    <div class="tablebox"><table>
+      <thead><tr><th>발생 시각</th><th>구분</th><th>작업</th><th>오류 코드</th></tr></thead>
+      <tbody id="failures"></tbody>
+    </table></div>
+    <p id="noFailures" hidden>기록된 서버 및 DB 오류가 없습니다.</p>
   </section>
   <section id="errors" hidden>
     <div class="flex"><h2>브라우저 오류</h2><small>최근 7일 중 최신 100건 · 한국 시간</small></div>

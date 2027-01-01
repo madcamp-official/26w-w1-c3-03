@@ -26,12 +26,15 @@ test("관리자 전용 페이지, 권한 변경, 검색 및 실시간 통계", {
   let cookie = "";
   const get = path => fetch(base + path, { headers: { cookie } });
   const errors = "admin/dashboard?view=errors";
+  const health = "admin/dashboard?view=health";
+  assert.equal((await get(health)).status, 401);
   assert.equal((await get(errors)).status, 401);
   for (const path of ["admin", "admin/stats"]) assert.equal((await get(path)).status, 401);
   assert.equal((await post("signup")).status, 201);
   cookie = await login();
   assert.equal((await get(errors)).status, 403);
   for (const path of ["admin", "admin/stats"]) assert.equal((await get(path)).status, 403);
+  assert.equal((await get(health)).status, 403);
   role("grant");
   assert.equal((await get("admin")).status, 401);
   cookie = await login();
@@ -42,6 +45,16 @@ test("관리자 전용 페이지, 권한 변경, 검색 및 실시간 통계", {
   const html = await page.text();
   assert.match(html, /회원 목록/);
   assert.match(html, /브라우저 오류/);
+  assert.match(html, /서버 상태/);
+  assert.deepEqual(await (await fetch(app.url + "/healthz")).json(), {ok:true});
+  db.exec("ALTER TABLE client_errors RENAME TO unavailable");
+  assert.equal((await get(errors)).status, 503);
+  db.exec("ALTER TABLE unavailable RENAME TO client_errors");
+  const status = await (await get(health)).json();
+  assert.ok(status.dbBytes > 0 && status.rss > 0);
+  assert.equal(status.failures[0].operation, "admin/dashboard");
+  assert.equal(status.failures[0].area, "db");
+  assert.doesNotMatch(JSON.stringify(status.failures), /client_errors|owner|SELECT/i);
   const incident = {kind:"script", retry:true, build:"abcdEF12", line:0, column:0};
   const submit = event => fetch(app.url + "/api/client-errors", {
     method:"POST", headers:{"Content-Type":"application/json","User-Agent":"private-data Chrome/123.1"},
