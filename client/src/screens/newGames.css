@@ -63,6 +63,58 @@
   }
 }
 
+/* 상대 맞추기 */
+.profile-game > p { margin: 0; font: 17px/1.35 var(--ui); word-break: keep-all; }
+.profile-game .profile-consent { padding: 7px 12px; border-radius: 14px; background: #f2f5df; font: 500 13px/1.45 var(--text); }
+.profile-fields { width: 100%; display: grid; gap: clamp(5px,1cqh,10px); }
+.profile-fields > div { display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: center; gap: 8px; }
+.profile-fields b { text-align: left; font-size: 16px; }
+.profile-field { width: 100%; display: flex; align-items: center; gap: 8px; font: 17px var(--ui); white-space: nowrap; }
+.profile-field > span { flex: 1; display: flex; }
+.profile-field button, .profile-field input {
+  flex: 1; min-width: 0; height: clamp(38px,5.6cqh,48px); padding: 0 12px;
+  border: 2px solid var(--ink); border-radius: 14px; background: white; color: inherit;
+  font: 19px var(--ui); text-align: center; touch-action: manipulation;
+}
+.profile-field button[aria-pressed="true"] { background: var(--green); }
+.profile-field :disabled { opacity: .55; }
+.profile-field.mbti { gap: 6px; }
+.profile-field.mbti button { padding: 0; }
+.profile-field.mbti button:first-child { border-radius: 12px 0 0 12px; }
+.profile-field.mbti button:last-child { border-radius: 0 12px 12px 0; border-left: 0; }
+.profile-scores { width: 100%; table-layout: fixed; border-collapse: collapse; font: 15px/1.5 var(--ui); }
+.profile-scores th { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.profile-scores thead th { color: var(--muted); font-size: 13px; }
+.profile-scores tbody tr { border-top: 1px solid #dedccd; }
+.profile-scores [data-correct="true"] { color: #2f6b2c; }
+.profile-scores [data-correct="false"] { color: #b3431a; }
+.profile-game .profile-last { padding: 2px 12px; border-radius: 12px; background: #ffe0cc; font-size: 15px; overflow-wrap: anywhere; }
+.profile-game .profile-last[data-correct="true"] { background: var(--green); }
+.profile-game.over { justify-content: space-evenly; }
+.profile-game.over .profile-scores { font-size: 18px; }
+/* 대화로 힌트를 얻는 게임이라 퀴즈 중에는 문제를 작게, 채팅을 크게 둔다. */
+.profile-game.quiz { flex: 0 1 auto; gap: 7px; }
+.profile-game.quiz h2 { font-size: clamp(20px,3.2cqh,26px); word-break: keep-all; }
+.profile-game.quiz .pen { font-size: 14px; }
+.gaming:not(.expanded):has(.profile-game.quiz) .log { flex: 1 1 0; min-height: 74px; }
+@container (height < 600px) {
+  .profile-game .profile-consent { padding-block: 4px; font-size: 12px; line-height: 1.35; }
+  .profile-fields { gap: 4px; }
+  .profile-field button, .profile-field input { height: 34px; }
+}
+/* 키보드만 열려 있어도 질문과 답이 버튼에 가리지 않게 점수 표를 접는다. */
+@container (height < 480px) { .profile-game.quiz > :is(.pen, .profile-scores) { display: none; } }
+@container (height < 550px) {
+  .gaming:has(textarea:focus) .profile-game.quiz > :is(.pen, .profile-scores, .profile-field, .game-actions) { display: none; }
+  .gaming:has(textarea:focus) .profile-game .guess-resume {
+    display: block; width: 100%; height: 38px; background: var(--ink); color: var(--paper); font-size: 14px;
+  }
+  /* 이름을 쓰는 동안 메시지 입력창과 헷갈리지 않게 한다. */
+  .gaming:has(.profile-game input:focus) > :is(form, .chat-handle, .reaction-anchor) { display: none; }
+  .gaming:has(.profile-game.setup input:focus) > .log { display: none; }
+  .gaming:has(.profile-game input:focus) .profile-consent { display: none; }
+}
+
 /* 게임이 다섯 개부터는 두 줄로 놓는다. */
 .game-preview.baseball { display: grid; grid-template: none; background: white; }
 .game-preview.word { display: grid; grid-template: repeat(2, 1fr) / repeat(2, 1fr); gap: 3px; padding: 5px; background: white; }
@@ -80,6 +132,16 @@
 }
 .game-choices:has(> :nth-child(5)) b { font-size: clamp(17px,2.7cqh,22px); }
 .game-choices:has(> :nth-child(6)) .game-preview { width: clamp(34px,5cqh,60px); }
+/* 일곱 개부터는 그림을 글 옆에 두어 네 줄이 한 화면에 들어가게 한다. */
+.game-choices:has(> :nth-child(7)) { gap: 8px; }
+.game-choices:has(> :nth-child(7)) button { flex-direction: row; gap: 8px; padding: clamp(4px,.9cqh,12px) 8px; text-align: left; line-height: 1.25; }
+.game-choices:has(> :nth-child(7)) .game-preview { width: clamp(34px,5cqh,44px); border-radius: 11px; }
+.game-choices:has(> :nth-child(7)) :is(.tic, .balance) { padding: 4px; font-size: 16px; }
+.game-choices:has(> :nth-child(7)) .baseball { font-size: 12px; }
+.game-choices:has(> :nth-child(7)) b { font-size: clamp(15px,4.4cqw,18px); line-height: 1.3; white-space: nowrap; }
+.game-preview.profile { display: grid; grid-template: none; background: white; }
+.game-choices .game-preview.profile { font-size: clamp(18px,3cqh,26px); }
+.game-choices button:nth-child(7) { background: #c9def5; }
 .game-choices button:nth-child(5) { background: var(--green); }
 .game-choices button:nth-child(6) { background: var(--orange); }
 @container (height < 840px) { .game-panel.lobby:has(.game-choices > :nth-child(5)) .pair { display: none; } }

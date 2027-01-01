@@ -23,18 +23,21 @@ export function createGameSession(clock, emit, games) {
     }
     clearTimeout(timer);
     turnUntil = 0;
-    if (game.timeout()) {
-      const state = game.view(0);
+    if (!game.timeout()) return;
+    // 텔레파시 게임과 상대 맞추기는 시간이 지나도 게임이 이어진다.
+    const state = game.view(0);
+    if (state.phase === "play") {
       if (state.kind === "balance") startReview(state.revision);
-      publish(Date.now());
+      else startTurn(state);
     }
+    publish(Date.now());
   }
 
-  function startTurn(kind, opening) {
+  function startTurn({ kind, stage }, opening) {
     const preparation = opening && kind === "gomoku" ? 3000 : 0;
     const now = Date.now();
     readyAt = now + preparation;
-    const duration = catalog.turnSeconds[kind] * 1000 + preparation;
+    const duration = catalog.turnSeconds[stage === "setup" ? "profileSetup" : kind] * 1000 + preparation;
     turnUntil = now + duration;
     timer = setTimeout(expireTurn, duration);
   }
@@ -44,7 +47,7 @@ export function createGameSession(clock, emit, games) {
     timer = setTimeout(() => {
       if (!game.update(0, { action: "next", revision })) return;
       advanceAt = 0;
-      if (game.view(0).phase === "play") startTurn("balance");
+      if (game.view(0).phase === "play") startTurn({ kind: "balance" });
       publish(Date.now());
     }, AUTO_NEXT);
   }
@@ -102,7 +105,7 @@ export function createGameSession(clock, emit, games) {
     } else if (sameTurn) {
       timer = setTimeout(expireTurn, turnUntil - now);
     } else if (state.phase === "play" && catalog.turnSeconds[state.kind]) {
-      startTurn(state.kind, request.action === "accept");
+      startTurn(state, request.action === "accept");
     } else if (state.phase === "invite") {
       inviteUntil = now + INVITE_PAUSE;
       timer = setTimeout(resumeInvite, INVITE_PAUSE);
