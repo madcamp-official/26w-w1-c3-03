@@ -1,0 +1,45 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Flowcat DynamoDB storage. Deploy in ap-southeast-2. Application adapter is implemented separately.",
+  "Parameters": {
+    "Environment": {
+      "Type": "String",
+      "Default": "dev",
+      "AllowedValues": ["dev", "prod"],
+      "Description": "Use separate tables for development and production."
+    }
+  },
+  "Resources": {
+    "FlowcatTable": {
+      "Type": "AWS::DynamoDB::Table",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Properties": {
+        "TableName": { "Fn::Sub": "flowcat-chat-${Environment}" },
+        "BillingMode": "PAY_PER_REQUEST",
+        "DeletionProtectionEnabled": true,
+        "AttributeDefinitions": [
+          { "AttributeName": "PK", "AttributeType": "S" },
+          { "AttributeName": "SK", "AttributeType": "S" }
+        ],
+        "KeySchema": [
+          { "AttributeName": "PK", "KeyType": "HASH" },
+          { "AttributeName": "SK", "KeyType": "RANGE" }
+        ],
+        "TimeToLiveSpecification": {
+          "AttributeName": "ttlExpiresAt",
+          "Enabled": true
+        },
+        "Tags": [
+          { "Key": "Project", "Value": "flowcat" },
+          { "Key": "Environment", "Value": { "Ref": "Environment" } }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "TableName": { "Value": { "Ref": "FlowcatTable" } },
+    "TableArn": { "Value": { "Fn::GetAtt": ["FlowcatTable", "Arn"] } },
+    "Region": { "Value": { "Ref": "AWS::Region" } }
+  }
+}

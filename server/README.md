@@ -2,6 +2,8 @@
 
 루트 README.md와 CLAUDE.md의 MVP를 기준으로 한 JavaScript + Socket.IO 서버이다. 대기열, 2인 매칭, 메시지 전달·방 종료와 SQLite 대화 저장을 구현했다. 프론트 팀원용 계약은 [API.md](./API.md), DB 설계·실행·실패 정책은 [DB.md](./DB.md)에 있다.
 
+외부 DB로는 DynamoDB를 준비하고 있다. [DYNAMODB.md](./DYNAMODB.md)에 시드니 리전의 테이블·권한·전환 설계와 생성 템플릿이 있다. 현재는 설계 단계이며 서버의 실제 저장소는 SQLite이다.
+
 ## 현재 구현 범위
 
 | 구분 | 상태 |
