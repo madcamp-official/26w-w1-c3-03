@@ -1,0 +1,11 @@
+{
+  "paw":    { "name": "새싹 핀", "slot": 0, "goal": "clicks", "target": 10 },
+  "master": { "name": "황금 왕관", "slot": 0, "goal": "wins", "target": 10 },
+  "chef":   { "name": "셰프 모자", "slot": 0, "goal": "spins", "target": 30 },
+  "first":  { "name": "동글 안경", "slot": 1, "goal": "chats", "target": 1 },
+  "social": { "name": "하트 안경", "slot": 1, "goal": "chats", "target": 5 },
+  "champ":  { "name": "별빛 안경", "slot": 1, "goal": "wins", "target": 30 },
+  "rookie": { "name": "체리 리본", "slot": 2, "goal": "wins", "target": 1 },
+  "taster": { "name": "방울 목걸이", "slot": 2, "goal": "spins", "target": 10 },
+  "talk":   { "name": "포도 목도리", "slot": 2, "goal": "chats", "target": 10 }
+}

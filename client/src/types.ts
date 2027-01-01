@@ -34,6 +34,7 @@ export type Again = {
 export type MatchInfo = {
   againId?: string;
   partnerTitle?: string;
+  partnerOutfit?: import("./closet").Piece[];
   games?: NewGameKind[]; // 두 화면이 모두 지원하는 새 게임. 없으면 기존 게임만 할 수 있다.
   startedAt: number;
   topicOffset?: number;
@@ -116,7 +117,7 @@ export type ClientToServerEvents = {
   change_topic: (request: { revision: number }) => void;
   typing: (active: boolean) => void;
   chat_again: (request: { id: string; accept: boolean }) => void;
-  join_queue: (preference?: { canRepeat?: boolean; cat: number; title?: string; sessionId?: string; games?: readonly NewGameKind[] }) => void;
+  join_queue: (preference?: { canRepeat?: boolean; cat: number; outfit?: string[]; title?: string; sessionId?: string; games?: readonly NewGameKind[] }) => void;
   leave_queue: () => void;
   send_message: (data: { text: string }) => void;
   leave_room: () => void;

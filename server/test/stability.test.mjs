@@ -103,6 +103,7 @@ test("업적 전송이 멈춰도 로그인 갱신이 완료되고 계정 응답 
   const ctx = {
     crypto, createContext(){}, useState:v => [typeof v === "function" ? v() : v, () => {}],
     useRef:current => ({current}), useCallback:f => f, useEffect(){}, catalog:{cats:[]},
+    useCloset: () => ({}),
     window, clearTimeout:window.clearTimeout, AbortController,
     fetch:async (url, opts) => {
       const action = opts.body && JSON.parse(opts.body).action;

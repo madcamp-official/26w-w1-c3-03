@@ -1,3 +1,4 @@
+import pieces from "../closet.json" with { type: "json" };
 import { publicTitle } from "../achievements.mjs";
 import { sessionOwner } from "../auth.mjs";
 import { USER_STATUS } from "../state.mjs";
@@ -22,6 +23,16 @@ export function registerQueueHandlers(socket, context) {
     socket.data.cat = preference?.cat;
     socket.data.title = publicTitle(preference?.title);
     socket.data.games = preference?.games;
+    // 칭호처럼 장식만 공유한다. 경로나 임의 문구 대신 부위마다 등록된 ID 하나만 허용한다.
+    const outfit = new Map();
+    if (Array.isArray(preference?.outfit)) {
+      for (const id of preference.outfit.slice(0, 3)) {
+        if (typeof id !== "string" || !Object.hasOwn(pieces, id)) continue;
+        const { slot } = pieces[id];
+        if (!outfit.has(slot)) outfit.set(slot, id);
+      }
+    }
+    socket.data.outfit = outfit.size ? [...outfit.values()] : undefined;
     socket.data.queuedAt = Date.now();
     state.waitingQueue.add(socket.id);
     user.status = USER_STATUS.WAITING;

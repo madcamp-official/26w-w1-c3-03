@@ -1,4 +1,5 @@
 import { TrackAchievement } from "./achievements";
+import { pieces, type Piece } from "./closet";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 
 // Figma의 조합 번호 순서. 눈을 바꿀 때 기존 동공만 주변 털색으로 덮는다.
@@ -26,8 +27,20 @@ const Cats = createContext(0);
 
 const Caller = createContext(0);
 
-export function CatProvider({ pair, caller = pair, children }: { pair: number; caller?: number; children: ReactNode }) {
-  return <Cats.Provider value={pair}><Caller.Provider value={caller}>{children}</Caller.Provider></Cats.Provider>;
+const Outfits = createContext<{ outfit?: Piece[]; partner?: Piece[] }>({});
+export function CatProvider({ pair, caller = pair, outfit, partner, children }: {
+  pair: number; caller?: number; outfit?: Piece[]; partner?: Piece[]; children: ReactNode;
+}) {
+  return <Cats.Provider value={pair}><Caller.Provider value={caller}>
+    <Outfits.Provider value={{ outfit, partner }}>{children}</Outfits.Provider>
+  </Caller.Provider></Cats.Provider>;
+}
+
+function Accessories({ other = false }: { other?: boolean }) {
+  const { outfit, partner } = useContext(Outfits);
+  return (other ? partner : outfit)?.map(id => Object.hasOwn(pieces, id) &&
+    <img key={id} className={"cat-piece s" + pieces[id].slot + (other ? " other" : "")}
+      src={"/closet/" + id + ".svg"} alt="" draggable={false} />);
 }
 
 export function CatArt({ className = "", describe = false, expression }: { className?: string; describe?: boolean; expression?: number }) {
@@ -48,6 +61,8 @@ export function CatArt({ className = "", describe = false, expression }: { class
       <img draggable={false} className={"expression eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />
       {pair === 5 && <img draggable={false} className={"expression second eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />}
     </span>}
+    <Accessories />
+    <Accessories other />
   </span>;
 }
 
@@ -151,6 +166,7 @@ export function ReceiverArt({ reaction }: { reaction?: keyof typeof doodles }) {
   return <span className="cat-art receiver" data-pair={pair + 1}>
     <img draggable={false} className="coat" src={src} alt="" />
     {reaction && <img draggable={false} key={reaction} className={`cat-ears ${reaction}`} src={src} alt="" />}
+    <Accessories other />
   </span>;
 }
 

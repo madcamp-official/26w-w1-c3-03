@@ -26,6 +26,7 @@ function client(fetch) {
     },
     fetch, AbortController, crypto, catalog:{cats:[1]}, useState, useCallback:f => f,
     useRef:current => useState({current})[0], useEffect(){}, useAchievements:() => ({sync:async () => {}}),
+    useCloset: () => ({}),
   };
   runInNewContext(code, ctx);
   return {reports, request:ctx.requestAlbum, render() { index = 0; return ctx.useAlbum(false, 0); }};

@@ -54,6 +54,7 @@ export function createRoom(firstSocket, secondSocket, context, againId) {
       topicOffset: room.conversation.topicOffset,
       myNickname: room.participants[index].nickname,
       partnerTitle: sockets[1 - index].data.title,
+      partnerOutfit: sockets[1 - index].data.outfit,
       partnerNickname: room.participants[1 - index].nickname,
       ...(games.length > 0 && { games }),
     });

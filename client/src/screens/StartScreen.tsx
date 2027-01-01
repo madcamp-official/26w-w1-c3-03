@@ -6,6 +6,7 @@ import { closeSheet, go } from "../motion";
 import { preloadLunch } from "../preload";
 import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
+import { ClosetScreen } from "./ClosetScreen";
 import { AchievementButton, AchievementScreen } from "./AchievementScreen";
 import type { useAlbum } from "../useAlbum";
 import { AlbumButton, AlbumScreen } from "./AlbumScreen";
@@ -28,7 +29,12 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "achievements">("home");
+  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "achievements" | "closet">("home");
+  const closetParent = useRef<"home" | "achievements">("home");
+  function openCloset() {
+    closetParent.current = screen === "achievements" ? "achievements" : "home";
+    setScreen("closet");
+  }
   const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
@@ -68,7 +74,8 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       onStart={onStart} onHome={() => go("back", () => setDismissed(true))} joining={joining} />;
   }
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
-  if (screen === "achievements") return <AchievementScreen album={album} home={() => setScreen("home")} />;
+  if (screen === "closet") return <ClosetScreen key={username ? "account." + username : "guest"} closet={album.closet} back={() => setScreen(closetParent.current)} />;
+  if (screen === "achievements") return <AchievementScreen album={album} home={() => setScreen("home")} openCloset={openCloset} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
     start={() => go("forward", () => { changeScreen("home"); onStart(); })} />;
@@ -85,6 +92,9 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <CatPair onPlay={played} />
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
+      <button className="closet-open" disabled={joining || busy} onClick={openCloset}>
+        <img src="/closet/master.svg" alt="" />냥이 옷장 {album.closet.fresh.length ? "· NEW" : "›"}
+      </button>
       <div className="home-links">
         <button className="lunch-open" onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>
           <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 뭐 먹지? 룰렛<span aria-hidden="true">›</span>

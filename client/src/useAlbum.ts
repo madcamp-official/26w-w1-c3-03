@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestJson } from "./request";
 import catalog from "../../server/catalog.json";
+import { useCloset } from "./closet";
 import { useAchievements } from "./achievements";
 
 type Entry = { first: number; count: number; unread: boolean };
@@ -46,6 +47,7 @@ export function useAlbum(matched: boolean, pair: number) {
     entries.map(e => e?.count ?? 0));
   const { sync, reset, flush } = achievements;
   const [username, setUsername] = useState<string | null>(null);
+  const closet = useCloset(username, achievements);
   const [isAdmin, setAdmin] = useState(false);
   const [sessionId, setSessionId] = useState<string>();
   const [busy, setBusy] = useState(true);
@@ -229,5 +231,5 @@ export function useAlbum(matched: boolean, pair: number) {
     if (entries[index]?.unread) change("read", index);
   }
   return { entries, markRead, count: entries.filter(Boolean).length, fresh: entries.findIndex(e => e?.unread),
-    username, isAdmin, sessionId, busy, syncing, error, login, logout, refresh, achievements };
+    username, isAdmin, sessionId, busy, syncing, error, login, logout, refresh, achievements, closet };
 }
