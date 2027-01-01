@@ -1,4 +1,5 @@
-import { useAlbum } from "./screens/AlbumScreen";
+import catalog from "../../server/catalog.json";
+import { AlbumScreen, useAlbum } from "./screens/AlbumScreen";
 import { CatProvider, randomPair } from "./Cats";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChatScreen } from "./screens/ChatScreen";
@@ -37,8 +38,21 @@ function useVisibleViewport() {
 
 export function App() {
   const [pair, setPair] = useState(() => randomPair());
-  return <CatProvider pair={pair}>
-    <ChatFlow pair={pair} onNewPair={() => setPair(randomPair(pair))} />
+  const [finished, setFinished] = useState(false);
+  const chat = useChat();
+  const inRoom = !chat.joining && (chat.status === "chatting" || chat.status === "ended" || finished);
+  function catIndex(name: string) {
+    const index = catalog.cats.findIndex(([cat]) => cat === name);
+    return inRoom && index >= 0 ? index : pair;
+  }
+  const current = catIndex(chat.partnerNickname);
+  function newPair() {
+    const next = randomPair(pair);
+    setPair(next);
+    return next;
+  }
+  return <CatProvider pair={current} caller={catIndex(chat.myNickname)}>
+    <ChatFlow chat={chat} pair={current} finished={finished} setFinished={setFinished} onNewPair={newPair} />
   </CatProvider>;
 }
 
@@ -87,35 +101,50 @@ function useMatchTransition(status: ReturnType<typeof useChat>["status"]) {
   }, [status]);
 }
 
-function ChatFlow({ pair, onNewPair }: { pair: number; onNewPair: () => void }) {
+function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
+  chat: ReturnType<typeof useChat>; pair: number; finished: boolean;
+  setFinished: (value: boolean) => void; onNewPair: () => number;
+}) {
   useVisibleViewport();
-  const chat = useChat();
   // 서버의 waiting 응답을 기다리는 동안에도 대기 화면을 유지한다.
   const screen = chat.joining ? "waiting" : chat.status;
   useMatchTransition(screen);
   const album = useAlbum(chat.status === "chatting", pair);
-  const [finished, setFinished] = useState(false);
+  const [showCard, setShowCard] = useState(false);
 
   function rematch() {
     if (chat.joining) return;
-    onNewPair();
     setFinished(false);
-    chat.start();
+    chat.start(onNewPair());
   }
 
+  function home() {
+    setShowCard(false);
+    setFinished(false);
+    chat.goHome();
+    onNewPair();
+  }
+
+  if (showCard) return <AlbumScreen album={album} initial={pair} home={home}
+    start={() => { setShowCard(false); rematch(); }} />;
+  const seconds = Math.max(0, Math.floor((chat.endedAt - chat.startedAt) / 1000));
+  const summary = {
+    duration: (seconds >= 60 ? Math.floor(seconds / 60) + "분 " : "") + seconds % 60 + "초",
+    discovery: album.entries[pair]?.count === 1 ? chat.partnerNickname : undefined,
+    openCard: () => { album.markRead(pair); setShowCard(true); },
+  };
   if (screen === "home") {
     if (finished && !chat.notice) return <Result finished title="대화를 마쳤어요"
       detail="이 방에는 다시 들어올 수 없어요." joining={chat.joining}
-      onHome={() => { setFinished(false); onNewPair(); }} onStart={rematch} />;
-    return <StartScreen album={album} joining={chat.joining} notice={chat.notice} onStart={chat.start} />;
+      {...summary} onHome={home} onStart={rematch} />;
+    return <StartScreen album={album} joining={chat.joining} notice={chat.notice} onStart={() => chat.start(pair)} />;
   }
   if (screen === "waiting") return <WaitingScreen onCancel={chat.cancel} />;
   if (screen === "ended") return <Result title={chat.partnerNickname + "님이 나갔어요"}
     detail="대화가 끝나서 더 보낼 수 없어요." joining={chat.joining}
-    onStart={rematch} onHome={() => { chat.goHome(); onNewPair(); }} />;
+    onStart={rematch} {...summary} onHome={home} />;
 
-  return <ChatScreen messages={chat.messages} myNickname={chat.myNickname}
-    partnerNickname={chat.partnerNickname} onSend={chat.send}
+  return <ChatScreen chat={chat}
     onLeave={() => { setFinished(true); chat.leave(); }}
   />;
 }

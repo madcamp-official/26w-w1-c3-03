@@ -3,22 +3,18 @@ import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
 import { Masthead } from "./StartScreen";
 import { Cat, CatPair, ReceiverArt } from "../Cats";
 
-const greetings = ["여보냥? 잘 들려요?", "몰캠 생활 어때요?", "지금 잠깐 쉬는 중이에요?"];
-const topics = [
-  ["오늘 학식 먹었어요, 탈출했어요?", "오늘 점심은 어디서 먹었어요?", "몰캠 와서 제일 맛있던 메뉴는?"],
-  ["지금 팀플은 순항 중 vs 침몰 중?", "오늘 몇 시에 퇴근할 것 같아요?", "이번 주에 만들고 싶은 기능은?"],
-  ["지금 한 시간 빈다면 뭐 할래요?", "저녁 먹고 뭐 하면 좋을까요?", "야식 먹는다면 뭐 시킬래요?"],
-];
+import catalog from "../../../server/catalog.json";
+import type { useChat } from "../useChat";
 
-type Topic = { round: number; choice: number; start: number };
-
+const { greetings, topics } = catalog;
+const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
 const CHAT_SECONDS = 120;
 
-function ChatHeader({ partnerNickname, onExit }: { partnerNickname: string; onExit: () => void }) {
+function ChatHeader({ startedAt, partnerNickname, onExit }: { startedAt: number; partnerNickname: string; onExit: () => void }) {
   const [seconds, setSeconds] = useState(CHAT_SECONDS);
 
   useEffect(() => {
-    const end = Date.now() + CHAT_SECONDS * 1000;
+    const end = startedAt + CHAT_SECONDS * 1000;
     let timeout: number;
     // 탭이 숨겨져 타이머가 늦게 실행돼도 실제 경과 시간으로 보정한다.
     function update() {
@@ -36,7 +32,7 @@ function ChatHeader({ partnerNickname, onExit }: { partnerNickname: string; onEx
       window.clearTimeout(timeout);
       document.removeEventListener("visibilitychange", update);
     };
-  }, []);
+  }, [startedAt]);
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
@@ -59,27 +55,43 @@ function ChatHeader({ partnerNickname, onExit }: { partnerNickname: string; onEx
   </header>;
 }
 
-export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLeave }: Pick<ChatScreenProps, "messages" | "myNickname" | "partnerNickname" | "onSend" | "onLeave">) {
+export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>; onLeave: ChatScreenProps["onLeave"] }) {
+  const { messages, myNickname, partnerNickname, startedAt, typing, changeTopic, send: onSend } = chat;
+  const lastSignal = useRef(0);
+  function draft(value: string) {
+    setText(value);
+    if (!value.trim() || Date.now() - lastSignal.current > 800) {
+      lastSignal.current = value.trim() ? Date.now() : 0;
+      chat.signalTyping(Boolean(lastSignal.current));
+    }
+  }
   const [intro, setIntro] = useState(true);
   const [introTaps, setIntroTaps] = useState(0);
   const [text, setText] = useState("");
   const [direct, setDirect] = useState(false);
   const [unread, setUnread] = useState(false);
   const follow = useRef(true);
-  const [history, setHistory] = useState<Topic[]>([]);
-  const [topic, setTopic] = useState<Topic>({ round: 0, choice: 0, start: 0 });
+  const topic = chat.topics.at(-1)!;
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const question = topics[topic.round]?.[topic.choice];
-  // 추천 인사와 첫 답장은 질문 기록 앞에 둔다.
-  const greeted = greetings.includes(messages[0]?.text);
-  const greetingReply = greeted && messages[1] && messages[1].sender !== messages[0].sender;
-  const start = Math.max(topic.start, greetingReply ? 2 : Number(greeted));
-  const answers = messages.slice(start);
+  const answers = messages.slice(topic.start).filter(m => !greetings.includes(m.text));
   const mine = answers.some(m => m.sender === "me");
   const theirs = answers.some(m => m.sender === "partner");
   const ready = Boolean(question) && mine && theirs;
+  const records = new Map<number, string>();
+  chat.topics.forEach((item, index) => {
+    const title = topics[item.round]?.[item.choice];
+    if (!title || (item === topic && !ready)) return;
+    const end = chat.topics[index + 1]?.start ?? messages.length;
+    for (let i = item.start; i < end; i++) {
+      if (!greetings.includes(messages[i].text)) {
+        records.set(i, title);
+        break;
+      }
+    }
+  });
   const first = !messages.length;
   const last = messages.at(-1);
 
@@ -150,16 +162,6 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
     return () => observer.disconnect();
   }, [first]);
 
-  // 질문 선택은 로컬 상태로만 관리하고, Socket.IO에는 사용자가 보낸 문장만 전달한다.
-  function changeTopic(next: boolean) {
-    if (answers.length) setHistory(prev => [...prev, { ...topic, start }]);
-    setTopic({
-      round: next ? topic.round + 1 : topic.round,
-      choice: next ? 0 : (topic.choice + 1) % topics[topic.round].length,
-      start: messages.length,
-    });
-  }
-
   useLayoutEffect(() => {
     const field = input.current;
     if (!field || CSS.supports("field-sizing", "content")) return;
@@ -177,12 +179,13 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
   useLayoutEffect(() => {
     const el = log.current;
     if (el && follow.current) el.scrollTop = el.scrollHeight;
-  }, [text]);
+  }, [text, typing, ready, topic]);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     if (!text.trim()) return;
     setDirect(false);
+    lastSignal.current = 0;
     onSend(text);
     setText("");
     input.current?.focus({ preventScroll: true });
@@ -192,18 +195,18 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
     <Masthead />
     <section><h1>실이 이어졌어요!</h1><p>{partnerNickname}님과 단둘이 이야기할 수 있어요.</p></section>
     <div><CatPair className="match" onPlay={() => setIntroTaps(n => n + 1)} />
-      <div className="names"><span>{myNickname} (나)</span><span>{partnerNickname}</span></div>
+      <div className="names"><span>{myNickname}<small>나</small></span><span>{partnerNickname}</span></div>
     </div>
     <button className="primary" onClick={enterChat}>대화 시작하기</button>
     <small>잠시 후 자동으로 채팅방으로 이동해요.</small>
   </main>;
 
   return <main className="chat" ref={chatPage}>
-    <ChatHeader partnerNickname={partnerNickname} onExit={() => dialog.current?.showModal()} />
+    <ChatHeader startedAt={startedAt} partnerNickname={partnerNickname} onExit={() => dialog.current?.showModal()} />
 
     {question && !ready && <section className="topic" aria-live="polite">
       <img src="/cats/paw.svg" alt="" />
-      <div><strong>{question}</strong>
+      <div key={topic.revision}><strong>{question}</strong>
         <div className="hint"><span aria-label={topic.round + 1 + " / 3"}>
           {topics.map((_, i) => <i key={i} className={i <= topic.round ? "on" : ""} />)}
         </span>{mine ? "상대의 답을 기다리고 있어요." : theirs ? "이제 내 답을 들려주세요." : "둘 다 답하면 다음 질문이 열려요"}</div>
@@ -213,13 +216,13 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
 
     {first ? <section className={"greetings" + (direct ? " direct" : "")}>
       <CatPair className="hello" />
-      {direct ? <>
+      {text ? <h2 className="pen">첫마디를 적고 있어요</h2> : direct ? <>
         <h2 className="pen">먼저 답해 볼까요?</h2>
         <button className="plain" onClick={() => setDirect(false)}>추천 인사 다시 보기</button>
       </> : <>
       <h2 className="pen">첫마디가 어렵다면</h2>
       <p>인사를 고르거나 바로 질문에 답해 보세요.</p>
-      {greetings.map(s => <button key={s} onClick={() => { setText(s); input.current?.focus(); }}>{s}</button>)}
+      {greetings.map(s => <button key={s} onClick={() => { draft(s); input.current?.focus(); }}>{s}</button>)}
       <button className="plain" onClick={() => { setDirect(true); input.current?.focus(); }}>질문에 바로 답하기</button>
       </>}
     </section> : <div className="log" ref={log} role="log" aria-label="대화 내역"
@@ -227,25 +230,32 @@ export function ChatScreen({ messages, myNickname, partnerNickname, onSend, onLe
         follow.current = el.scrollHeight - el.clientHeight - el.scrollTop < 32;
         if (follow.current) setUnread(false);
       }}>
+      <div className="connected"><CatPair className="mini" />
+        <span>{partnerNickname}님과 연결됐어요</span>
+      </div>
       {messages.map((message, i) => {
-        const label = history.find(item => item.start === i) ?? (ready && start === i ? topic : null);
+        const label = records.get(i);
         return <Fragment key={i}>
-          {label && <p className="record">{topics[label.round][label.choice]}</p>}
+          {label && <p className="record">{label}</p>}
+          <div className={"line " + message.sender + "-line"}>
           <p className={"bubble " + message.sender} aria-label={(message.sender === "me" ? myNickname : partnerNickname) + ": " + message.text}>{message.text}</p>
+          <time>{timeFormat.format(message.sentAt)}</time>
+          </div>
         </Fragment>;
       })}
-      {last?.sender === "me" && <div className="replying" role="status">
+      {typing && <div className="replying" role="status">
         <span className="avatar"><ReceiverArt /></span>
         <span className="reply-dots" aria-hidden="true"><i /><i /><i /></span>
-        <span>답장을 기다리고 있어요</span>
+        <span>{partnerNickname}님이 입력 중이에요</span>
       </div>}
     </div>}
+    {first && typing && <small className="initial-typing" role="status">{partnerNickname}님이 입력 중이에요</small>}
     {unread ? <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button> : question && ready && <button className="next" onClick={() => changeTopic(true)}>
       {topic.round === topics.length - 1 ? "자유롭게 대화하기" : "다음 질문 보기　→"}
     </button>}
     <form onSubmit={submit}>
       <textarea ref={input} rows={1} enterKeyHint="send" aria-label="메시지" placeholder={first && direct ? "답을 적어 주세요" : "메시지를 적어 주세요"} value={text}
-        onChange={e => setText(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
+        onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
         onKeyDown={e => {
           if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
           e.preventDefault();

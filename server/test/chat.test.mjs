@@ -29,6 +29,7 @@ test("waiting 다음에 matched를 보내고 서로 다른 별명으로 두 명�
   assert.notEqual(firstInfo.myNickname, firstInfo.partnerNickname);
   assert.equal(typeof firstInfo.myNickname, "string");
   assert.deepEqual(secondInfo, {
+    startedAt: firstInfo.startedAt,
     myNickname: firstInfo.partnerNickname,
     partnerNickname: firstInfo.myNickname,
   });
@@ -253,4 +254,39 @@ test("재매칭한 방은 이전 메시지를 재전송하지 않고 이전 상�
   assert.deepEqual(firstMessages.map((message) => message.text), ["이전 방"]);
   assert.deepEqual(secondMessages.map((message) => message.text), ["이전 방", "새 방"]);
   assert.deepEqual(thirdMessages.map((message) => message.text), ["새 방"]);
+});
+
+test("같은 브라우저 탭은 건너뛰고 다른 사용자와 먼저 연결한다", options, async t => {
+  const app = await startServer(t);
+  const auth = { clientId: crypto.randomUUID() };
+  const a = await connectClient(t, app.url, { auth });
+  const b = await connectClient(t, app.url, { auth });
+  const c = await connectClient(t, app.url);
+  for (const client of [a, b, c]) await dispatch(app, client, "join_queue");
+  assert.deepEqual([...app.state.waitingQueue], [b.id]);
+  assert.equal(app.state.users.get(a.id).roomId, app.state.users.get(c.id).roomId);
+});
+
+test("두 사람의 질문과 시작 시각이 같고 추천 인사만 답변에서 제외한다", options, async t => {
+  const { app, clients: [a, b] } = await setup(t, 2);
+  const [first, second] = await matchPair(app, a, b);
+  assert.equal(first.startedAt, second.startedAt);
+  assert.ok(Number.isFinite(first.startedAt));
+  const left = recordEvents(a, "topic_changed");
+  const right = recordEvents(b, "topic_changed");
+  const typing = recordEvents(b, "typing");
+  await dispatch(app, a, "typing", true);
+  for (const client of [a, b]) await dispatch(app, client, "change_topic", { action: "swap", revision: 0 });
+  await dispatch(app, a, "send_message", { text: "여보냥? 잘 들려요?" });
+  await dispatch(app, b, "send_message", { text: "학식" });
+  await dispatch(app, a, "change_topic", { action: "next", revision: 1 });
+  await dispatch(app, a, "send_message", { text: "라면" });
+  await dispatch(app, b, "change_topic", { action: "next", revision: 1 });
+  await flushClients(app, a, b);
+  assert.deepEqual(typing, [true]);
+  assert.deepEqual(left, [
+    { round: 0, choice: 1, revision: 1, start: 0 },
+    { round: 1, choice: 0, revision: 2, start: 3 },
+  ]);
+  assert.deepEqual(left, right);
 });

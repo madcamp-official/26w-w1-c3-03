@@ -23,15 +23,20 @@ export function randomPair(previous = -1) {
 
 const Cats = createContext(0);
 
-export function CatProvider({ pair, children }: { pair: number; children: ReactNode }) {
-  return <Cats.Provider value={pair}>{children}</Cats.Provider>;
+const Caller = createContext(0);
+
+export function CatProvider({ pair, caller = pair, children }: { pair: number; caller?: number; children: ReactNode }) {
+  return <Cats.Provider value={pair}><Caller.Provider value={caller}>{children}</Caller.Provider></Cats.Provider>;
 }
 
 export function CatArt({ className = "", describe = false, expression }: { className?: string; describe?: boolean; expression?: number }) {
-  const pair = useContext(Cats);
+  const pair = useContext(Caller);
+  const receiver = useContext(Cats);
   const eyes = expression ?? 0;
-  const [name, left, right = left] = coats[pair];
+  const [, left, right = left] = coats[pair];
+  const name = receiver === pair ? coats[pair][0] : "두 고양이";
   return <span className={"cat-art " + className} data-pair={pair + 1}>
+    {receiver !== pair && <img className="coat other-coat" src={`/cats/sets/pair-${receiver + 1}.svg`} alt="" />}
     <img className="coat" src={`/cats/sets/pair-${pair + 1}.svg`} alt={describe ? "실전화로 이야기하는 " + name : ""} />
     <span className={eyes === 0 ? "auto-eyes" : undefined}>
       <span className="pupil left" style={{ background: left }} />

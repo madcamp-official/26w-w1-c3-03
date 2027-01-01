@@ -3,6 +3,8 @@
 // 채팅에서 "/leave"를 보내면 상대가 나간 상황을 확인할 수 있다.
 import { Server } from "socket.io";
 
+import { createConversation, names } from "../server/conversation.mjs";
+
 const PORT = Number(process.env.PORT) || 3000;
 const MATCH_DELAY = 1000;
 const REPLY_DELAY = 800;
@@ -13,7 +15,8 @@ const io = new Server(PORT);
 io.on("connection", (socket) => {
   let state = "idle"; // "idle" | "waiting" | "chatting"
   let timers = [];
-  let matchIndex = 0;
+  let conversation;
+  let matchIndex = Math.floor(Math.random() * names.length);
 
   const later = (fn, delay) => timers.push(setTimeout(fn, delay));
 
@@ -24,21 +27,31 @@ io.on("connection", (socket) => {
     state = "idle";
   };
 
-  socket.on("join_queue", () => {
+  socket.on("join_queue", preference => {
     if (state !== "idle") return;
     state = "waiting";
     socket.emit("waiting");
     later(() => {
       state = "chatting";
+      conversation = createConversation();
+      const mine = names[preference?.cat] ?? names[0];
+      if (names[matchIndex % names.length] === mine) matchIndex++;
       socket.emit("matched", {
-        myNickname: "치즈",
-        partnerNickname: ["까망", "모카", "두부"][matchIndex++ % 3],
+        startedAt: Date.now(),
+        myNickname: mine,
+        partnerNickname: names[matchIndex++ % names.length],
       });
     }, MATCH_DELAY);
   });
 
   socket.on("leave_queue", () => {
     if (state === "waiting") reset();
+  });
+
+  socket.on("change_topic", request => {
+    if (state !== "chatting") return;
+    const topic = conversation.change(request);
+    if (topic) socket.emit("topic_changed", topic);
   });
 
   socket.on("send_message", (data) => {
@@ -52,8 +65,12 @@ io.on("connection", (socket) => {
       return;
     }
 
+    conversation.message("me", text);
     socket.emit("new_message", { sender: "me", text, sentAt: Date.now() });
+    socket.emit("typing", true);
     later(() => {
+      socket.emit("typing", false);
+      conversation.message("partner", "reply");
       socket.emit("new_message", {
         sender: "partner",
         text: `"${text}"라고 했군요!`.slice(0, MAX_MESSAGE_LENGTH),

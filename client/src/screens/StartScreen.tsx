@@ -44,6 +44,9 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
 }
 
 type ResultProps = {
+  duration?: string;
+  discovery?: string;
+  openCard?: () => void;
   title: string;
   detail: string;
   action?: string;
@@ -54,14 +57,16 @@ type ResultProps = {
   onHome: () => void;
 };
 
-export function Result({title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
+export function Result({duration, discovery, openCard, title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
   return <main className={"page result" + (waiting ? " prolonged" : "")}>
     <Masthead />
-    <section role="status"><h1>{title}</h1><p>{detail}</p></section>
+    <section role="status"><h1>{title}</h1><p>{duration && <>{duration} 동안 함께했어요.<br /></>}{detail}</p></section>
     <div>
       {finished ? <CatArt className="bye" /> :
         waiting ? <Cat portrait /> : <div className="portrait"><CatArt /></div>}
-      <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>여보냥<InlineDots />?</> : "여보냥…?"}</p>
+      {discovery ? <button className="discovery" onClick={openCard}>
+        <b>NEW</b> {discovery} 도감 카드 보기　→
+      </button> : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>여보냥<InlineDots />?</> : "여보냥…?"}</p>}
     </div>
     <button className="primary" disabled={joining} onClick={onStart}>
       {joining ? <>연결 중<InlineDots /></> : action ?? "새 상대 찾기"}

@@ -18,7 +18,8 @@ export function AccountScreen({ home }: { home: () => void }) {
       confirm.focus();
       return;
     }
-    setNotice("입력을 확인했어요. 실제 " + title + "은 아직 지원하지 않아요.");
+    setNotice(signup ? "입력을 확인했어요. 실제 회원가입은 아직 지원하지 않아요."
+      : "입력 형식을 확인했어요. 홈에서 바로 채팅할 수 있어요.");
     form.reset();
     setVisible(false);
   }
@@ -44,11 +45,11 @@ export function AccountScreen({ home }: { home: () => void }) {
         <label htmlFor="confirm">비밀번호 확인</label>
         <input id="confirm" autoComplete="off" type={visible ? "text" : "password"} required placeholder="한 번 더 입력해 주세요" />
       </>}
-      <p role="status" className={notice ? "account-notice" : ""}>
+      <p role="status" className={signup && notice ? "account-notice" : ""}>
         {notice || "미리보기 화면이에요. 실제 비밀번호는 입력하지 마세요."}
       </p>
     </form>
-    <button className="primary" type="submit" form="account-form">{title}</button>
+    <button className="primary" type="submit" form="account-form">{signup ? title : "로그인 미리보기"}</button>
     <button className="account-switch" onClick={() => {
       setSignup(!signup);
       setVisible(false);

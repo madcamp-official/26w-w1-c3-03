@@ -2,20 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { CatArt, CatProvider, ReceiverArt } from "../Cats";
 import "./album.css";
 
-const cats = [
-  ["버터", "느긋한 게 제일 좋아", "#ffe58d"],
-  ["크림", "햇살 아래서 꾸벅꾸벅", "#ffe0bb"],
-  ["삼색이", "한쪽 귀를 쫑긋!", "#deefac"],
-  ["소금", "오늘도 뽀송뽀송", "#cbe5f9"],
-  ["보리", "고소한 간식이 좋아", "#ffccc3"],
-  ["먹물", "밤에 더 잘 들려요", "#e1d9fb"],
-  ["서리", "시원한 창가가 내 자리", "#ceebf4"],
-  ["밤톨", "꼬리 끝이 간질간질", "#ffbd7d"],
-  ["연유", "달콤한 간식은 못 참지", "#f4ddbf"],
-  ["후추", "재채기가 나올 것 같아!", "#ffe58d"],
-  ["비", "비 오는 날이 좋아", "#bfddf4"],
-  ["쿠키", "바삭한 하루를 보내자", "#ffe4ca"],
-];
+import catalog from "../../../server/catalog.json";
+const { cats } = catalog;
 
 type Entry = { first: number; count: number; unread: boolean };
 type Album = Array<Entry | null>;
@@ -72,9 +60,9 @@ export function AlbumButton({ album, open, disabled }: { album: Collection; open
   </button>;
 }
 
-export function AlbumScreen({ album, home, start }: { album: Collection; home: () => void; start: () => void }) {
+export function AlbumScreen({ album, home, start, initial = null }: { initial?: number | null; album: Collection; home: () => void; start: () => void }) {
   const { entries, count, fresh, markRead } = album;
-  const [selected, select] = useState<number | null>(null);
+  const [selected, select] = useState<number | null>(initial);
   const detail = selected !== null;
   const entry = detail ? entries[selected] : null;
   const back = () => detail ? select(null) : home();
@@ -89,7 +77,7 @@ export function AlbumScreen({ album, home, start }: { album: Collection; home: (
     <header className="mast"><button onClick={back}>‹　{detail ? "도감" : "홈으로"}</button>냥이 도감</header>
     <div className="album-body" key={selected ?? "list"}>
       {!detail ? <>
-        <div className="album-heading"><h1>만난 냥이들</h1><b>{count} / {cats.length}</b></div>
+        <div className="album-heading"><h1>{count === cats.length ? "모두 만났어요!" : "만난 냥이들"}</h1><b>{count} / {cats.length}</b></div>
         <div className="album-progress">{cats.map(([name], i) => <i key={name} className={i < count ? "filled" : ""} />)}</div>
         {!count ? <div className="album-empty">
           <CatArt />
@@ -98,10 +86,13 @@ export function AlbumScreen({ album, home, start }: { album: Collection; home: (
         </div> : <div className="album-grid">
           {cats.map(([name,, color], i) => <button key={name} onClick={() => show(i)}>
             <span className="album-face" style={{ background: entries[i] ? color : undefined }}>
-              {entries[i] ? <CatProvider pair={i}><ReceiverArt /></CatProvider> : "?"}
+              {entries[i] ? <CatProvider pair={i}><ReceiverArt /></CatProvider> : <svg className="hidden-cat" viewBox="0 0 60 56" aria-hidden="true">
+                <path fill="currentColor" d="M8 23 7 5Q7 1 11 4L23 12Q30 10 37 12L49 4Q53 1 53 5L52 23C67 61 -7 61 8 23Z" />
+                <path d="M25 25C25 17 40 19 33 27L30 30M30 36v.3" stroke="#f2f2e7" fill="none" strokeWidth="3.5" strokeLinecap="round" />
+              </svg>}
             </span>
             {entries[i]?.unread && <b>NEW</b>}
-            {entries[i] ? name : <small>아직 몰라요</small>}
+            {entries[i] ? name : <small>No. {String(i + 1).padStart(2, "0")}</small>}
           </button>)}
         </div>}
       </> : entry ? <article className="album-card" style={{ background: cats[selected][2] }}>

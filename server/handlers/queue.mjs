@@ -4,10 +4,11 @@ import { matchWaitingUsers } from "../services/matching.mjs";
 export function registerQueueHandlers(socket, context) {
   const { state } = context;
 
-  socket.on("join_queue", () => {
+  socket.on("join_queue", preference => {
     const user = state.users.get(socket.id);
     if (!user || user.status !== USER_STATUS.IDLE) return;
 
+    socket.data.cat = preference?.cat;
     state.waitingQueue.add(socket.id);
     user.status = USER_STATUS.WAITING;
 

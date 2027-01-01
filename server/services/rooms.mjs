@@ -1,18 +1,21 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { USER_STATUS } from "../state.mjs";
 
-const NICKNAMES = [
-  "졸린 수달", "느긋한 고래", "산책하는 고양이", "웃는 여우",
-  "조용한 토끼", "춤추는 펭귄", "꿈꾸는 판다", "용감한 참새",
-];
+import { createConversation, names as NICKNAMES } from "../conversation.mjs";
 
 export function createRoom(firstSocket, secondSocket, { state, store }) {
-  const firstIndex = randomInt(NICKNAMES.length);
-  const secondIndex = (firstIndex + randomInt(1, NICKNAMES.length)) % NICKNAMES.length;
+  // 대기 중이던 고양이를 유지하고 같은 조합일 때만 한쪽을 바꾼다.
+  const valid = index => Number.isInteger(index) && index >= 0 && index < NICKNAMES.length;
+  const a = firstSocket.data.cat;
+  const b = secondSocket.data.cat;
+  const firstIndex = valid(a) ? a : randomInt(NICKNAMES.length);
+  const secondIndex = valid(b) && b !== firstIndex ? b
+    : (firstIndex + randomInt(1, NICKNAMES.length)) % NICKNAMES.length;
   const sockets = [firstSocket, secondSocket];
   const room = {
     id: randomUUID(),
     startedAt: Date.now(),
+    conversation: createConversation(),
     participants: [
       { socketId: firstSocket.id, nickname: NICKNAMES[firstIndex], clientIdHash: firstSocket.data.clientIdHash },
       { socketId: secondSocket.id, nickname: NICKNAMES[secondIndex], clientIdHash: secondSocket.data.clientIdHash },
@@ -33,6 +36,7 @@ export function createRoom(firstSocket, secondSocket, { state, store }) {
   // 양쪽 상태를 먼저 확정한 뒤 각자 기준의 별명을 전달한다.
   sockets.forEach((socket, index) => {
     socket.emit("matched", {
+      startedAt: room.startedAt,
       myNickname: room.participants[index].nickname,
       partnerNickname: room.participants[1 - index].nickname,
     });
