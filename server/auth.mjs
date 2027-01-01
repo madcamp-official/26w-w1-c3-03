@@ -147,7 +147,11 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
         }
       }
       if (action === "logout") {
-        if (token) await accounts.logout(hash(token));
+        if (token) {
+          const id = hash(token);
+          await accounts.logout(id);
+          onSessionsEnded(undefined, id);
+        }
         setCookie("", 0);
         return send(200, { username: null });
       }

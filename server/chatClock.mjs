@@ -12,7 +12,8 @@ export function createChatClock(startedAt, onExpire) {
       clearTimeout(timer);
     } else if (!playing && frozen !== null) {
       deadline = now + frozen;
-      timer = setTimeout(onExpire, frozen);
+      // 초대 유예 만료 콜백이 늦어져도 실제 마감 시각에 맞춘다.
+      timer = setTimeout(onExpire, Math.max(0, deadline - Date.now()));
       frozen = null;
     }
     return frozen ?? Math.max(0, deadline - now);

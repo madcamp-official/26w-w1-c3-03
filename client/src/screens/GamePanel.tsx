@@ -7,10 +7,11 @@ import type { useChat } from "../useChat";
 import { SharedWheel } from "./SharedWheel";
 import { GuessGame } from "./GuessGame";
 import { ProfileGame } from "./ProfileGame";
+import { DartsGame } from "./DartsGame";
 import "./game.css";
 import "./newGames.css";
 
-export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임", wheel: "메뉴 룰렛", baseball: "숫자야구", word: "단어 맞추기", profile: "상대 맞추기" };
+export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임", wheel: "메뉴 룰렛", baseball: "숫자야구", word: "단어 맞추기", profile: "상대 맞추기", darts: "다트" };
 const choices: GameKind[] = ["tic", "gomoku", "balance", "wheel", ...newGames];
 const isNew = (kind: GameKind) => (newGames as readonly GameKind[]).includes(kind);
 export const taglines = {
@@ -20,6 +21,7 @@ export const taglines = {
   baseball: "숫자 3개를 먼저 맞히면 승리",
   word: "자음·모음으로 단어 찾기",
   profile: "대화로 상대를 알아내요",
+  darts: "위로 쓸어 3발씩 던지기",
   balance: `한 문제에 ${catalog.turnSeconds.balance}초 · 내 취향 고르기`,
 };
 const marks = ["", "X", "O"];
@@ -33,7 +35,7 @@ export function gameLabel(game: Game) {
   if (game.kind === "wheel") return name + (game.index !== undefined ? " · 회전 중" : game.items.length ? " · 준비 완료" : game.mineReady ? " · 상대 대기" : " · 메뉴 선택");
   if (game.kind === "profile") return name + (game.stage === "setup" ? (game.ready ? " · 상대 대기" : " · 정답 입력")
     : game.turn === game.mine ? " · 내 차례" : " · 상대 차례");
-  if ("match" in game) return name + " · " + (game.guesses.length ? game.guesses.length + "번 도전" : "진행 중");
+  if ("guesses" in game) return name + " · " + (game.guesses.length ? game.guesses.length + "번 도전" : "진행 중");
   if (game.kind === "balance") return name + (game.myPick === null ? " · 골라 주세요"
     : game.partnerPicked ? " · 결과 공개" : " · 상대 기다리는 중");
   return name + (game.turn === game.mine ? " · 내 차례" : " · 상대 차례");
@@ -45,6 +47,7 @@ function Preview({ kind }: { kind: GameKind }) {
   if (kind === "baseball") return <span aria-hidden="true" className="game-preview baseball">1S2B</span>;
   if (kind === "word") return <span aria-hidden="true" className="game-preview word"><i>ㄱ</i><i>ㅏ</i><i>ㄴ</i><i>ㅏ</i></span>;
   if (kind === "profile") return <span aria-hidden="true" className="game-preview profile">?</span>;
+  if (kind === "darts") return <span aria-hidden="true" className="game-preview darts" />;
   return <span aria-hidden="true" className={"game-preview " + kind}>
     {(kind === "tic" ? [1,2,2,1] : [1,2,0,0,1,0,2,0,1]).map((v,i) =>
       <span key={i} className={"piece p" + v}>{kind === "tic" && marks[v]}</span>)}
@@ -65,7 +68,7 @@ function BalanceResult({ game }: { game: BalanceGame }) {
     <ol>{game.review?.map(({ options, myPick, partnerPick }, i) =>
       <li key={i}>{myPick === null || partnerPick === null ? <b aria-label="시간 초과">–</b> : <b aria-label={myPick === partnerPick ? "일치" : "다름"}>{myPick === partnerPick ? "✓" : "✕"}</b>}
         <div>{i+1}. {options.join(" vs ")}<br/>
-          <small>{myPick === null || partnerPick === null ? "시간 초과 · 일치율에서 제외" :
+          <small>{myPick === null || partnerPick === null ? (myPick === null ? "내 미응답" : "상대 미응답") + " · 일치율에서 제외" :
             "나 · " + options[myPick] + "　상대 · " + options[partnerPick]}</small></div>
       </li>)}</ol>
   </div>;
@@ -73,8 +76,8 @@ function BalanceResult({ game }: { game: BalanceGame }) {
 
 export function InviteTime({ game }: { game: Extract<Game, { phase: "invite" }> }) {
   const seconds = useSecondsLeft(game.resumeAt);
-  return <small className="invite-time">{game.invitePaused && seconds
-    ? "대화 시간 멈춤 · " + seconds + "초 후 재개" : game.invitePaused ? "대화 시간 멈춤" : "대화 시간이 흐르고 있어요"}</small>;
+  return <small className="invite-time" data-resumed={!game.invitePaused || undefined}>{game.invitePaused && seconds
+    ? "대화 시간 " + seconds + "초 후 재개" : game.invitePaused ? "대화 시간 멈춤" : "대화 시간 다시 차감 중"}</small>;
 }
 
 export function RoundSummary({ game }: { game: BalanceGame }) {
@@ -104,12 +107,17 @@ function Balance({ game, chat, showMenu, archived }: {
   const over = game.phase === "over";
   const open = game.timedOut || (myPick !== null && partnerPick !== null);
   const seconds = useSecondsLeft(game.turnEndsAt);
-  const title = game.timedOut ? "시간이 다 됐어요!" : open ? myPick === partnerPick ? "통했다냥!" : "안 통했다냥!"
+  const timeout = myPick !== null ? "상대가 시간 안에 고르지 못했어요."
+    : game.partnerPicked ? "내가 시간 안에 고르지 못했어요." : "둘 다 시간 안에 고르지 못했어요.";
+  const title = game.timedOut ? "시간 초과" : open ? myPick === partnerPick ? "통했다냥!" : "안 통했다냥!"
     : myPick === null ? "하나만 고른다면?" : "두근두근하다냥!";
   const hint = myPick !== null ? partnerNickname + "의 선택을 기다려요."
     : "둘 중 뭐가 더 내 취향인가요?";
   return <section className="game-panel match-board">
     {over ? <BalanceResult game={game} /> : <div className="game-title"><p className="pen">{names.balance}　/　{round + " / " + rounds}</p><h2 role="status">{title}</h2></div>}
+    {!over && <div className="choice-track" aria-hidden="true">
+      <div style={{ transform: "scaleX(" + (open ? 0 : seconds / catalog.turnSeconds.balance) + ")" }} />
+    </div>}
     {!over && <div className="balance-options" role="group" aria-label="선택지">
       {options.map((option, i) => <button key={option} disabled={open || myPick !== null || (game.turnEndsAt !== undefined && !seconds)} aria-pressed={myPick === i}
         onClick={() => play({ action: "pick", at: i })}>
@@ -117,14 +125,14 @@ function Balance({ game, chat, showMenu, archived }: {
         {game.timedOut ? null : open && <small>{[myPick === i && "나", partnerPick === i && partnerNickname].filter(Boolean).join(" · ")}</small>}
       </button>)}
     </div>}
-    {!over && (game.timedOut || !open) && <p role="status">{game.timedOut ? "이번 문제는 일치율에서 제외돼요." : hint}</p>}
+    {!over && (game.timedOut || !open) && <p role="status">{game.timedOut ? timeout : hint}</p>}
     {!archived && <div className="game-actions">
       {over ? <>
         <button onClick={showMenu}>게임 선택</button>
         <button onClick={() => play({ action: "invite", kind: "balance" })}>한 판 더</button>
       </> : <>
         <button onClick={() => play({ action: "resign" })}>그만하기</button>
-        {open ? <RoundCountdown game={game} /> : <span className="round-countdown" role="timer">{seconds}초 남음</span>}
+        {open && <RoundCountdown game={game} />}
       </>}
     </div>}
   </section>;
@@ -151,8 +159,8 @@ type Props = { chat: Pick<ReturnType<typeof useChat>, "game" | "play" | "myNickn
 
 export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archived, hidden, notice }: Props) {
   const { game, play, myNickname, partnerNickname } = chat;
-  const countdown = useSecondsLeft(game.phase === "play" && game.kind === "gomoku" && game.turnEndsAt
-    ? game.turnEndsAt - catalog.turnSeconds.gomoku * 1000 : undefined);
+  const countdown = useSecondsLeft(game.phase === "play" && "board" in game && game.turnEndsAt
+    ? game.turnEndsAt - catalog.turnSeconds[game.kind] * 1000 : undefined);
   const [at, select] = useState<number>();
   const lastTap = useRef(0);
   const [resigning, resign] = useState(false);
@@ -195,7 +203,8 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
 
   if (game.kind === "wheel") return <SharedWheel game={game} play={play} archived={archived} menu={() => showMenu(true)} />;
   if (game.kind === "profile") return <ProfileGame name={name} game={game} play={play} partnerNickname={partnerNickname} archived={archived} menu={() => showMenu(true)} />;
-  if ("match" in game) return <GuessGame name={name} game={game} play={play} partnerNickname={partnerNickname} archived={archived} menu={() => showMenu(true)} />;
+  if (game.kind === "darts") return <DartsGame name={name} game={game} play={play} partnerNickname={partnerNickname} archived={archived} hidden={hidden} menu={() => showMenu(true)} />;
+  if ("guesses" in game) return <GuessGame name={name} game={game} play={play} partnerNickname={partnerNickname} archived={archived} menu={() => showMenu(true)} />;
   if (game.kind === "balance") return <Balance archived={archived} game={game} chat={chat} showMenu={() => showMenu(true)} />;
 
   const tic = game.kind === "tic";
@@ -213,7 +222,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
   const mark = (tic ? marks : stones)[mine];
   const title = countdown ? "곧 시작해요!" : over ? !game.winner ? "비겼다냥!" : game.winner === mine ? "내가 이겼다냥!" : "아쉽게 졌다냥!"
     : turn ? tic ? "내 차례다냥!" : "어디에 둘까냥?" : "상대 차례다냥!";
-  const hint = countdown ? "흑돌이 중앙에서 먼저 시작해요." : over && game.reason === "timeout"
+  const hint = countdown ? tic ? "X부터 빈칸을 두 번 눌러요." : "흑돌이 중앙에서 먼저 시작해요." : over && game.reason === "timeout"
     ? (game.winner === mine ? "상대의 시간이 다 됐어요." : "제한 시간이 다 됐어요.")
     : over ? game.reason === "resign" ? "기권으로 끝났어요." : game.winner ? (game.winner === mine ? "내가" : "상대가") + (tic ? " 먼저 세 칸을 이었어요!" : " 다섯 돌을 이었어요!") : "빈자리가 없어요."
     : opening && turn && at === undefined ? "첫 흑돌은 중앙에 놓아요."
@@ -240,7 +249,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     <div className="board-space">
     <div className={"board " + game.kind} role="group" aria-label={name + " 게임판"}>
       {countdown > 0 && <div className="gomoku-countdown">
-        <span>한 수에 <b>{catalog.turnSeconds.gomoku}초</b></span>
+        <span>한 수에 <b>{catalog.turnSeconds[game.kind]}초</b></span>
         <strong aria-hidden="true" key={countdown}>{countdown}</strong>
       </div>}
       {game.board.map((v,i) => {

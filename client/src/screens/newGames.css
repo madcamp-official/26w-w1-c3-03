@@ -30,6 +30,11 @@
   background: white; font: 23px/1 var(--ui); touch-action: manipulation;
 }
 .guess-keys button:disabled { border-color: #cfcec6; background: #eae9e4; color: var(--muted); }
+.baseball-rules {
+  width: 100%; padding: 6px 10px; border-radius: 12px; background: #f2f5df;
+  text-align: left; font: 14px/1.45 var(--ui); word-break: keep-all;
+}
+.baseball-rules b { display: inline-block; min-width: 6.5em; }
 /* 단어 맞추기 */
 .guess-game.word { --hit: #a5d65a; --near: #ffd95e; --miss: #c9c8c0; }
 .jamo-row { display: flex; gap: 4px; }
@@ -46,9 +51,13 @@
 .word .guess-records li { padding-block: 2px; justify-content: center; }
 .word .guess-entry span { font-family: var(--ui); }
 .word .guess-entry .filled { background: white; }
-.word .guess-keys { grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 5px 4px; }
-.word .guess-keys button { height: clamp(34px,5.6cqh,46px); border-width: 1.5px; border-radius: 10px; font: 20px/1 var(--ui); }
-.word .guess-keys button:last-child { grid-column: span 3; }
+.word .guess-keys { grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 5px clamp(2px,1cqw,4px); }
+.word .guess-keys button {
+  grid-column: span 2; height: clamp(34px,5.6cqh,46px); border-width: 1.5px;
+  border-radius: 9px; font: clamp(16px,5cqw,20px)/1 var(--ui);
+}
+.word .guess-keys button:nth-child(9), .word .guess-keys button:nth-child(18) { grid-column: 1 / span 2; }
+.word .guess-keys button:last-child { grid-column: span 4; }
 /* 칸이 다 차도 알아낸 색은 그대로 보여 준다. */
 .word .guess-keys button[data-mark]:disabled { border-color: var(--ink); color: var(--ink); }
 .word .guess-keys [data-mark="2"] { background: var(--hit); }
@@ -115,6 +124,49 @@
   .gaming:has(.profile-game input:focus) .profile-consent { display: none; }
 }
 
+/* 다트 */
+.darts-game > p { margin: 0; font: 17px var(--ui); word-break: keep-all; }
+.darts-scores > div { padding-inline: 8px; gap: 6px; }
+.darts-scores span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.darts-scores b { flex: none; font-size: clamp(19px,2.6cqh,23px); white-space: nowrap; }
+.darts-scores small { flex: none; white-space: nowrap; font: 13px var(--ui); color: var(--muted); }
+/* 쓸 때 화면이 함께 움직이지 않게 한다. 아래 손잡이를 잘못 쓸지 않도록 영역 안에 다트 자리를 둔다. */
+.darts-area {
+  width: 100%; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; align-items: center;
+  overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.darts-area[data-ready] { cursor: grab; }
+.dartboard { flex: 1 1 0; min-height: 0; width: 100%; overflow: visible; }
+.dartboard circle { stroke: var(--ink); stroke-width: 2; fill: white; }
+.dartboard [data-ring="0"] { fill: #e8604c; }
+.dartboard [data-ring="1"] { fill: var(--orange); }
+.dartboard [data-ring="2"] { fill: white; }
+.dartboard [data-ring="3"] { fill: var(--green); }
+.dartboard [data-ring="4"] { fill: #f2f5df; }
+.dartboard text { font: 12px var(--ui); letter-spacing: 0; text-anchor: middle; fill: var(--ink); }
+.dart { stroke: var(--ink); stroke-width: 1.8; stroke-linejoin: round; }
+.dart .barrel { fill: #c9c8c0; }
+.dart .flight { fill: #c9def5; }
+.dart.mine .flight { fill: #ffd95e; }
+.hand-dart { flex: none; height: clamp(52px,11cqh,84px); overflow: visible; visibility: hidden; transition: transform .18s ease-out; }
+.darts-area[data-ready] .hand-dart { visibility: visible; }
+.hand-dart[data-held] { transition: none; }
+.dartboard .flying { animation: darts-fly .45s cubic-bezier(.3,.6,.5,1) both; }
+@keyframes darts-fly { from { transform: translate(var(--from-x), var(--from-y)) scale(2); } }
+@media (prefers-reduced-motion: reduce) { .dartboard .flying { animation: none; } .hand-dart { transition: none; } }
+/* 낮은 화면에서는 제목을 접고 다트를 과녁 위에 겹쳐 과녁을 크게 둔다. */
+@container (height < 480px) {
+  .darts-game .game-title { display: none; }
+  .darts-area { position: relative; }
+  .hand-dart { position: absolute; bottom: 0; height: 46px; }
+}
+@container (height < 550px) {
+  .gaming:has(textarea:focus) .darts-game > :is(.darts-area, .game-title, .move-controls) { display: none; }
+  .gaming:has(textarea:focus) .darts-game .guess-resume {
+    display: block; width: 100%; height: 40px; background: var(--ink); color: var(--paper); font-size: 14px;
+  }
+}
+
 /* 게임이 다섯 개부터는 두 줄로 놓는다. */
 .game-preview.baseball { display: grid; grid-template: none; background: white; }
 .game-preview.word { display: grid; grid-template: repeat(2, 1fr) / repeat(2, 1fr); gap: 3px; padding: 5px; background: white; }
@@ -142,6 +194,11 @@
 .game-preview.profile { display: grid; grid-template: none; background: white; }
 .game-choices .game-preview.profile { font-size: clamp(18px,3cqh,26px); }
 .game-choices button:nth-child(7) { background: #c9def5; }
+.game-choices button:nth-child(8) { background: #ffe0cc; }
+.game-preview.darts {
+  display: block; border-radius: 50%;
+  background: radial-gradient(#e8604c 0 14%, white 15% 32%, var(--orange) 33% 50%, white 51%);
+}
 .game-choices button:nth-child(5) { background: var(--green); }
 .game-choices button:nth-child(6) { background: var(--orange); }
 @container (height < 840px) { .game-panel.lobby:has(.game-choices > :nth-child(5)) .pair { display: none; } }

@@ -5,6 +5,7 @@ import { sharedGames } from "../game.mjs";
 
 import { createConversation, names as NICKNAMES } from "../conversation.mjs";
 import { createChatClock } from "../chatClock.mjs";
+import { sessionOwner } from "../auth.mjs";
 
 export function createRoom(firstSocket, secondSocket, context, againId) {
   const { state, store } = context;
@@ -16,6 +17,16 @@ export function createRoom(firstSocket, secondSocket, context, againId) {
   const secondIndex = valid(b) && b !== firstIndex ? b
     : (firstIndex + randomInt(1, NICKNAMES.length)) % NICKNAMES.length;
   const sockets = [firstSocket, secondSocket];
+  // 대기 중이나 재대화 전 로그아웃한 계정의 소품은 새 방에 표시하지 않는다.
+  for (const { data } of sockets) {
+    if (!data.outfit) continue;
+    const active = store.driver === "dynamodb" ? data.outfitExpiresAt > Date.now()
+      : sessionOwner(store.database, data.outfitSession) === data.account;
+    if (!active) {
+      data.outfit = undefined;
+      data.outfitSession = undefined;
+    }
+  }
   const room = {
     id: randomUUID(),
     startedAt: Date.now(),
@@ -56,6 +67,7 @@ export function createRoom(firstSocket, secondSocket, context, againId) {
       topicOffset: room.conversation.topicOffset,
       myNickname: room.participants[index].nickname,
       partnerTitle: sockets[1 - index].data.title,
+      partnerOutfit: sockets[1 - index].data.outfit,
       partnerNickname: room.participants[1 - index].nickname,
       ...(games.length > 0 && { games }),
     });

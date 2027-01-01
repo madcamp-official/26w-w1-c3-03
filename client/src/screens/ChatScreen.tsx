@@ -25,7 +25,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   const timed = game.phase === "play" && "turnRemainingMs" in game ? game : undefined;
   const board = timed && "board" in timed ? timed : undefined;
   const quiz = timed?.kind === "profile" ? timed : undefined;
-  const turnOf = board ?? (quiz?.stage === "quiz" ? quiz : undefined);
+  const turnOf = timed && "turn" in timed ? timed : undefined; // 상대 맞추기는 퀴즈 중에만 차례가 있다.
   const turnEnd = timed?.turnEndsAt;
   const paused = !timer.runningSince && !turnEnd;
 
@@ -43,7 +43,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   const showTen = seconds <= 10 && seconds > 7;
   const alert = !turnEnd && !paused && (showThirty || showTen);
   const label = preparing ? "시작까지" : timed && turnEnd
-    ? (turnOf ? (turnOf.turn === turnOf.mine ? "내 차례" : "상대 차례") : timed.kind === "balance" ? "선택 시간" : "제한 시간")
+    ? (turnOf ? (turnOf.turn === turnOf.mine ? "내 차례" : "상대 차례") : timed.kind === "balance" ? "선택 시간" : timed.kind === "wheel" ? "자동 종료" : "제한 시간")
     : paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남음" : showTen ? "10초 남음" : "남은 시간";
   const gomokuWarning = board?.kind === "gomoku" && board.turn === board.mine &&
     !!turnEnd && !preparing && seconds > 0 && seconds <= 2;
@@ -86,7 +86,8 @@ function ReactionPicker({ onPick }: { onPick: (index: number) => void }) {
   </div>;
 }
 
-function Composer({ input, signalTyping, onDraft, onSend, onFocus, children }: {
+function Composer({ saved, input, signalTyping, onDraft, onSend, onFocus, children }: {
+  saved: RefObject<string>;
   input: RefObject<HTMLTextAreaElement | null>;
   signalTyping: (active: boolean) => void;
   onDraft: (active: boolean) => void;
@@ -94,9 +95,10 @@ function Composer({ input, signalTyping, onDraft, onSend, onFocus, children }: {
   onFocus: () => void;
   children: ReactNode;
 }) {
-  const [text, setText] = useState("");
+  const [text, setText] = useState(saved.current);
   const lastSignal = useRef(0);
   function draft(value: string) {
+    saved.current = value;
     setText(value);
     onDraft(!!value);
     if (!value.trim() || Date.now() - lastSignal.current > 800) {
@@ -122,6 +124,7 @@ function Composer({ input, signalTyping, onDraft, onSend, onFocus, children }: {
     if (!text.trim()) return;
     lastSignal.current = 0;
     onSend(text);
+    saved.current = "";
     setText("");
     onDraft(false);
   }
@@ -161,7 +164,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     [game, play, myNickname, partnerNickname, games]);
   const [expanded, expand] = useState(false);
   const [menu, setMenu] = useState<number>();
-  const [results, setResults] = useState<{ game: Game; index: number; kind: keyof typeof names; label: string }[]>([]);
+  const { results, setResults, startedAt } = chat;
   const [past, setPast] = useState<Game>();
   const historyDialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -177,10 +180,11 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     const before = previous.current;
     previous.current = game;
     const unready = before.phase === "play" && before.kind === "profile";
-    if ((before.phase !== "invite" && !unready) || game.phase !== "idle") return setNotice("");
-    const message = unready ? "입력을 마치지 않아 게임을 시작하지 않았어요."
-      : before.mine === 1 && game.reason === "decline" ? "상대가 이번 초대를 거절했어요."
-      : before.mine === 2 && game.reason === "cancel" ? "상대가 초대를 취소했어요." : "";
+    if (game.phase !== "idle") return setNotice("");
+    const message = game.reason === "wheelTimeout" ? `${catalog.turnSeconds.wheel}초 동안 진행이 없어 룰렛을 종료했어요.`
+      : unready ? "입력을 마치지 않아 게임을 시작하지 않았어요."
+      : before.phase === "invite" && before.mine === 1 && game.reason === "decline" ? "상대가 이번 초대를 거절했어요."
+      : before.phase === "invite" && before.mine === 2 && game.reason === "cancel" ? "상대가 초대를 취소했어요." : "";
     setNotice(message);
     if (!message) return;
     const timeout = window.setTimeout(() => setNotice(""), 3000);
@@ -240,6 +244,9 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       setGaming(true);
     });
   }
+  useEffect(() => {
+    if (game.phase === "idle" && game.reason === "wheelTimeout") closePanel();
+  }, [game, closePanel]);
   const [introTaps, setIntroTaps] = useState(0);
   const [drafting, setDrafting] = useState(false);
   const [sendingGreeting, setSendingGreeting] = useState(false);
@@ -258,6 +265,12 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   useLayoutEffect(() => {
     if (showAchievements) achievements.current?.showModal();
   }, [showAchievements]);
+  useLayoutEffect(() => {
+    if (incoming) {
+      historyDialog.current?.close();
+      achievements.current?.close();
+    }
+  }, [incoming]);
   useScreenBack(() => {
     if (achievements.current?.open) closeSheet(achievements.current);
     else if (historyDialog.current?.open) closeSheet(historyDialog.current);
@@ -269,7 +282,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     else setIntro(false);
   });
   const log = useRef<HTMLDivElement>(null);
-  const first = !messages.length && !results.length;
+  const first = !chat.againId && !messages.length && !results.length;
   useLayoutEffect(() => {
     if (game.phase !== "over") return;
     const label = game.kind === "wheel" ? game.items[game.index!]
@@ -277,9 +290,9 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       : !game.winner ? "무승부"
       : game.reason === "timeout" ? (game.winner === game.mine ? "시간승" : "시간패")
       : game.winner === game.mine ? "승리!" : "패배";
-    setResults(prev => prev.at(-1)?.game.revision === game.revision ? prev :
-      [...prev, { game, kind: game.kind, index: messages.length, label }]);
-  }, [game, messages.length]);
+    setResults(prev => prev.at(-1)?.session === startedAt && prev.at(-1)?.game.revision === game.revision ? prev :
+      [...prev, { session: startedAt, game, kind: game.kind, index: messages.length, label }]);
+  }, [game, messages.length, startedAt, setResults]);
 
   const history = useMemo(() => {
     if (gaming && !expanded) return new Map<number, ReactNode[]>();
@@ -287,7 +300,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     for (const r of results) {
       const latest = r === results.at(-1) && !gaming && !gameNotice;
       const group = groups.get(r.index) ?? [];
-      group.push(<article className={latest ? "game-result" : "game-result past"} key={r.game.revision}>
+      group.push(<article className={latest ? "game-result" : "game-result past"} key={r.session + ":" + r.game.revision}>
         <button className="review-link" onClick={() => setPast(r.game)}>
           <strong>{names[r.kind]} · {r.label}</strong>
           <span>{latest ? "결과 보기" : "›"}</span>
@@ -320,6 +333,12 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   const last = messages.at(-1);
 
   const chatPage = useRef<HTMLElement>(null);
+  // 게임판 옆에 채팅이 보이면 입력 중에도 두 화면을 유지한다.
+  function needsFullChat() {
+    const page = chatPage.current;
+    if (!gaming || inlineChat || !page) return false;
+    return getComputedStyle(page).getPropertyValue("--chat-layout").trim() !== "split";
+  }
   const [repeated] = useState(!!chat.againId); // 같은 상대와 이어진 방은 연결 화면 없이 바로 열린다.
   useLayoutEffect(() => {
     if (repeated) fadeIn(chatPage.current);
@@ -401,6 +420,21 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     return () => observer.disconnect();
   }, [first, gaming]);
 
+  // Give the newest bubble room without pushing the board off screen.
+  useLayoutEffect(() => {
+    const el = log.current;
+    const line = el?.querySelector(".message-group:last-of-type .line:last-child, .message-group:has(+ .replying) .line:last-child");
+    if (!gaming || expanded || !el || !line) return;
+    const resize = () => el.style.setProperty("--latest-height", Math.ceil(line.getBoundingClientRect().height + 10) + "px");
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(line);
+    return () => {
+      observer.disconnect();
+      el.style.removeProperty("--latest-height");
+    };
+  }, [last, gaming, expanded, typing]);
+
   // ResizeObserver handles changes to the height of the draft.
   useLayoutEffect(() => {
     const el = log.current;
@@ -410,7 +444,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   function sendDraft(text: string) {
     setDirect(false);
     onSend(text);
-    if (gaming && !inlineChat) returnToBoard();
+    if (needsFullChat()) returnToBoard();
     else input.current?.focus({ preventScroll: true });
   }
 
@@ -503,8 +537,8 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     <div className="reaction-anchor">
       {pickerOpen && <ReactionPicker onPick={react} />}
     </div>
-    <Composer input={input} signalTyping={chat.signalTyping} onDraft={setDrafting} onSend={sendDraft}
-      onFocus={() => { if (gaming && !inlineChat) expand(true); }}>
+    <Composer saved={chat.draft} input={input} signalTyping={chat.signalTyping} onDraft={setDrafting} onSend={sendDraft}
+      onFocus={() => { if (needsFullChat()) expand(true); }}>
       {canReact && <button type="button" ref={reactionToggle} className="reaction-toggle" aria-disabled={cooling} aria-label="빠른 반응"
         aria-expanded={pickerOpen} aria-controls={pickerOpen ? "reaction-picker" : undefined}
         onMouseDown={e => e.preventDefault()} onClick={() => !cooling && setPicking(!pickerOpen)}><ReactionIcon /></button>}

@@ -6,7 +6,8 @@ import { closeSheet, go } from "../motion";
 import { preloadLunch } from "../preload";
 import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
-import { AchievementButton, AchievementScreen } from "./AchievementScreen";
+import { AchievementButton } from "./AchievementScreen";
+import { BoardCat, BoardScreen } from "./BoardScreen";
 import type { useAlbum } from "../useAlbum";
 import { AlbumButton, AlbumScreen } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
@@ -28,7 +29,7 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "achievements">("home");
+  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board" | "records" | "closet">("home");
   const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
@@ -68,9 +69,11 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       onStart={onStart} onHome={() => go("back", () => setDismissed(true))} joining={joining} />;
   }
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
-  if (screen === "achievements") return <AchievementScreen album={album} home={() => setScreen("home")} />;
+  if (screen === "board") return <BoardScreen home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
-  if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
+  if (screen === "album" || screen === "records" || screen === "closet") return <AlbumScreen
+    initialTab={screen === "closet" ? "homeCloset" : screen === "records" ? "homeRecords" : "cats"}
+    album={album} home={() => setScreen("home")}
     start={() => go("forward", () => { changeScreen("home"); onStart(); })} />;
   return <main className="page home">
     <header className="mast">
@@ -85,11 +88,21 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <CatPair onPlay={played} />
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
+      <div className="home-collection">
+        <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("records")} />
+        <button className="closet-open" disabled={joining || busy} onClick={() => setScreen("closet")}>
+          <img src={album.sessionId ? "/closet/master.svg" : "/closet/lock.svg"} alt="" />
+          냥이 옷장
+          {!album.sessionId ? <span>로그인</span> : album.closet.fresh.length > 0 ? <span>NEW</span> : "›"}
+        </button>
+      </div>
       <div className="home-links">
         <button className="lunch-open" onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>
-          <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 뭐 먹지? 룰렛<span aria-hidden="true">›</span>
+          <img draggable={false} src="/lunch/chef.svg" alt="" />점심 룰렛<span aria-hidden="true">›</span>
         </button>
-        <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("achievements")} />
+        <button className="community-open" disabled={joining || busy} onClick={() => setScreen("board")}>
+          <BoardCat index={0} />몰캠 게시판<span aria-hidden="true">›</span>
+        </button>
       </div>
     </div>
     <button className="primary" onClick={onStart} disabled={joining || busy}>
@@ -110,6 +123,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
 }
 
 type ResultProps = {
+  preferNew?: boolean;
   again?: (Again & { until: number }) | null;
   partner?: string;
   onAgain?: () => void;
@@ -127,7 +141,7 @@ type ResultProps = {
   onHome: () => void;
 };
 
-export function Result({again, partner, onAgain, onDismiss, duration, discovery, openCard, title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
+export function Result({preferNew, again, partner, onAgain, onDismiss, duration, discovery, openCard, title, detail, action, finished, waiting, joining, onStart, onHome}: ResultProps) {
   useScreenBack(waiting ? undefined : onHome);
   const seconds = useSecondsLeft(again?.until);
   const active = again && seconds > 0;
@@ -148,7 +162,13 @@ export function Result({again, partner, onAgain, onDismiss, duration, discovery,
         <b>NEW</b> {discovery} 도감 카드 보기　→
       </button> : active ? null : <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>몰입 냥이<InlineDots />?</> : "몰입 냥이…?"}</p>}
     </div>
-    {active ? <>
+    {active && preferNew && !sent && !received ? <>
+      <button className="primary" onClick={onStart}>새 상대 찾기</button>
+      <nav aria-label="다른 선택">
+        <button onClick={onAgain}>{partner}님과 2분 더 · {seconds}초</button>
+        <button onClick={onHome}>홈으로</button>
+      </nav>
+    </> : active ? <>
       <section className="again-offer" aria-labelledby="again-title">
         <header>
           <h2 id="again-title" role="status">{received ? partner + "님의 2분 대화 요청"

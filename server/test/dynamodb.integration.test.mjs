@@ -59,14 +59,28 @@ test("DynamoDB 실제 저장소: 인증·도감·업적·관리자·채팅·지�
   assert.equal((await achievement({clicks:8,wins:2,spins:3,secrets:["buffet"]})).body.clicks,8);
   assert.equal((await achievement({clicks:3,wins:1,spins:0})).body.clicks,8);
 
+  // 실제 비동기 세션 조회 이후에도 유효한 소품은 상대에게 전달된다.
+  const dressed=await connectClient(t,app.url), partner=await connectClient(t,app.url);
+  const dressedWaiting=once(dressed,"waiting"), partnerMatched=once(partner,"matched");
+  dressed.emit("join_queue",{sessionId:me.body.sessionId,outfit:["paw"]});
+  await dressedWaiting;
+  partner.emit("join_queue");
+  assert.deepEqual((await partnerMatched)[0].partnerOutfit,["paw"]);
+  const dressedLeft=once(partner,"partner_left");
+  dressed.emit("leave_room");
+  await dressedLeft;
+  dressed.disconnect();
+  partner.disconnect();
+  await app.store.drain();
+
   const queued=await connectClient(t,app.url);
   const waiting=once(queued,"waiting");queued.emit("join_queue",{sessionId:me.body.sessionId});await waiting;
   const pendingQueue=await connectClient(t,app.url);
-  const owner=app.store.database.accounts.owner;
+  const owner=app.store.database.accounts.session;
   let releaseOwner,ownerEntered;
   const holdOwner=new Promise(resolve=>{releaseOwner=resolve;}),ownerStarted=new Promise(resolve=>{ownerEntered=resolve;});
   let delayed=false;
-  app.store.database.accounts.owner=async(...args)=>{
+  app.store.database.accounts.session=async(...args)=>{
     const result=await owner(...args);
     if(!delayed){delayed=true;ownerEntered();await holdOwner;}
     return result;
@@ -76,7 +90,7 @@ test("DynamoDB 실제 저장소: 인증·도감·업적·관리자·채팅·지�
   const disconnected=once(queued,"disconnect");
   const revoke=await request("admin/revoke",{username:"membera"},admin.cookie,"POST",{"X-Flow-Admin":"1"});
   assert.equal(revoke.status,200);await disconnected;
-  releaseOwner();await pendingDisconnected;app.store.database.accounts.owner=owner;
+  releaseOwner();await pendingDisconnected;app.store.database.accounts.session=owner;
   assert.equal((await request("me",null,login.cookie,"GET")).body.username,null);
 
   const [a,b,c,d]=await Promise.all(Array.from({length:4},()=>connectClient(t,app.url)));
@@ -107,7 +121,7 @@ test("DynamoDB 실제 저장소: 인증·도감·업적·관리자·채팅·지�
 
   const stats=await request("admin/dashboard?view=overview&days=7",null,admin.cookie,"GET");
   assert.equal(stats.status,200);assert.equal(stats.body.total,2);
-  assert.equal(stats.body.series.reduce((n,x)=>n+x.rooms,0),2);
+  assert.equal(stats.body.series.reduce((n,x)=>n+x.rooms,0),3);
   assert.equal(stats.body.series.reduce((n,x)=>n+x.messages,0),2);
   const members=await request("admin/dashboard?view=members&filter=active",null,admin.cookie,"GET");
   assert.equal(members.status,200);assert.equal(members.body.members.length,1);

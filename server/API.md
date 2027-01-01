@@ -77,9 +77,10 @@ POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·
 |---|---|
 | `submitMenus` | 공동 룰렛에서 서로 다른 메뉴 3개를 `items` 문자열 배열로 확정 |
 | `spin` | 양쪽 메뉴가 확정되면 한 사람이 공동 추첨 시작 |
-| `invite` | 대기 또는 결과 화면에서 `kind`를 `tic`, `gomoku`, `balance`, `wheel`, `baseball`, `word`, `profile` 중 하나로 지정해 초대. 뒤의 세 게임은 `matched`의 `games`에 있을 때만 가능 |
+| `invite` | 대기 또는 결과 화면에서 `kind`를 `tic`, `gomoku`, `balance`, `wheel`, `baseball`, `word`, `profile`, `darts` 중 하나로 지정해 초대. 뒤의 네 게임은 `matched`의 `games`에 있을 때만 가능 |
 | `guess` | 숫자야구는 `text`에 1~9 중 서로 다른 숫자 3개, 단어 맞추기는 자모 5개를 문자열로 전달. 상대 맞추기는 내 차례에 지금 항목의 답을 전달 |
 | `answers` | 상대 맞추기에서 `answers`에 내 정답 `{ gender, class, mbti, name }`을 전달. 한 판에 한 번만 가능하며 시작에 동의한다는 뜻이다 |
+| `throw` | 다트에서 내 차례에 `vx`와 `vy`를 전달. 1초에 던지는 영역 너비의 몇 배를 쓸었는지이며 오른쪽과 위쪽이 양수다 |
 | `accept` | 초대받은 사람이 수락 |
 | `cancel` | 보낸 사람은 취소, 받은 사람은 거절 |
 | `move` | `at`에 왼쪽 위부터 행 우선으로 센 0 기반 위치 전달 |
@@ -93,6 +94,8 @@ POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·
 단어 맞추기의 `kind`는 `word`이고 상태의 형식, 승패, 추측 간격, 제한 시간은 숫자야구와 같다. `text`는 자음 14개와 모음 10개만 쓴 5칸이며 쌍자음, 겹모음, 겹받침은 나눠 보낸다(예: 까치 → `ㄱㄱㅏㅊㅣ`). 글자로 조합되지 않는 입력은 무시하고, 사전에 있는 단어인지는 확인하지 않는다. `marks`는 칸마다 2(자리까지 맞음), 1(자리가 다름), 0(없음)이다. `answer`는 "수박"처럼 글자로 보낸다. 단어 목록은 `server/games/words.mjs`에만 두고 화면 코드에 넣지 않는다.
 
 상대 맞추기의 `kind`는 `profile`이다. `stage`가 `setup`이면 두 사람이 `answers`로 자기 정답을 입력한다. `gender`는 남 또는 여, `class`는 1~99의 숫자 문자열(예: `"3"`), `mbti`는 대문자 네 글자, `name`은 한글 2~10자다. 이 단계에서는 `ready`와 `partnerReady`만 알린다. 둘 다 입력하면 `quiz`로 바뀌고 `item`(지금 항목)과 `turn`(답할 사람)이 온다. 항목은 성별, 분반, MBTI, 이름 순서이고 초대한 사람부터 한 번씩 답한다. `results`의 각 항목은 `player`(답한 사람), `item`, `text`, `correct`이며, 시간 안에 답하지 못하면 `text`가 `null`이다. 8번 답하면 맞힌 수로 `winner`를 정한다. 제한 시간은 입력 2분, 답하기 차례마다 1분이다. 입력 단계에서 `resign`하거나 시간이 지나면 승패 없이 `phase: idle`, `reason: decline`이 된다. 입력한 정답은 서버 메모리에만 두었다가 게임이 끝나면 지우고, 틀렸거나 게임이 끝난 뒤에도 보내지 않는다.
+
+다트의 `kind`는 `darts`다. 초대한 사람부터 번갈아 세 발씩 던진다. 화면은 손놀림만 보내고 착지점과 점수는 서버가 계산하므로 두 사람이 같은 결과를 본다. `throws`의 각 항목은 `player`, `x`, `y`, `score`이고, 판의 가운데가 (0, 0), 반지름이 1이며 오른쪽과 위쪽이 양수다. 빗나간 다트는 점수가 0이고 판 바로 바깥 위치를 보낸다. `turn`은 `play`에만 있다. 숫자가 아니거나, 위로 던지지 않았거나, 너무 느린 값은 무시한다. 한 발에 15초이고 시간이 지나면 차례인 사람이 `reason: timeout`으로 진다. 여섯 발을 던지면 합계로 `winner`를 정한다. 조작감을 정하는 값은 `server/games/rules.json`의 `darts`에 있다. `aim`이 크면 좌우로 더 많이 벗어나고, `centerSpeed`는 가운데에 꽂히는 빠르기, `speedRange`는 판 가장자리까지의 빠르기 차이다.
 
 배포 전에 열어 둔 화면은 새 게임을 모르므로, 화면은 `join_queue`의 `games`에 지원하는 새 게임 목록을 보낸다. 서버는 두 사람이 모두 지원하는 게임만 `matched`의 `games`에 담고 그 밖의 새 게임 초대는 무시한다. 함께 할 새 게임이 없으면 `games`를 보내지 않는다.
 
@@ -354,3 +357,18 @@ node server/index.mjs
 ### 같은 상대와 한 번 더
 
 두 클라이언트가 join_queue에 canRepeat: true를 보내고 종료 시 연결되어 있으면 서버가 chat_again으로 30초 동안 유효한 제안 { id, state: "available", remainingMs }를 보낸다. 양쪽은 { id, accept: boolean }으로 같은 이벤트에 응답한다. 첫 동의에 sent / received를 보내고 두 번째 참가자까지 동의하면 기존 별명으로 새 방을 만들어 matched에 againId를 포함한다. 메시지와 게임은 초기화한다. 취소, 거절, 새 매칭, 연결 종료는 closed, 시간 초과는 expired로 끝낸다.
+
+## 몰캠 게시판
+
+로그인 없이 읽고 쓸 수 있다. 서버가 발급한 브라우저별 `flow_board` 쿠키로 내 글을 구분한다. 쿠키를 삭제하면 이전 작성자 표시를 복원할 수 없다. 고양이 별명은 중복될 수 있다.
+
+| 요청 | 입력 | 응답 |
+| --- | --- | --- |
+| GET /api/auth/board | 선택 쿼리 `category`, `before` (마지막 글 ID) | `cat`, 최신순 `posts` 최대 20개, `more` |
+| POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
+| GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments` |
+| POST /api/auth/board?id=글ID | JSON `body` 1~200자 | 201 및 부모 글 `id` |
+
+`cat`은 고양이 번호, `created`는 밀리초 단위 시각이다. `mine`은 내 글 여부, 댓글의 `writer`는 원글 작성자 여부를 0 또는 1로 표시한다. 목록의 `replies`는 댓글 수다.
+
+잘못된 입력은 400, 없는 글은 404, 지원하지 않는 메서드는 405, JSON 이외의 등록 요청은 415, 같은 작성자의 분당 20회 초과 등록은 429, 저장소 오류는 503과 함께 `error`를 반환한다.

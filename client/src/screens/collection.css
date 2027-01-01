@@ -1,0 +1,52 @@
+.collection-nav { background:var(--green); border-bottom:1px solid var(--ink); flex:none }
+.collection-nav > div { display:flex; align-items:center; padding:0 18px 0 6px; height:clamp(54px,8.25cqh,70px); gap:4px }
+.collection-nav > div button:first-child { font:700 18px var(--text); width:44px; height:44px }
+.collection-nav > div h1 { font:26px var(--ui); margin-right:auto }
+.collection-nav nav { display:flex; gap:6px; padding:2px var(--edge) 14px }
+
+.collection-nav nav [aria-pressed=true] { background:var(--ink); color:var(--green); border-color:var(--ink) }
+.page.album:has(.collection-nav),.closet.rewards {
+  --edge:min(5.13cqw,20px);
+  padding-inline:var(--edge); padding-top:0; width:100%;
+}
+.page.album:has(.collection-nav) { --foot:max(42px,6cqh,calc(env(safe-area-inset-bottom) + 32px)) }
+.collection-nav { width:calc(100% + 2 * var(--edge)); text-align:left; color:var(--ink) }
+
+.collection-nav > div > button:last-child,.all-records {
+  border:1px solid; background:var(--paper); padding:0 14px; min-height:42px; font:700 14px var(--text)
+}
+
+.collection-nav nav button { flex:1; border:none; position:relative; white-space:nowrap; font:700 clamp(13px,3.8cqw,15px) var(--text); min-height:46px }
+.collection-nav nav i { width:9px; height:9px; border-radius:50%; background:#ef6036; position:absolute; top:4px; right:5px }
+main.closet.rewards { padding-bottom:max(22px,3cqh,env(safe-area-inset-bottom,0px)); gap:clamp(7px,1.6cqh,16px) }
+.closet.rewards .collection-nav { margin-inline:calc(-1 * var(--edge)) }
+.closet .all-records { background:var(--green); border:none; padding:0 12px }
+.album:has(.collection-nav) .album-grid { gap:1cqh 8px }
+.album:has(.collection-nav) .album-face { width:min(24cqw,clamp(48px,calc(17cqh - 57px),90px)) }
+@container (width > 600px) {
+  .page.album:has(.collection-nav),.closet.rewards { --edge:max(26px,calc((100cqw - 780px)/2)) }
+  .collection-nav > div { padding-inline:calc(var(--edge) - 12px) var(--edge) }
+  .album:has(.collection-nav) .album-face { width:min(100%,14cqh,118px) }
+}
+@container (height < 560px) {
+  .collection-nav nav { padding-bottom:6px }
+  .collection-nav nav button { min-height:38px }
+}
+
+
+.closet.rewards .gift-card .piece { max-width:110px; max-height:98px }
+
+@container (height < 640px) {
+  .closet.rewards .gift-card { padding:8px 12px; min-height:0; gap:10px }
+  .closet.rewards .gift-card .piece { max-width:54px; max-height:60px }
+  .closet.rewards .reward-list button { margin-bottom:6px; gap:10px }
+  .closet.rewards .reward-list span { width:46px; height:46px; border-radius:14px }
+  .closet.rewards .reward-list b { font-size:16px }
+}
+
+@media (min-width:800px) {
+  main.closet.rewards { --edge:5cqw; column-gap:4cqw }
+  .closet.rewards > .collection-nav { grid-column:1 / -1 }
+  .closet.rewards .closet-overview h1 { font-size:clamp(24px,3cqw,34px) }
+  .closet.rewards .closet-line { flex-wrap:wrap; gap:6px }
+}

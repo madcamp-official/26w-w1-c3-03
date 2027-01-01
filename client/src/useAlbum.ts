@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { requestJson } from "./request";
 import catalog from "../../server/catalog.json";
+import { useCloset } from "./closet";
 import { useAchievements } from "./achievements";
 
 type Entry = { first: number; count: number; unread: boolean };
@@ -42,12 +43,15 @@ async function requestAlbum(owner: string, change: { action: "load"; guest: Albu
 
 export function useAlbum(matched: boolean, pair: number) {
   const [entries, setEntries] = useState(loadGuest);
+  const [meetings, setMeetings] = useState(0);
   const achievements = useAchievements(entries.reduce((n, e) => n + (e?.count ?? 0), 0), entries.length > 0 && entries.every(e => !!e?.count),
-    entries.map(e => e?.count ?? 0));
+    entries.map(e => e?.count ?? 0), meetings);
   const { sync, reset, flush } = achievements;
   const [username, setUsername] = useState<string | null>(null);
   const [isAdmin, setAdmin] = useState(false);
   const [sessionId, setSessionId] = useState<string>();
+  const [loadedOwner, setLoadedOwner] = useState<string | null>(null);
+  const closet = useCloset(sessionId ? username : null, achievements);
   const [busy, setBusy] = useState(true);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState("");
@@ -61,6 +65,7 @@ export function useAlbum(matched: boolean, pair: number) {
 
   const forgetAccount = useCallback(() => {
     owner.current = null;
+    setLoadedOwner(null);
     ++edits.current;
     setUsername(null);
     setAdmin(false);
@@ -82,7 +87,8 @@ export function useAlbum(matched: boolean, pair: number) {
         setUsername(session.username);
         setAdmin(session.isAdmin === true);
         setSessionId(session.sessionId);
-        void sync(session.username);
+        // 홈은 먼저 열고, 옷장은 저장된 조합과 업적을 모두 읽은 뒤 처음 표시한다.
+        const progress = sync(session.username);
         setBusy(false);
         setSyncing(!!session.username);
         sessionReady?.();
@@ -108,6 +114,10 @@ export function useAlbum(matched: boolean, pair: number) {
           forgetAccount();
           setBusy(true);
           if (check > 0) throw error;
+        } finally {
+          void progress.then(() => {
+            if (current === revision.current && owner.current === session.username) setLoadedOwner(session.username);
+          });
         }
       }
       setError("");
@@ -194,6 +204,7 @@ export function useAlbum(matched: boolean, pair: number) {
       return entry ? { ...entry, count: entry.count + 1 } : { first, count: 1, unread: true };
     });
     setEntries(updated);
+    if (action === "meet") setMeetings(n => n + 1);
     if (!username) {
       guest.current = updated;
       try { localStorage.setItem(key, JSON.stringify(updated)); } catch { /* Current tab only. */ }
@@ -229,5 +240,6 @@ export function useAlbum(matched: boolean, pair: number) {
     if (entries[index]?.unread) change("read", index);
   }
   return { entries, markRead, count: entries.filter(Boolean).length, fresh: entries.findIndex(e => e?.unread),
-    username, isAdmin, sessionId, busy, syncing, error, login, logout, refresh, achievements };
+    username, isAdmin, sessionId, busy, syncing, error, login, logout, refresh, achievements, closet,
+    closetReady: closet.ready && loadedOwner === username };
 }

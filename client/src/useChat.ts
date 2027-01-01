@@ -6,6 +6,7 @@ import {
   type Again,
   type MatchInfo,
   type Game,
+  type GameResult,
   type GameAction,
   type Message,
   type Reaction,
@@ -22,6 +23,8 @@ export function useChat() {
   const [status, setStatus] = useState<Status>("home");
   const [joining, setJoining] = useState(false);
   const [notice, setNotice] = useState("");
+  const [results, setResults] = useState<GameResult[]>([]);
+  const draft = useRef("");
   const [messages, setMessages] = useState<Message[]>([]);
   const [game, setGame] = useState<Game>({ phase: "idle", revision: 0 });
   const [topic, setTopic] = useState(initialTopic);
@@ -44,7 +47,7 @@ export function useChat() {
   // 그래서 최신 값은 ref에서 읽고, 화면에는 state로 보여준다.
   const statusRef = useRef<Status>("home");
   const clockRef = useRef(clock);
-  const preference = useRef<{ cat: number; title?: string; sessionId?: string }>({ cat: 0 });
+  const preference = useRef<{ cat: number; outfit?: string[]; title?: string; sessionId?: string }>({ cat: 0 });
   const joiningRef = useRef(false); // 시작을 누른 뒤 waiting을 받을 때까지 true
   const retryTimer = useRef<number | undefined>(undefined);
   const deadline = useRef<number | undefined>(undefined);
@@ -171,7 +174,12 @@ export function useChat() {
       setTimedOut(false);
       setTopic({ revision: 0, topicIndex: data.topicOffset });
       onTyping(false);
-      setMessages([]);
+      // Only a mutually accepted continuation may reuse this tab's conversation.
+      if (!data.againId) {
+        setMessages([]);
+        setResults([]);
+        draft.current = "";
+      }
       setGame({ phase: "idle", revision: 0 });
       changeStatus("chatting");
     }
@@ -280,11 +288,11 @@ export function useChat() {
   }, []);
 
   // "대화 시작"과 "새 상대 찾기"가 함께 쓴다.
-  function start(cat: number, title?: string, sessionId?: string) {
+  function start(cat: number, title?: string, sessionId?: string, outfit?: string[]) {
     if (joiningRef.current) return;
     if (statusRef.current !== "home" && statusRef.current !== "ended") return;
     dismissAgain();
-    preference.current = { cat, title, sessionId };
+    preference.current = { cat, title, sessionId, outfit };
     changeJoining(true);
     setNotice("");
     beginRetryWindow();
@@ -361,7 +369,7 @@ export function useChat() {
     status,
     joining,
     notice,
-    messages,
+    messages, results, setResults, draft,
     game,
     play,
     ...match,

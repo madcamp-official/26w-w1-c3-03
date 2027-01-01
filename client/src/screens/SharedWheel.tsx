@@ -3,6 +3,15 @@ import type { GameAction, SharedWheelGame } from "../types";
 import { MenuPicker } from "./MenuPicker";
 import { Cat } from "../Cats";
 
+const dishes: Record<string, string> = {
+  돈가스: "🍖", 쌀국수: "🍜", 비빔밥: "🍚", 햄버거: "🍔", 김치찌개: "🍲", 초밥: "🍣",
+  파스타: "🍝", 피자: "🍕", 제육덮밥: "🍛", 부대찌개: "🥘", 타코: "🌮", 우동: "🍜",
+  김밥: "🍙", 냉면: "🍜", 닭갈비: "🍗", 떡볶이: "🍢", 라멘: "🍜", 볶음밥: "🍚",
+  마라탕: "🥘", 치킨: "🍗", 순두부찌개: "🍲", 포케: "🥗", 제육볶음: "🥩", 설렁탕: "🍲",
+  규동: "🍛", 도시락: "🍱", 토스트: "🍞", 샌드위치: "🥪", 샐러드볼: "🥗", 손칼국수: "🍜",
+  솥밥: "🍚", 로제파스타: "🍝", 치킨카레: "🍛", 짜장면: "🍜", 봉골레: "🍝", 오리쌀국수: "🍜",
+};
+
 export function SharedWheel({ game, play, archived, menu }: {
   game: SharedWheelGame; play: (action: GameAction) => void; archived?: boolean; menu: () => void;
 }) {
@@ -10,6 +19,7 @@ export function SharedWheel({ game, play, archived, menu }: {
   const ready = game.items.length === 6;
   const over = game.phase === "over";
   const spinning = !over && game.index !== undefined;
+  const rotation = game.index == null ? 0 : 1800 - game.index * 60;
   const winner = over && game.index !== undefined ? game.items[game.index] : "";
   const shared = winner && game.items.filter(value => value.toLowerCase() === winner.toLowerCase()).length === 2;
   return <section className="game-panel food-game">
@@ -19,9 +29,12 @@ export function SharedWheel({ game, play, archived, menu }: {
       <div className="wheel many shared-disc" aria-label="두 사람의 메뉴 룰렛">
         <div className="wheel-clip">
           <div className={"menu-disc" + (spinning ? " rolling" : "")}
-            style={{ transform: "rotate(" + (game.index == null ? 0 : 1800 - game.index * 60) + "deg)" }}>
+            style={{ transform: "rotate(" + rotation + "deg)" }}>
             {game.items.map((name, i) => <span key={i} title={name} className={over && i === game.index ? "chosen" : ""}
-              style={{ transform: "rotate(" + i * 60 + "deg) translateY(-35cqw) rotate(" + (i > 3 ? 90 : -90) + "deg)" }}>{name}</span>)}
+              style={{ transform: "rotate(" + i * 60 + "deg) translateY(-34cqw) rotate(" + (-i * 60 - rotation) + "deg)" }}>
+                <b aria-hidden="true">{Object.hasOwn(dishes, name) ? dishes[name] : "🍽️"}</b>
+                <em>{name}</em>
+              </span>)}
           </div>
         </div>
         <div className="hub"><Cat variant="chef" /></div>
@@ -45,8 +58,9 @@ export function SharedWheel({ game, play, archived, menu }: {
       </> : <>
         {!spinning && <button onClick={() => play({ action: "resign" })}>그만하기</button>}
         {ready ? <button disabled={spinning} onClick={() => play({ action: "spin" })}>{spinning ? "돌아가는 중…" : "같이 돌리기"}</button> :
-          <button disabled={game.mineReady || items.length !== 3} onClick={() => play({ action: "submitMenus", items })}>
-            {game.mineReady ? "선택 완료" : "메뉴 확정 " + items.length + "/3"}
+          game.mineReady ? <button onClick={() => play({ action: "editMenus" })}>다시 고르기</button> :
+          <button disabled={items.length !== 3} onClick={() => play({ action: "submitMenus", items })}>
+            {"메뉴 확정 " + items.length + "/3"}
           </button>}
       </>}
     </div>}

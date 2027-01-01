@@ -38,8 +38,15 @@ export async function createChatServer({ databasePath = process.env.DB_PATH ?? D
     };
   }
   // 세션이 종료된 계정의 매칭 대기를 바로 끝낸다. 진행 중인 익명 채팅은 유지한다.
-  function cancelWaiting(username) {
+  function cancelWaiting(username, sessionId) {
     context.sessionRevision++;
+    for (const socket of io.sockets.sockets.values()) {
+      if (sessionId ? socket.data.outfitSession === sessionId : socket.data.account === username) {
+        socket.data.outfit = undefined;
+        socket.data.outfitSession = undefined;
+      }
+    }
+    if (sessionId) return;
     for (const id of [...state.waitingQueue]) {
       const socket = io.sockets.sockets.get(id);
       if (socket?.data.account === username) socket.disconnect();

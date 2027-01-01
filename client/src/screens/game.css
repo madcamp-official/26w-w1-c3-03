@@ -379,7 +379,17 @@
 .food-game > .chef { width:min(32cqw,18cqh); }
 .food-game .shared-disc { width:min(78cqw,calc(100cqh - 380px),300px); min-width:138px; margin:14px auto 2px; }
 .shared-disc .menu-disc { background:conic-gradient(from -30deg,#ffbd7d 60deg,#ffe68c 60deg 120deg,#deefac 120deg 180deg,#bfdef7 180deg 240deg,#ffb6a9 240deg 300deg,#ded6fa 300deg); }
-.shared-disc .menu-disc span { width:27cqw; white-space:normal; overflow-wrap:anywhere; font-size:5cqw; line-height:1.12; }
+.shared-disc .menu-disc span {
+  display: grid; justify-items: center; width: 31cqw; gap: 1cqw;
+  font-size: clamp(10px, 5.6cqw, 16px); line-height: 1.1;
+}
+.shared-disc .menu-disc b { font: 10cqw/1 "Segoe UI Emoji", sans-serif; }
+.shared-disc .menu-disc em {
+  max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-style: normal;
+}
+.shared-disc .menu-disc .chosen { background: transparent; padding: 0; }
+.shared-disc .chosen em { padding: 1px 3px; border-radius: 5px; background: var(--ink); color: white; }
+.shared-disc .rolling em { visibility: hidden; }
 .shared-disc .menu-disc.rolling { animation:shared-spin 3.2s cubic-bezier(.16,.69,.2,1) both; }
 @keyframes shared-spin { from { transform:rotate(0); } }
 @media (prefers-reduced-motion:reduce) { .shared-disc .menu-disc.rolling { animation:none; transform:none !important; } }
@@ -424,5 +434,24 @@
     22% { transform: scale(1.08); }
     42%, 82% { transform: scale(1); }
     100% { transform: scale(.9); opacity: .65; }
+  }
+}
+
+.invite-time[data-resumed] { color: #883208; font-weight: 800; }
+.choice-track { width: 100%; height: 5px; overflow: hidden; border-radius: 6px; background: #e7e8d9; }
+.choice-track > div { height: 100%; background: #547345; transform-origin: left; }
+@media (prefers-reduced-motion: no-preference) {
+  .choice-track > div { transition: transform .28s linear; }
+}
+.match-board:has(.choice-track) .game-actions { justify-content: center; }
+.match-board:has(.choice-track) .game-actions button:only-child {
+  max-width: 50%; background: var(--paper); color: var(--ink);
+}
+.gaming[data-inline-chat]:not(.expanded) .log {
+  flex-basis: clamp(clamp(40px, 100cqh - 345px, min(14cqh, 124px)), var(--latest-height, 0px), min(26cqh, 160px));
+}
+@container (height < 420px) {
+  .gaming[data-inline-chat]:not(.expanded) .log {
+    flex-basis: clamp(40px, var(--latest-height, 40px), 21cqh);
   }
 }
