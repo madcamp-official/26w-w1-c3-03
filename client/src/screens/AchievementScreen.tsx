@@ -110,7 +110,7 @@ export function AchievementScreen({ album, home, chat = false, openCloset }: {
   };
   const Page = chat ? "section" : "main";
   return <Page className="page achievements" data-slide={slide}>
-    <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : "홈으로"}</button>
+    <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : "도감으로"}</button>
       {chat ? <span>대화 시간은 계속 흘러요</span> : <button className="closet-open" onClick={openCloset}>
         <img src={album.sessionId ? "/closet/master.svg" : "/closet/lock.svg"} alt="" />
         냥이 옷장 {album.sessionId ? album.closet.earned.length + "/9 ›" : "· 로그인"}</button>}</header>

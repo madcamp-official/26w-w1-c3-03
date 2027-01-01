@@ -355,3 +355,18 @@ node server/index.mjs
 ### 같은 상대와 한 번 더
 
 두 클라이언트가 join_queue에 canRepeat: true를 보내고 종료 시 연결되어 있으면 서버가 chat_again으로 30초 동안 유효한 제안 { id, state: "available", remainingMs }를 보낸다. 양쪽은 { id, accept: boolean }으로 같은 이벤트에 응답한다. 첫 동의에 sent / received를 보내고 두 번째 참가자까지 동의하면 기존 별명으로 새 방을 만들어 matched에 againId를 포함한다. 메시지와 게임은 초기화한다. 취소, 거절, 새 매칭, 연결 종료는 closed, 시간 초과는 expired로 끝낸다.
+
+## 몰캠 게시판
+
+로그인 없이 읽고 쓸 수 있다. 서버가 발급한 브라우저별 `flow_board` 쿠키로 내 글을 구분한다. 쿠키를 삭제하면 이전 작성자 표시를 복원할 수 없다. 고양이 별명은 중복될 수 있다.
+
+| 요청 | 입력 | 응답 |
+| --- | --- | --- |
+| GET /api/auth/board | 선택 쿼리 `category`, `before` (마지막 글 ID) | `cat`, 최신순 `posts` 최대 20개, `more` |
+| POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
+| GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments` |
+| POST /api/auth/board?id=글ID | JSON `body` 1~200자 | 201 및 부모 글 `id` |
+
+`cat`은 고양이 번호, `created`는 밀리초 단위 시각이다. `mine`은 내 글 여부, 댓글의 `writer`는 원글 작성자 여부를 0 또는 1로 표시한다. 목록의 `replies`는 댓글 수다.
+
+잘못된 입력은 400, 없는 글은 404, 지원하지 않는 메서드는 405, JSON 이외의 등록 요청은 415, 같은 작성자의 분당 20회 초과 등록은 429, 저장소 오류는 503과 함께 `error`를 반환한다.

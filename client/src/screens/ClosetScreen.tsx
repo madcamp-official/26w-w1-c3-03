@@ -30,16 +30,20 @@ function Preview({ outfit, happy, locked }: { outfit: Piece[]; happy?: boolean; 
   </div>;
 }
 
-export function ClosetScreen({ closet, back }: { closet: Closet; back: () => void }) {
+export function ClosetScreen({ closet, back, header, records, editing, login }: {
+  closet: Closet; back: () => void; header: (edit: () => void) => React.ReactNode;
+  records: () => void; editing: boolean; login?: () => void;
+}) {
   const { earned, outfit, rewards, fresh, markSeen } = closet;
   const [gift] = useState(fresh[0]);
-  const [view, setView] = useState<View>(gift ? "unlock" : "rewards");
+  const [view, setView] = useState<View>(editing ? "edit" : gift ? "unlock" : "rewards");
   const [draft, setDraft] = useState(outfit);
   const [slot, setSlot] = useState(0);
   const [focus, setFocus] = useState<Piece>();
   const [failed, setFailed] = useState(false);
   const selected = rewards.find(r => r.id === focus);
   const locked = selected && !selected.earned;
+  const collected = rewards.filter(r => r.earned);
   const next = rewards.filter(r => !r.earned).sort((a,b) => b.value/b.target - a.value/a.target)[0];
   function show(page: View) {
     if (view === "unlock" && gift) markSeen(gift);
@@ -59,6 +63,7 @@ export function ClosetScreen({ closet, back }: { closet: Closet; back: () => voi
     setDraft(draft.includes(id) && view === "edit" ? others : [...others, id]);
   }
   function edit(id?: Piece) {
+    if (login) return login();
     if (id) choose(id);
     else tab(0);
     show("edit");
@@ -76,29 +81,30 @@ export function ClosetScreen({ closet, back }: { closet: Closet; back: () => voi
   const preview = locked ? [...draft.filter(id => pieces[id].slot !== slot), selected.id] : draft;
   const done = view === "saved";
   return <main className={"closet " + view} key={view}>
-    <header className="mast"><button onClick={goBack}>‹　{view === "rewards" ? "돌아가기" : view === "edit" && locked ? "옷장" : "업적 보상"}</button>
-      <b>{view === "rewards" ? "나의 업적" : "냥이 옷장"}</b></header>
+    {view === "rewards" ? header(() => edit()) :
+      <header className="mast"><button onClick={goBack}>‹　{view === "edit" && locked ? "옷장" : "업적 보상"}</button>
+        <b>냥이 옷장</b></header>}
     {view === "rewards" ? <>
       <div className="closet-overview">
-      <div className="closet-line"><h1>내가 모은 소품</h1><b>{earned.length} / 9</b></div>
-      <p>칭호를 얻으면 어울리는 소품도 함께 열려요.</p>
-      <progress max={9} value={earned.length} aria-label="모은 소품" />
+      <div className="closet-line"><h1>내가 모은 소품</h1><b>{collected.length} / 9</b></div>
+
+      <progress max={9} value={collected.length} aria-label="모은 소품" />
       {next ? <button className="gift-card" onClick={() => edit(next.id)}>
         <Art id={next.id} /><span><small>다음 보상</small><b>{next.name}</b>
           {titles[next.id]} · {next.value} / {next.target}<br />{next.detail}</span>›</button>
         : <p className="gift-card">아홉 가지 소품을 모두 모았어요!</p>}
       </div>
       <div className="closet-inventory">
-      <h2>받은 보상</h2>
+      <div className="closet-line"><h2>받은 보상</h2><button className="all-records" onClick={records}>전체 업적 · 칭호 ›</button></div>
       <div className="reward-list">
-        {!earned.length && <p>아직 받은 소품이 없어요.<br />옷장에서 모든 소품을 미리 입혀 볼 수 있어요.</p>}
-        {rewards.filter(r => r.earned).map(r => <button key={r.id} onClick={() => { markSeen(r.id); edit(r.id); }}>
+        {!collected.length && <p>아직 받은 소품이 없어요.<br />옷장에서 모든 소품을 미리 입혀 볼 수 있어요.</p>}
+        {collected.map(r => <button key={r.id} onClick={() => { markSeen(r.id); edit(r.id); }}>
           <span><Art id={r.id} /></span><div><b>{r.name}{fresh.includes(r.id) && " · NEW"}</b>{titles[r.id]} · {r.detail}</div>›</button>)}
       </div>
       </div>
-      <button className="primary" onClick={() => edit()}>냥이 옷장 열기</button>
+      <button className="primary" onClick={() => edit()}>{login ? "로그인하고 옷장 열기" : "냥이 옷장 열기"}</button>
     </> : view === "edit" ? <>
-      <div className="closet-line"><h1>고양이 꾸미기</h1><span>보유　{earned.length} / 9</span></div>
+      <div className="closet-line"><h1>고양이 꾸미기</h1><span>보유　{collected.length} / 9</span></div>
       <Preview outfit={preview} locked={locked} />
       <div className="closet-controls">
       <div className="closet-tabs">{slots.map((name,i) => <button key={name} aria-pressed={i === slot} onClick={() => tab(i)}>{name}</button>)}</div>

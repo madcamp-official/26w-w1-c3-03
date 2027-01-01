@@ -3,7 +3,11 @@ import { go } from "../motion";
 import { useState } from "react";
 import type { useAlbum } from "../useAlbum";
 import { Cat, CatPair, CatProvider, ReceiverArt } from "../Cats";
+import { AccountScreen } from "./AccountScreen";
+import { ClosetScreen } from "./ClosetScreen";
+import { AchievementScreen } from "./AchievementScreen";
 import "./album.css";
+import "./collection.css";
 
 import catalog from "../../../server/catalog.json";
 const { cats } = catalog;
@@ -14,7 +18,7 @@ export function AlbumButton({ album, open, disabled }: { album: Collection; open
   return <button className="album-link" onClick={open} disabled={disabled}>
     <img src="/cats/paw.svg" alt="" />냥이 도감
     <strong>{album.count} / {cats.length}</strong>
-    {album.fresh >= 0 && <i role="img" aria-label="새 고양이 있음" />}
+    {(album.fresh >= 0 || album.closet.fresh.length > 0) && <i role="img" aria-label="새 고양이 또는 보상 있음" />}
   </button>;
 }
 
@@ -24,7 +28,28 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
   const detail = selected !== null;
   const entry = detail ? entries[selected] : null;
   const back = () => detail ? go("back", () => select(null)) : home();
-  useScreenBack(back);
+  const [tab, setTab] = useState<"cats" | "rewards" | "edit" | "records">("cats");
+  const openRewards = () => setTab("rewards");
+  const loading = tab === "edit" && !!album.sessionId && !album.closetReady;
+  useScreenBack(tab === "cats" ? back : loading ? openRewards : undefined);
+  const closet = album.closet;
+  const nav = (edit: () => void) => <header className="collection-nav">
+    <div><button aria-label="홈으로" onClick={home}>←</button><h1>냥이 도감</h1>
+      <button onClick={edit}>냥이 옷장</button></div>
+    <nav aria-label="도감 분류">
+      <button aria-pressed={tab === "cats"} onClick={() => setTab("cats")}>만난 냥이　{count} / {cats.length}</button>
+      <button aria-pressed={tab !== "cats"} onClick={() => setTab("rewards")}>
+        내 업적　{closet.rewards.filter(item => item.earned).length} / {closet.rewards.length}{closet.fresh.length > 0 && <i aria-label="새 보상" />}
+      </button>
+    </nav>
+  </header>;
+  if (tab === "records") return <AchievementScreen album={album} home={() => setTab("rewards")} openCloset={() => setTab("edit")} />;
+  if (tab === "edit" && !album.sessionId) return <AccountScreen closet home={openRewards} onLogin={album.login} />;
+  if (loading) return <main className="closet"><button onClick={openRewards}>‹ 도감으로</button>
+    <p role="status">{album.error || "옷장을 열고 있어요…"}</p></main>;
+  if (tab !== "cats") return <ClosetScreen key={album.sessionId || "guest"} closet={closet}
+    login={album.closetReady ? undefined : () => setTab("edit")} back={home} header={nav}
+    records={() => setTab("records")} editing={tab === "edit"} />;
   function show(index: number) {
     // 만난 고양이는 카드가 뒤집히며 열리므로 화면을 밀지 않는다.
     if (entries[index]) select(index);
@@ -35,7 +60,8 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
     : !count ? "첫 고양이 만나러 가기　→" : fresh >= 0 ? "새로 만난 " + cats[fresh][0] + " 보기　→" : "새 친구 만나러 가기　→";
 
   return <main className="page album">
-    <header className="mast"><button onClick={back}>‹　{detail ? "도감" : "홈으로"}</button>냥이 도감</header>
+    {detail ? <header className="mast"><button onClick={back}>‹　도감</button>냥이 도감</header>
+      : nav(() => setTab("edit"))}
     <div className="album-body" key={selected ?? "list"}>
       {!detail ? <>
         <div className="album-heading"><h1>{count === cats.length ? "모두 만났어요!" : "만난 냥이들"}</h1><b>{count} / {cats.length}</b></div>

@@ -6,8 +6,7 @@ import { closeSheet, go } from "../motion";
 import { preloadLunch } from "../preload";
 import { LunchScreen } from "./LunchScreen";
 import { AccountScreen } from "./AccountScreen";
-import { ClosetScreen } from "./ClosetScreen";
-import { AchievementButton, AchievementScreen } from "./AchievementScreen";
+import { BoardCat, BoardScreen } from "./BoardScreen";
 import type { useAlbum } from "../useAlbum";
 import { AlbumButton, AlbumScreen } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
@@ -29,12 +28,7 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "achievements" | "closet">("home");
-  const closetParent = useRef<"home" | "achievements">("home");
-  function openCloset() {
-    closetParent.current = screen === "achievements" ? "achievements" : "home";
-    setScreen("closet");
-  }
+  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board">("home");
   const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
@@ -74,15 +68,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       onStart={onStart} onHome={() => go("back", () => setDismissed(true))} joining={joining} />;
   }
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
-  if (screen === "closet") {
-    const back = () => setScreen(closetParent.current);
-    if (!username || !album.sessionId) return <AccountScreen closet onLogin={album.login} home={back} />;
-    if (!album.closetReady) return <main className="closet"><header className="mast">
-      <button onClick={back}>‹　돌아가기</button><b>냥이 옷장</b></header>
-      <p role="status">{album.error || "옷장을 열고 있어요…"}</p></main>;
-    return <ClosetScreen key={username} closet={album.closet} back={back} />;
-  }
-  if (screen === "achievements") return <AchievementScreen album={album} home={() => setScreen("home")} openCloset={openCloset} />;
+  if (screen === "board") return <BoardScreen home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
     start={() => go("forward", () => { changeScreen("home"); onStart(); })} />;
@@ -99,15 +85,13 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <CatPair onPlay={played} />
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
-      <button className="closet-open" disabled={joining || busy} onClick={openCloset}>
-        <img src={album.sessionId ? "/closet/master.svg" : "/closet/lock.svg"} alt="" />
-        냥이 옷장 {!album.sessionId ? "· 로그인" : album.closet.fresh.length ? "· NEW" : "›"}
-      </button>
       <div className="home-links">
         <button className="lunch-open" onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>
-          <img draggable={false} src="/lunch/chef.svg" alt="" />오늘 뭐 먹지? 룰렛<span aria-hidden="true">›</span>
+          <img draggable={false} src="/lunch/chef.svg" alt="" />점심 룰렛<span aria-hidden="true">›</span>
         </button>
-        <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("achievements")} />
+        <button className="community-open" disabled={joining || busy} onClick={() => setScreen("board")}>
+          <BoardCat index={0} />몰캠 게시판<span aria-hidden="true">›</span>
+        </button>
       </div>
     </div>
     <button className="primary" onClick={onStart} disabled={joining || busy}>

@@ -1,0 +1,179 @@
+import { useEffect, useRef, useState } from "react";
+import { CatProvider, ReceiverArt } from "../Cats";
+import { useScreenBack } from "../useScreenBack";
+import { go } from "../motion";
+import { cats } from "../../../server/catalog.json";
+import "./board.css";
+
+const categories = ["전체", "같이해요", "질문", "잡담"];
+type Entry = { id: number; cat: number; mine: number; writer?: number; created: number; body: string };
+type Post = Entry & { category: string; title: string; replies: number; comments: Entry[] };
+type Feed = { cat: number; posts: Post[]; more: boolean };
+const endpoint = "/api/auth/board";
+
+async function request(path: string, payload?: object) {
+  const response = await fetch(endpoint + path, {
+    signal: AbortSignal.timeout(10000),
+    ...(payload && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+function age(time: number) {
+  const minutes = Math.floor((Date.now() - time) / 60000);
+  if (minutes < 1) return "방금";
+  if (minutes < 60) return minutes + "분 전";
+  if (minutes < 1440) return Math.floor(minutes / 60) + "시간 전";
+  return new Date(time).toLocaleDateString("ko-KR");
+}
+
+export function BoardCat({ index }: { index: number }) {
+  return <span className="album-face board-face" style={{ background: cats[index][2] }} aria-hidden="true">
+    <CatProvider pair={index}><ReceiverArt /></CatProvider>
+  </span>;
+}
+
+function Author({ item }: { item: Entry }) {
+  return <span className="post-author"><BoardCat index={item.cat} />
+    {cats[item.cat][0]}{item.mine ? " (나)" : ""}{item.writer ? " · 글쓴이" : ""} · {age(item.created)}
+  </span>;
+}
+
+function Filters({ value, select, writing = false }: { value: string; select: (s: string) => void; writing?: boolean }) {
+  return <nav aria-label="게시글 분류">{categories.slice(writing ? 1 : 0).map(c =>
+    <button type="button" key={c} aria-pressed={value === c} onClick={() => select(c)}>{c}</button>)}</nav>;
+}
+
+export function BoardScreen({ home }: { home: () => void }) {
+  const [alias, setAlias] = useState<number>();
+  const [category, select] = useState("전체");
+  const [view, change] = useState<number | "write" | null>(null);
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [more, setMore] = useState(false);
+  const [post, setPost] = useState<Post>();
+  const [title, setTitle] = useState("");
+  const [body, setBody] = useState("");
+  const [draftCategory, setDraftCategory] = useState("잡담");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [revision, reload] = useState(0);
+  const thread = useRef<HTMLDivElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const bottom = useRef(false);
+  const writing = view === "write";
+  function back() {
+    if (saving) return;
+    if (view === null) return home();
+    if (writing && (title.trim() || body.trim()) && !window.confirm("작성 중인 글을 지울까요?")) return;
+    go("back", () => {
+      change(null); setTitle(""); setBody(""); setError(""); setPost(undefined);
+    });
+  }
+  useScreenBack(back);
+  const [before, setBefore] = useState<number>();
+  const loadedPage = useRef<number>(undefined);
+  useEffect(() => {
+    if (writing) return;
+    let active = true;
+    setLoading(true);
+    setError("");
+    const params = new URLSearchParams();
+    if (view) params.set("id", String(view));
+    else if (before && loadedPage.current === before) return setLoading(false);
+    else {
+      if (category !== "전체") params.set("category", category);
+      if (before) params.set("before", String(before));
+    }
+    request("?" + params).then(data => {
+      if (!active) return;
+      if (view) setPost(data);
+      else {
+        const feed: Feed = data;
+        loadedPage.current = before;
+        setAlias(feed.cat);
+        setPosts(prev => before ? [...prev, ...feed.posts] : feed.posts);
+        setMore(feed.more);
+      }
+    }).catch(() => {
+      if (active) setError("불러오지 못했어요.");
+    }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [view, category, revision, before, writing]);
+  useEffect(() => {
+    if (post && bottom.current && thread.current) {
+      thread.current.scrollTop = thread.current.scrollHeight;
+      bottom.current = false;
+    }
+  }, [post]);
+  function filter(c: string) {
+    loadedPage.current = undefined;
+    select(c); setBefore(undefined); setPosts([]); setMore(false); reload(v => v + 1);
+    list.current?.scrollTo(0, 0);
+  }
+  async function submit() {
+    if (saving || !body.trim() || (writing && !title.trim())) return;
+    setSaving(true); setError("");
+    try {
+      const result = await request(writing ? "" : "?id=" + view, writing ? { title, body, category: draftCategory } : { body });
+      setTitle(""); setBody("");
+      if (writing) {
+        filter("전체");
+        change(result.id);
+      } else {
+        bottom.current = true;
+        setPosts(items => items.map(item => item.id === view ? { ...item, replies: item.replies + 1 } : item));
+        reload(v => v + 1);
+      }
+    } catch (e) {
+      setError(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : "등록하지 못했어요. 다시 시도해 주세요.");
+    } finally { setSaving(false); }
+  }
+  return <main className="community">
+    <header>
+      <button aria-label="뒤로 가기" disabled={saving} onClick={back}>←</button>
+      <h1>{writing ? "글쓰기" : "몰캠 게시판"}</h1>
+      {writing ? <button className="board-action" disabled={saving || !title.trim() || !body.trim()} onClick={submit}>등록</button>
+        : view === null ? <button className="board-action" onClick={() => go("forward", () => {
+          setDraftCategory(category === "전체" ? "잡담" : category); setError(""); change("write");
+        })}>＋ 글쓰기</button>
+        : post && <button className="board-tag" onClick={() => { if (!saving) { filter(post.category); back(); } }}>{post.category}</button>}
+    </header>
+    {error && <div role="alert">{error} {error === "불러오지 못했어요." && <button onClick={() => reload(v => v + 1)}>다시 시도</button>}</div>}
+    <section hidden={view !== null} className="board-feed">
+      <Filters value={category} select={filter} />
+      <div className="board-scroll" ref={list}>
+        {posts.map(p => <button key={p.id} className="post-row" onClick={() => go("forward", () => change(p.id))}>
+          <Author item={p} /><span className="board-tag" data-kind={p.category}>{p.category}</span>
+          <b>{p.title}</b><span>{p.body}</span><strong>댓글 {p.replies}</strong>
+        </button>)}
+        {loading ? <p role="status">불러오는 중…</p> : !error && (more ?
+          <button className="board-more" onClick={() => setBefore(posts.at(-1)?.id)}>더 보기</button> :
+          !posts.length && <div className="board-empty"><BoardCat index={1} /><h2>아직 글이 없어요</h2><p>첫 이야기를 들려주세요!</p></div>)}
+      </div>
+    </section>
+    {writing ? <section className="board-editor board-scroll">
+      <h2>어떤 이야기인가요?</h2>
+      <Filters writing value={draftCategory} select={setDraftCategory} />
+      <input disabled={saving} aria-label="제목" maxLength={60} placeholder="제목을 적어 주세요" value={title} onChange={e => setTitle(e.target.value)} />
+      <textarea disabled={saving} aria-label="내용" maxLength={1000} placeholder="몰캠 친구들에게 하고 싶은 이야기를 적어 주세요." value={body} onChange={e => setBody(e.target.value)} />
+      <small>{body.length} / 1000</small>
+      <p>{alias !== undefined && <BoardCat index={alias} />}<span>공개 별명 · {alias !== undefined ? cats[alias][0] : "익명 고양이"}<br />개인정보는 적지 말아 주세요.</span></p>
+    </section> : view !== null && (post ? <>
+      <div className="board-scroll thread" ref={thread}>
+        <Author item={post} /><h2>{post.title}</h2><p>{post.body}</p>
+        <h3>댓글 {post.comments.length}</h3>
+        {post.comments.map(reply => <article key={reply.id}>
+          <Author item={reply} /><p>{reply.body}</p>
+        </article>)}
+        {!post.comments.length && <div className="board-empty"><BoardCat index={1} />첫 댓글을 남겨 보세요!</div>}
+      </div>
+      <form onSubmit={e => { e.preventDefault(); void submit(); }}>
+        <input readOnly={saving} aria-label="댓글" placeholder="댓글을 적어 주세요" maxLength={200} value={body} onChange={e => setBody(e.target.value)} />
+        <button disabled={!body.trim() || saving}>등록</button>
+      </form>
+    </> : !error && <p role="status">불러오는 중…</p>)}
+  </main>;
+}

@@ -4,6 +4,7 @@ import { clientAddress, createHealth } from "./health.mjs";
 import { serveAdmin, updateAdmin } from "./admin.mjs";
 import { syncAlbum } from "./album.mjs";
 import { syncAchievements } from "./achievements.mjs";
+import { community } from "./community.mjs";
 import { createErrorCollector } from "./clientErrors.mjs";
 
 const derive = promisify(scrypt);
@@ -62,6 +63,19 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
       res.end(JSON.stringify(body));
     }
     const fail = (status, error) => send(status, { error });
+    if (action === "board") {
+      if (!["GET", "POST"].includes(req.method)) return fail(405, "잘못된 요청 방식이에요.");
+      if (req.method === "POST" && !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) {
+        return fail(415, "JSON 요청이 필요해요.");
+      }
+      try {
+        const body = req.method === "POST" ? await readCredentials(req) : null;
+        return community(db, req, res, body, send, fail);
+      } catch (error) {
+        health.record("server", "board", error);
+        return fail(503, "잠시 후 다시 시도해 주세요.");
+      }
+    }
     const write = ["admin/revoke", "admin/password"].includes(action);
     const admin = write || ["admin", "admin/stats", "admin/dashboard"].includes(action);
     if (!admin && !["signup", "login", "me", "logout", "album"].includes(action)) return fail(404, "잘못된 경로예요.");
