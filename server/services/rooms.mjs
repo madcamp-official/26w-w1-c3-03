@@ -2,6 +2,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { USER_STATUS } from "../state.mjs";
 
 import { createConversation, names as NICKNAMES } from "../conversation.mjs";
+import { createGame } from "../game.mjs";
 
 export function createRoom(firstSocket, secondSocket, { state, store }) {
   // 대기 중이던 고양이를 유지하고 같은 조합일 때만 한쪽을 바꾼다.
@@ -16,6 +17,7 @@ export function createRoom(firstSocket, secondSocket, { state, store }) {
     id: randomUUID(),
     startedAt: Date.now(),
     conversation: createConversation(),
+    game: createGame([firstSocket.id, secondSocket.id]),
     participants: [
       { socketId: firstSocket.id, nickname: NICKNAMES[firstIndex], clientIdHash: firstSocket.data.clientIdHash },
       { socketId: secondSocket.id, nickname: NICKNAMES[secondIndex], clientIdHash: secondSocket.data.clientIdHash },
@@ -41,6 +43,14 @@ export function createRoom(firstSocket, secondSocket, { state, store }) {
       partnerNickname: room.participants[1 - index].nickname,
     });
   });
+}
+
+// 채팅 중인 연결이 속한 방. 없으면 undefined를 돌려준다.
+export function findRoom(socket, { state }) {
+  const user = state.users.get(socket.id);
+  if (user?.status !== USER_STATUS.CHATTING) return;
+  const room = state.rooms.get(user.roomId);
+  if (room?.participants.some(member => member.socketId === socket.id)) return room;
 }
 
 // 명시적인 퇴장과 연결 해제가 공유한다. 중복 호출 시 아무 작업도 하지 않는다.

@@ -4,6 +4,7 @@
 import { Server } from "socket.io";
 
 import { createConversation, names } from "../server/conversation.mjs";
+import { createGame } from "../server/game.mjs";
 
 const PORT = Number(process.env.PORT) || 3000;
 const MATCH_DELAY = 1000;
@@ -16,6 +17,7 @@ io.on("connection", (socket) => {
   let state = "idle"; // "idle" | "waiting" | "chatting"
   let timers = [];
   let conversation;
+  let game;
   let matchIndex = Math.floor(Math.random() * names.length);
 
   const later = (fn, delay) => timers.push(setTimeout(fn, delay));
@@ -34,6 +36,7 @@ io.on("connection", (socket) => {
     later(() => {
       state = "chatting";
       conversation = createConversation();
+      game = createGame(["me", "partner"]);
       const mine = names[preference?.cat] ?? names[0];
       if (names[matchIndex % names.length] === mine) matchIndex++;
       socket.emit("matched", {
@@ -53,6 +56,28 @@ io.on("connection", (socket) => {
     const topic = conversation.change(request);
     if (topic) socket.emit("topic_changed", topic);
   });
+
+  // 미니게임의 가짜 상대는 규칙에 맞는 수를 아무거나 고른다.
+  const sendGame = () => {
+    socket.emit("game_state", game.view("me"));
+    const view = game.view("partner");
+    if (!view || view.finished) return;
+    const moves = view.type === "balance"
+      ? (view.myPick === null ? [0, 1] : [])
+      : (view.myTurn ? [...view.board.keys()].filter(i => view.board[i] === null) : []);
+    if (!moves.length) return;
+    const value = moves[Math.floor(Math.random() * moves.length)];
+    later(() => {
+      if (game.move("partner", { id: view.id, value })) sendGame();
+    }, REPLY_DELAY);
+  };
+  for (const [event, action] of [
+    ["start_game", "start"], ["game_move", "move"], ["next_game", "next"], ["close_game", "close"],
+  ]) {
+    socket.on(event, request => {
+      if (state === "chatting" && game[action]("me", request)) sendGame();
+    });
+  }
 
   socket.on("send_message", (data) => {
     if (state !== "chatting" || typeof data?.text !== "string") return;

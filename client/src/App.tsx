@@ -3,9 +3,11 @@ import { AlbumScreen, useAlbum } from "./screens/AlbumScreen";
 import { CatProvider, randomPair } from "./Cats";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChatScreen } from "./screens/ChatScreen";
+import { GameScreen } from "./screens/GameScreen";
 import { StartScreen, Result } from "./screens/StartScreen";
 import { WaitingScreen } from "./screens/WaitingScreen";
 import { useChat } from "./useChat";
+import { useGame } from "./useGame";
 import "./style.css";
 
 // Chrome device emulation and the soft keyboard can shrink the visible
@@ -109,6 +111,7 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
   // 서버의 waiting 응답을 기다리는 동안에도 대기 화면을 유지한다.
   const screen = chat.joining ? "waiting" : chat.status;
   useMatchTransition(screen);
+  const game = useGame();
   const album = useAlbum(chat.status === "chatting", pair);
   const [showCard, setShowCard] = useState(false);
 
@@ -147,7 +150,13 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
     detail="대화가 끝나서 더 보낼 수 없어요." joining={chat.joining}
     onStart={rematch} {...summary} onHome={home} />;
 
-  return <ChatScreen chat={chat}
-    onLeave={() => { setFinished(true); chat.leave(); }}
-  />;
+  const leave = () => { setFinished(true); chat.leave(); };
+  // 게임 중에는 대화를 가린다. 쓰던 글과 스크롤 위치가 남도록 채팅 화면을 없애지는 않는다.
+  return <>
+    {game.state && <GameScreen state={game.state} game={game} timer={chat.timer}
+      partnerNickname={chat.partnerNickname} onLeave={leave} />}
+    <div className="chat-layer" hidden={game.state !== null}>
+      <ChatScreen chat={chat} onLeave={leave} onStartGame={game.start} />
+    </div>
+  </>;
 }

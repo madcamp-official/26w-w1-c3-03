@@ -55,6 +55,11 @@ const socket = io({
 | 서버 → 클라이언트 | `matched` | `{ myNickname: string, partnerNickname: string }` | 매칭 완료 |
 | 서버 → 클라이언트 | `new_message` | `{ sender: "me" 또는 "partner", text: string, sentAt: number }` | 메시지 수신 |
 | 서버 → 클라이언트 | `partner_left` | 없음 | 상대 퇴장 또는 연결 해제 |
+| 클라이언트 → 서버 | `start_game` | `{ type: "balance" \| "tictactoe" \| "omok" }` | 미니게임 시작 |
+| 클라이언트 → 서버 | `game_move` | `{ id: number, value: number }` | 선택하기 또는 돌 놓기 |
+| 클라이언트 → 서버 | `next_game` | `{ id: number }` | 다음 문제 또는 한 판 더 |
+| 클라이언트 → 서버 | `close_game` | `{ id: number }` | 게임 그만하기 |
+| 서버 → 클라이언트 | `game_state` | `GameState` 또는 `null` | 현재 게임의 전체 상태 |
 
 업무 요청에는 acknowledgement 콜백이나 HTTP 상태 코드가 없다. 잘못된 상태·입력의 요청은 무시하고 별도 업무 오류 이벤트는 보내지 않는다. `connect`, `connect_error`, `disconnect`는 Socket.IO가 제공하는 연결 이벤트이다.
 
@@ -191,6 +196,19 @@ socket.on("partner_left", () => {
 Socket.IO 자체도 연결 해제 시 해당 소켓의 방 가입을 해제한다. 서버는 여기에 더해 서비스의 방·사용자 상태를 정리하고 상대에게 알린다. [Socket.IO 방 문서](https://socket.io/docs/v4/rooms/)
 
 클라이언트는 `reconnection: false`로 자동 재연결을 끈다. 다시 시작할 때 연결하고 `connect`를 받은 뒤 `join_queue`를 보낸다. 기존 방 복구나 대화 기록 복구는 제공하지 않는다.
+
+## 9. 미니게임
+
+채팅 중에만 할 수 있고 한 방에서 한 번에 하나만 열린다. 한 사람이 시작하면 상대의 수락 없이 양쪽에 열리고, 둘 중 누구나 그만할 수 있다. 규칙과 밸런스 게임 문제는 `server/game.mjs`에 있다.
+
+- 요청이 반영될 때마다 두 사람에게 각자 기준(`"me"`, `"partner"`)의 `game_state`를 보낸다. 형식은 `client/src/types.ts`의 `GameState`이다. 게임을 그만하면 `null`을 보낸다.
+- `id`는 판이나 문제가 바뀔 때마다 달라진다. 요청에는 마지막으로 받은 `id`를 넣으며, 지난 `id`의 요청은 무시한다. 그래서 둘이 동시에 다음을 눌러도 한 번만 넘어간다.
+- `value`는 밸런스 게임에서 `0` 또는 `1`, 보드게임에서 왼쪽 위부터 센 칸 번호이다.
+- 밸런스 게임은 둘 다 고르기 전까지 `partnerPicked`만 알리고 상대의 선택은 보내지 않는다.
+- 틱택토는 3×3에서 세 개, 오목은 9×9에서 다섯 개 이상을 이으면 이긴다. 오목의 금수 규칙은 없다. 다음 판은 선공을 바꾼다.
+- 게임과 대화는 별개 기능이다. 게임이 열려 있는 동안 프론트는 대화 내역과 입력창을 모두 가리고, 그만하면 하던 대화로 돌아간다.
+- 게임이 열려 있는 동안 프론트는 2분 대화 타이머를 멈추고, 그만하면 남은 시간부터 이어서 센다. 서버에는 타이머가 없다.
+- 게임 내용은 메시지로 보내거나 DB에 저장하지 않으며 방이 끝나면 사라진다.
 
 ## 최소 사용 예시
 

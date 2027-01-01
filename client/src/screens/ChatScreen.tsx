@@ -1,62 +1,20 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
+import { MAX_MESSAGE_LENGTH, type ChatScreenProps, type GameType } from "../types";
 import { Masthead } from "./StartScreen";
-import { Cat, CatPair, ReceiverArt } from "../Cats";
+import { CatPair, ReceiverArt } from "../Cats";
+import { GameMenu } from "./GameScreen";
+import { RoomHeader } from "./RoomHeader";
 
 import catalog from "../../../server/catalog.json";
 import type { useChat } from "../useChat";
 
 const { greetings, topics } = catalog;
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
-const CHAT_SECONDS = 120;
 
-function ChatHeader({ startedAt, partnerNickname, onExit }: { startedAt: number; partnerNickname: string; onExit: () => void }) {
-  const [seconds, setSeconds] = useState(CHAT_SECONDS);
-
-  useEffect(() => {
-    const end = startedAt + CHAT_SECONDS * 1000;
-    let timeout: number;
-    // 탭이 숨겨져 타이머가 늦게 실행돼도 실제 경과 시간으로 보정한다.
-    function update() {
-      window.clearTimeout(timeout);
-      const remaining = Math.max(0, end - Date.now());
-      const next = Math.ceil(remaining / 1000);
-      setSeconds(next);
-      if (next > 0) {
-        timeout = window.setTimeout(update, remaining - (next - 1) * 1000);
-      }
-    }
-    update();
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      window.clearTimeout(timeout);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, [startedAt]);
-
-  const clock = [Math.floor(seconds / 60), seconds % 60]
-    .map(value => String(value).padStart(2, "0")).join(":");
-  const phase = seconds === 0 ? "elapsed" : seconds <= 10 ? "urgent" : seconds <= 30 ? "soon" : "normal";
-  const showThirty = seconds <= 30 && seconds > 27;
-  const showTen = seconds <= 10 && seconds > 7;
-  const alert = showThirty || showTen;
-  const label = seconds === 0 ? "2분 경과" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
-  return <header className="top">
-    <Cat avatar alert={alert} />
-    <div className="partner-info">
-      <h1 className={partnerNickname.length > 6 ? "long-name" : undefined}>{partnerNickname}</h1>
-      <span><img src="/cats/dot.svg" alt="" />연결됨</span>
-    </div>
-    <div className="chat-timer" data-phase={phase}>
-      <small role="status">{label}</small>
-      <strong role="timer" aria-label="남은 시간">{clock}</strong>
-    </div>
-    <button className="exit" onClick={onExit}>나가기</button>
-  </header>;
-}
-
-export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>; onLeave: ChatScreenProps["onLeave"] }) {
-  const { messages, myNickname, partnerNickname, startedAt, typing, changeTopic, send: onSend } = chat;
+export function ChatScreen({ chat, onLeave, onStartGame }: {
+  chat: ReturnType<typeof useChat>; onLeave: ChatScreenProps["onLeave"]; onStartGame: (type: GameType) => void;
+}) {
+  const { messages, myNickname, partnerNickname, timer, typing, changeTopic, send: onSend } = chat;
   const lastSignal = useRef(0);
   function draft(value: string) {
     setText(value);
@@ -73,7 +31,6 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const follow = useRef(true);
   const topic = chat.topics.at(-1)!;
   const input = useRef<HTMLTextAreaElement>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const question = topics[topic.round]?.[topic.choice];
   const answers = messages.slice(topic.start).filter(m => !greetings.includes(m.text));
@@ -202,7 +159,9 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   </main>;
 
   return <main className="chat" ref={chatPage}>
-    <ChatHeader startedAt={startedAt} partnerNickname={partnerNickname} onExit={() => dialog.current?.showModal()} />
+    <RoomHeader timer={timer} partnerNickname={partnerNickname} onLeave={onLeave} />
+
+    <GameMenu onStart={onStartGame} />
 
     {question && !ready && <section className="topic" aria-live="polite">
       <img src="/cats/paw.svg" alt="" />
@@ -263,11 +222,5 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
         }} />
       <button onMouseDown={e => e.preventDefault()} disabled={!text.trim()}>전송</button>
     </form>
-    <dialog ref={dialog} aria-labelledby="leave-title">
-      <h2 id="leave-title">대화를 끝낼까요?</h2>
-      <p>대화는 서버에 저장돼요.<br />이 방에는 다시 들어올 수 없어요.</p>
-      <button className="primary" onClick={() => dialog.current?.close()}>계속 대화하기</button>
-      <button className="plain" onClick={onLeave}>나가기</button>
-    </dialog>
   </main>;
 }
