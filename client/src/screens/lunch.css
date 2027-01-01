@@ -96,7 +96,51 @@
   position: relative; margin: 3cqh auto 2cqh; background: var(--paper); display: grid; place-items: center;
 }
 .plate::before { content: ""; position: absolute; inset: 5%; border: 1.5px solid #dfddcf; border-radius: 50%; }
-.plate > img:first-child { width: 62%; max-height: 65%; }
+.dish { position: relative; width: 62%; aspect-ratio: 1; }
+.dish-motion, .dish-motion img { display: block; width: 100%; height: 100%; }
+.dish-motion svg { position: absolute; width: 14%; top: 5%; left: 8%; opacity: 0; pointer-events: none;
+  stroke: #322a21; stroke-width: 2; stroke-linecap: round; fill: #ffcf52; }
+.dish-motion svg:nth-of-type(2) { left: 44%; top: -9%; }
+.dish-motion svg:last-child { left: 81%; top: 2%; }
+.steam svg { fill: none; stroke: #94532d; stroke-width: 3; }
+.fizz svg { fill: #fff; stroke: #95531c; }
+.wheel-stickers { position: absolute; inset: 0; }
+.wheel-stickers img { position: absolute; width: 12%; height: 12%; left: 0; top: 0; rotate: -14deg; }
+.wheel-stickers img:nth-child(even) { left: auto; right: 0; rotate: 14deg; }
+.wheel-stickers img:nth-child(n+3) { top: auto; bottom: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .wheel-stickers img, .lunch-picker .pick-options img, .places button img {
+    animation: food-pop .52s cubic-bezier(.2,.8,.35,1) backwards;
+  }
+  .wheel-stickers img:nth-child(2), .pick-options button:nth-child(2) img, .places button:nth-child(2) img { animation-delay: 60ms; }
+  .wheel-stickers img:nth-child(3), .pick-options button:nth-child(3) img, .places button:nth-child(3) img { animation-delay: 120ms; }
+  .wheel-stickers img:nth-child(4), .pick-options button:nth-child(n+4) img, .places button:nth-child(n+4) img { animation-delay: 180ms; }
+  .slice.winner img, .dish-motion img { animation: food-pop .58s ease-out; }
+  .dish-motion.steam img { animation: food-simmer .65s ease-in-out; }
+  .dish-motion.fizz img { transform-origin: 50% 90%; animation: food-cheers .7s ease-in-out; }
+  .dish-motion svg { animation: food-rise .78s .12s ease-out; }
+  .dish-motion svg:nth-of-type(2) { animation-delay: .26s; }
+  .dish-motion svg:last-child { animation-delay: .38s; }
+}
+@keyframes food-pop {
+  0% { transform: scale(.65) translateY(12%); opacity: 0; }
+  45% { transform: translateY(-9%) rotate(-6deg) scale(1.08); }
+  72% { transform: translateY(2%) rotate(3deg) scale(.97); }
+  100% { transform: none; }
+}
+@keyframes food-simmer {
+  25%, 65% { transform: translateY(-5%) rotate(-3deg); }
+  45%, 82% { transform: rotate(2deg); }
+}
+@keyframes food-cheers {
+  35% { transform: translateY(-10%) rotate(13deg); }
+  68% { transform: rotate(-7deg); }
+}
+@keyframes food-rise {
+  0% { transform: translateY(50%) scale(.4); opacity: 0; }
+  28%, 62% { opacity: 1; }
+  100% { transform: translateY(-95%) scale(1.1); opacity: 0; }
+}
 .plate .chef { position: absolute; width: 37%; right: -10%; bottom: -4%; }
 .generic .plate { width: min(32cqh,69cqw); margin-bottom: 4cqh; }
 .generic .plate .chef { width: 32%; right: -3%; rotate: 9deg; }

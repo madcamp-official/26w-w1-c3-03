@@ -6,7 +6,31 @@ import { categories, colors, createSnackPicker, menuChoices, places, recordDraw,
 import "./lunch.css";
 
 function Art({ name }: { name: string }) {
-  return <img className={"food-art " + name} src={"/lunch/" + name + ".svg"} alt="" />;
+  return <img draggable={false} className={"food-art " + name} src={"/lunch/" + name + ".svg"} alt="" />;
+}
+
+const stickers = {
+  전체: ["burger", "pizza", "sushi", "noodles"],
+  점심: ["toast", "bowl", "burger", "sushi"],
+  저녁: ["stew", "taco", "pizza", "pasta"],
+  술: ["beer", "wine", "highball", "soju"],
+};
+
+function FoodReaction({ item }: { item: Choice }) {
+  const [replay, setReplay] = useState(0);
+  const hot = ["stew", "noodles", "pasta"].includes(item.icon) && item.name !== "냉면";
+  const effect = item.snacks ? "fizz" : hot ? "steam" : "twinkle";
+  return <button type="button" className="dish" aria-label={(item.meal || item.name) + " 그림 움직이기"}
+    onClick={() => setReplay(n => n + 1)}>
+    <span key={replay} className={"dish-motion " + effect} aria-hidden="true">
+      <Art name={item.icon} />
+      {[0, 1, 2].map(i => <svg key={i} viewBox="0 0 24 30">
+        {hot ? <path d="M12 28 C24 18 2 12 14 2" /> : item.snacks
+          ? <circle cx="12" cy="15" r={i === 1 ? 8 : 6} />
+          : <path d="M12 2 Q13 14 23 15 Q13 16 12 28 Q11 16 1 15 Q11 14 12 2Z" />}
+      </svg>)}
+    </span>
+  </button>;
 }
 
 function shortName(item: Choice) {
@@ -20,6 +44,7 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }:
   choices: Choice[]; category: Category; choose: (category: Category) => void;
   spinning: boolean; finish: (index: number) => void; startSpin: () => void; pick: () => void;
 }) {
+  const [burst, setBurst] = useState(0);
   const rotor = useRef<HTMLDivElement>(null);
   const position = useRef(0);
   const [current, setCurrent] = useState(0);
@@ -79,7 +104,12 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }:
       {!spinning ? <div className="menu-tabs" role="group" aria-label="룰렛 종류">
         {categories.map(c => <button key={c} aria-pressed={category === c} onClick={() => choose(c)}>{c}</button>)}
       </div> : <p>{picked ? (drinking ? "오늘의 술은…" : generic ? "오늘의 메뉴는…" : "오늘은 여기다냥!") : phase === "slowing" ? "마지막 한 바퀴!" : "마음이 가는 순간 멈춰요."}</p>}
-      <div className={generic ? "wheel many" : "wheel"} role="group" aria-label={(generic ? category : "맛집") + " 룰렛"}>
+      <div className={generic ? "wheel many" : "wheel"} role="group" aria-label={(generic ? category : "맛집") + " 룰렛"}
+        onClick={() => setBurst(n => n + 1)}>
+        <div className="wheel-stickers" aria-hidden="true" key={category + burst + phase}>
+          {(generic ? stickers[category] : choices.slice(0, 4).map(c => c.icon)).map((icon, i) =>
+            <Art key={i} name={icon} />)}
+        </div>
         <div className="wheel-clip">
         <div className="rotor" ref={rotor}>
           {generic ? <div className="menu-disc" style={{
@@ -184,7 +214,7 @@ export function LunchScreen({ home }: { home: () => void }) {
         <p className="pen">{generic ? (item.snacks ? "오늘의 술은" : "오늘의 메뉴는") : "오늘은 여기다냥!"}</p>
         <h1>{item.name}{generic && "!"}</h1>
         <div className="plate">
-          <Art name={item.icon} /><Cat variant="chef" />
+          <FoodReaction item={item} /><Cat variant="chef" />
           {generic && <><Art name="spark" /><Art name="shine" /></>}
         </div>
         {item.snacks && <div className="snack-row">
