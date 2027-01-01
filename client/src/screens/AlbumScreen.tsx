@@ -22,13 +22,13 @@ export function AlbumButton({ album, open, disabled }: { album: Collection; open
   </button>;
 }
 
-export function AlbumScreen({ album, home, start, initial = null }: { initial?: number | null; album: Collection; home: () => void; start: () => void }) {
+export function AlbumScreen({ album, home, start, initial = null, fromHomeRecords = false }: { fromHomeRecords?: boolean; initial?: number | null; album: Collection; home: () => void; start: () => void }) {
   const { entries, count, fresh, markRead } = album;
   const [selected, select] = useState<number | null>(initial);
   const detail = selected !== null;
   const entry = detail ? entries[selected] : null;
   const back = () => detail ? go("back", () => select(null)) : home();
-  const [tab, setTab] = useState<"cats" | "rewards" | "edit" | "records">("cats");
+  const [tab, setTab] = useState<"cats" | "rewards" | "edit" | "records" | "homeRecords">(fromHomeRecords ? "homeRecords" : "cats");
   const openRewards = () => setTab("rewards");
   const loading = tab === "edit" && !!album.sessionId && !album.closetReady;
   useScreenBack(tab === "cats" ? back : loading ? openRewards : undefined);
@@ -43,7 +43,9 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
       </button>
     </nav>
   </header>;
-  if (tab === "records") return <AchievementScreen album={album} home={() => setTab("rewards")} openCloset={() => setTab("edit")} />;
+  if (tab === "records" || tab === "homeRecords") return <AchievementScreen album={album}
+    backLabel={tab === "homeRecords" ? "홈으로" : "도감으로"}
+    home={tab === "homeRecords" ? home : openRewards} openCloset={() => setTab("edit")} />;
   if (tab === "edit" && !album.sessionId) return <AccountScreen closet home={openRewards} onLogin={album.login} />;
   if (loading) return <main className="closet"><button onClick={openRewards}>‹ 도감으로</button>
     <p role="status">{album.error || "옷장을 열고 있어요…"}</p></main>;

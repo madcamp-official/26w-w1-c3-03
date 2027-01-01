@@ -78,15 +78,15 @@ export function AchievementButton({ album, open, disabled, chat = false }: {
   return <button type="button" className={chat ? "chat-achievements" : "achieve-open"}
     disabled={disabled} onClick={open} aria-haspopup={chat ? "dialog" : undefined}>
     <Trophy />
-    <span>내 업적 <b className="achievement-count">{earned}/{max}</b></span>
+    <span>{chat ? "내 업적" : "전체 업적"} <b className="achievement-count">{earned}/{max}</b></span>
     {!chat && <span className="achievement-meter" aria-hidden="true"><i style={{width: earned / max * 100 + "%"}} /></span>}
     {chat && equipped && <small>{titles[equipped]}</small>}
     {chat && <span aria-hidden="true">›</span>}
   </button>;
 }
 
-export function AchievementScreen({ album, home, chat = false, openCloset }: {
-  album: Album; home: () => void; chat?: boolean; openCloset?: () => void;
+export function AchievementScreen({ album, home, chat = false, openCloset, backLabel }: {
+  album: Album; home: () => void; chat?: boolean; backLabel?: string; openCloset?: () => void;
 }) {
   useScreenBack(chat ? undefined : home);
   const { counts, error, track, options, equipped, equip, challenges } = album.achievements;
@@ -110,7 +110,7 @@ export function AchievementScreen({ album, home, chat = false, openCloset }: {
   };
   const Page = chat ? "section" : "main";
   return <Page className="page achievements" data-slide={slide}>
-    <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : "도감으로"}</button>
+    <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : backLabel}</button>
       {chat ? <span>대화 시간은 계속 흘러요</span> : <button className="closet-open" onClick={openCloset}>
         <img src={album.sessionId ? "/closet/master.svg" : "/closet/lock.svg"} alt="" />
         냥이 옷장 {album.sessionId ? album.closet.earned.length + "/9 ›" : "· 로그인"}</button>}</header>
