@@ -25,13 +25,36 @@ function Emblem({ id }: { id: Goal }) {
       <path d="M13 19h.3m6.7 0h.3m6.7 0h.3" strokeWidth="4"/>
     </>}
     {id === "spins" && <>
-      <circle cx="24" cy="26" r="18"/>
-      <path d="M24 26 9 16a18 18 0 0 1 30 0Z" fill="#ffaf6e"/>
-      <path d="M24 26v18M9 36l30-20M9 16l30 20"/>
-      <circle cx="24" cy="26" r="5" fill="#ffce55"/>
+      <g className="goal-wheel">
+        <circle cx="24" cy="26" r="18"/>
+        <path d="M24 26 9 16a18 18 0 0 1 30 0Z" fill="#ffaf6e"/>
+        <path d="M24 26v18M9 36l30-20M9 16l30 20"/>
+        <circle cx="24" cy="26" r="5" fill="#ffce55"/>
+      </g>
       <path d="M18 3h12l-6 11Z" fill="#ff764e"/>
     </>}
   </svg>;
+}
+
+const motions = {
+  clicks: ["none", "rotate(-14deg)", "rotate(11deg) scale(1.1)", "rotate(-5deg)", "none"],
+  chats: ["none", "scale(.85)", "scale(1.16)", "scale(.96)", "none"],
+  wins: ["none", "translateY(5%) scaleY(.9)", "translateY(-18%) rotate(-8deg)", "rotate(5deg)", "none"],
+  spins: ["rotate(0deg)", "rotate(360deg)"],
+};
+
+function animateGoal(button: HTMLButtonElement, id: Goal) {
+  const art = button.querySelector(id === "spins" ? ".goal-wheel" : "svg");
+  if (!art) return;
+  art.getAnimations().forEach(animation => animation.cancel());
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    art.animate({ opacity: [1, .6, 1] }, 180);
+    return;
+  }
+  art.animate({ transform: motions[id] }, {
+    duration: id === "spins" ? 650 : 480,
+    easing: id === "spins" ? "ease-out" : "ease-in-out",
+  });
 }
 
 const ids = Object.keys(goals) as Goal[];
@@ -50,7 +73,10 @@ export function AchievementScreen({ album, home }: { album: ReturnType<typeof us
       const value = counts[id];
       const next = levels.find(n => value < n);
       return <li key={id} className={"goal-" + id}>
-        <div className="goal-art"><Emblem id={id} /></div>
+        <button type="button" className="goal-art" aria-label={title + " 아이콘 움직이기"}
+          onClick={event => animateGoal(event.currentTarget, id)}>
+          <Emblem id={id} />
+        </button>
         <div className="goal-copy">
           <div><h2>{title}</h2><strong>{value.toLocaleString("ko-KR")}{unit}</strong></div>
           <p>{detail}</p>

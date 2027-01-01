@@ -34,7 +34,8 @@
   padding: clamp(9px, 1.6cqh, 16px) 4cqw; border: 1.5px solid; border-radius: 22px;
   align-content: center; align-items: center; gap: clamp(5px, 1.25cqh, 12px) 3cqw;
 }
-.goal-art { display: grid; place-items: center; }
+.goal-art { display: grid; place-items: center; min-height: 44px; }
+.goal-wheel { transform-box: fill-box; transform-origin: center; }
 .goal-art svg { width: min(13cqw, 6.6cqh); }
 .goal-copy { text-align: left; }
 .goal-copy h2, .goal-copy strong { margin: 0; font: 400 clamp(18px, 5.6cqw, 23px)/1.2 Jua, sans-serif; }
