@@ -22,36 +22,42 @@ const QUESTIONS = [
 export function createBalance() {
   let deck = [];
 
-  function round(number, matches) {
+  function round(number, matches, history) {
     // 한 방에서는 모든 문제를 낼 때까지 같은 문제를 다시 내지 않는다.
     if (!deck.length) deck = [...QUESTIONS];
     const [options] = deck.splice(randomInt(deck.length), 1);
-    return { options, round: number, matches, picks: [null, null] };
+    return { history, options, round: number, matches, picks: [null, null] };
   }
 
   const revealed = ({ picks }) => !picks.includes(null);
 
   return {
-    start: () => round(1, 0),
+    start: () => round(1, 0, []),
 
     pick(game, player, at) {
       if (game.picks[player] !== null || (at !== 0 && at !== 1)) return false;
       game.picks[player] = at;
-      if (revealed(game) && game.picks[0] === game.picks[1]) game.matches++;
+      if (revealed(game)) {
+        if (game.picks[0] === game.picks[1]) game.matches++;
+        game.history.push({ options: game.options, picks: [...game.picks] });
+      }
       return true;
     },
 
     // 둘 다 고른 뒤에만 넘어간다. 마지막 문제였다면 게임이 끝난다.
     next(game) {
       if (!revealed(game)) return null;
-      return game.round === ROUNDS ? { phase: "over" } : round(game.round + 1, game.matches);
+      return game.round === ROUNDS ? { phase: "over" } : round(game.round + 1, game.matches, game.history);
     },
 
     // 둘 다 고르기 전에는 상대의 선택을 넣지 않는다.
-    view({ picks, ...game }, player) {
+    view({ picks, history, ...game }, player) {
       const open = revealed({ picks });
       return {
         ...game,
+        review: game.phase === "over" ? history.map(({ options, picks }) => ({
+          options, myPick: picks[player], partnerPick: picks[1 - player],
+        })) : undefined,
         rounds: ROUNDS,
         answered: open ? game.round : game.round - 1,
         myPick: picks[player],

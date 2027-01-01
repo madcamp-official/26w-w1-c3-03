@@ -46,6 +46,7 @@ export type Game = { revision: number } & (
 // partnerPick은 둘 다 고르기 전까지 null이다.
 export type BalanceGame = {
   phase: "play" | "over"; kind: "balance"; options: [string, string];
+  review?: { options: string[]; myPick: number; partnerPick: number }[];
   round: number; rounds: number; answered: number; matches: number;
   myPick: number | null; partnerPicked: boolean; partnerPick: number | null;
 };

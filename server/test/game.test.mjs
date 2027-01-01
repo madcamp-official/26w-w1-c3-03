@@ -156,6 +156,8 @@ test("텔레파시 게임은 둘 다 고른 뒤에만 공개하고 다섯 문제
     assert.equal(act(0, "pick", 0), false);
     const hidden = game.view(1);
     assert.equal(hidden.partnerPicked, true);
+    assert.equal(hidden.review, undefined);
+    assert.equal("history" in hidden, false);
     assert.equal(hidden.partnerPick, null);
     assert.equal("picks" in hidden, false);
     assert.ok(game.update(1, { action: "pick", at: round % 2, revision }));
@@ -169,6 +171,9 @@ test("텔레파시 게임은 둘 다 고른 뒤에만 공개하고 다섯 문제
   assert.equal(result.phase, "over");
   assert.equal(result.answered, 5);
   assert.equal(result.matches, 3);
+  assert.deepEqual(result.review.map(r => r.options.join()), [...seen]);
+  assert.deepEqual(result.review.map(r => r.partnerPick), [1,0,1,0,1]);
+  assert.deepEqual(game.view(1).review.map(r => r.myPick), [1,0,1,0,1]);
   assert.equal(seen.size, 5);
 
   // 다른 게임으로 바꾸면 이전 게임의 값이 남지 않는다.
@@ -199,5 +204,6 @@ test("텔레파시 게임 중에는 채팅 시계가 멈추고 그만두면 다�
   assert.ok(Number.isFinite(room.expiresAt));
   assert.equal(states.at(-1).phase, "over");
   assert.equal(states.at(-1).answered, 0);
+  assert.deepEqual(states.at(-1).review, []);
   assert.equal("winner" in states.at(-1), false);
 });

@@ -39,6 +39,8 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 
 텔레파시 게임의 `kind`는 `balance`다. `play`와 `over`에는 `board` 대신 `options`, `round`, `rounds`, `answered`, `matches`, `myPick`, `partnerPicked`, `partnerPick`이 온다. 둘 다 고르기 전에는 `partnerPicked`만 알리고 `partnerPick`은 `null`이다. 둘이 동시에 골라도 모두 반영되도록 `pick`은 버전을 올리지 않는다. 문제 목록은 `server/balance.mjs`에 있다.
 
+텔레파시 종료 시 `review` 배열에는 두 명 모두 선택한 문제만 순서대로 포함한다. 각 항목은 `options`(두 선택지), `myPick`, `partnerPick`(각자 고른 인덱스 0 또는 1)이다.
+
 `game_state`의 두 번째 인자는 두 참가자에게 공통으로 전달하는 남은 채팅 시간(ms)이다. 서버는 `play` 진입 시 방 만료 예약을 해제하고, `over` 진입 시 남아 있던 시간만큼 다시 예약한다. 게임판을 접거나 메시지를 보내도 타이머 상태는 변하지 않는다.
 
 ## 연결 정보
