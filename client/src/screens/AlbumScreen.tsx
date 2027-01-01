@@ -101,14 +101,14 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
         <div>CAT　No. {String(selected + 1).padStart(2, "0")}<b>수집 완료</b></div>
         <h1>{cats[selected][0]}</h1>
         <p className="pen">{cats[selected][1]}</p>
-        <CatProvider pair={selected}><Cat variant="album-portrait" label={cats[selected][0] + " · 놀기"} /></CatProvider>
+        <CatProvider pair={selected}><Cat variant="album-portrait" greeting="friend" label={cats[selected][0] + " · 놀기"} /></CatProvider>
         <footer>
           <div><small>처음 만난 날</small>{new Date(entry.first).toLocaleDateString("ko-KR")}</div>
           <div><small>만난 횟수</small>{entry.count}번</div>
         </footer>
       </article> : <div className="album-unknown">
         <h1>누구게?</h1><p>아직 만난 적 없는 친구예요.</p>
-        <Cat variant="portrait" expression={6} label="숨은 고양이와 놀기" />
+        <Cat variant="portrait" greeting="hidden" expression={6} label="숨은 고양이와 놀기" />
         <p>서로 한마디씩 주고받으면<br />만난 친구가 도감에 등록돼요.</p>
       </div>}
     </div>

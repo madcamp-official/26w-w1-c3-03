@@ -168,6 +168,31 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 .avatar .solo { width: 43%; right: -8%; top: 3%; }
 .avatar .solo.sleep { animation-name: cat-pop; }
 .playful .solo.fish { animation-name: cat-pop; }
+.cat-speech {
+  position: absolute; bottom: 0; left: 50%; translate: -50% 0;
+  pointer-events: none; z-index: 2; white-space: nowrap;
+  color: var(--ink); font: 18px/1.2 Jua,sans-serif;
+}
+.cat-speech > span {
+  display: block; padding: 6px 12px; border: 1.5px solid; border-radius: 20px;
+  background: var(--paper); box-shadow: 0 2px var(--ink);
+}
+.chef .cat-speech { bottom: 100%; font-size: 16px; }
+.pick-heading .cat-speech { left: auto; right: 110%; translate: none; bottom: -18%; }
+.pick-heading:has(.cat-speech > span) .pen { visibility: hidden; }
+.pick-heading .cat-speech > span { padding-block: 3px; }
+.hub .cat-speech { bottom: 119%; }
+.plate .cat-speech { left: auto; right: 80%; bottom: 5%; translate: none; }
+.playful:has(.cat-speech) .doodle { animation-duration: 1.6s; }
+@media (prefers-reduced-motion: no-preference) {
+  .cat-speech > span { animation: cat-pop 1.9s ease-out both; }
+  .playful:has(.cat-speech > span) > :is(img, .cat-crop) { animation: cat-greet .5s ease-out; }
+  @keyframes cat-greet {
+    25% { transform: translateY(-8%) rotate(-6deg); }
+    55% { transform: translateY(-3%) rotate(5deg); }
+    80% { transform: translateY(-4%) rotate(-2deg); }
+  }
+}
 .avatar .receiver { position: absolute; width: 280%; top: -62%; left: -154%; }
 
 .top .partner-info { min-width: 0; flex: 1 0 auto; max-width: calc(100% - 241px); }

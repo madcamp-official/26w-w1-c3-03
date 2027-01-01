@@ -133,7 +133,7 @@ export function LunchScreen({ home }: { home: () => void }) {
 
     {picker ? <>
       <section className="pick-heading"><div><h1>오늘은 어디서 먹을까?</h1>
-        <p className="pen">끌리는 질문 하나만 골라 봐!</p></div><Cat variant="chef" /></section>
+        <p className="pen">끌리는 질문 하나만 골라 봐!</p></div><Cat variant="chef" greeting="chef" /></section>
       <div className="pick-options">
         {groups.map(g => <button key={g.title} onClick={() => { select(g); show("list"); }}>
           <span style={{ background: g.color }}><Art name={g.icon} /></span>
