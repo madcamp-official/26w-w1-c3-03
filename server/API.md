@@ -95,7 +95,7 @@ POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·
 
 텔레파시 게임의 `kind`는 `balance`다. `play`와 `over`에는 `board` 대신 `options`, `round`, `rounds`, `answered`, `matches`, `myPick`, `partnerPicked`, `partnerPick`이 온다. 둘 다 고르기 전에는 `partnerPicked`만 알리고 `partnerPick`은 `null`이다. 둘이 동시에 골라도 모두 반영되도록 `pick`은 버전을 올리지 않는다. 문제 목록은 `server/balance.mjs`에 있다.
 
-텔레파시 종료 시 `review` 배열에는 두 명 모두 선택한 문제만 순서대로 포함한다. 각 항목은 `options`(두 선택지), `myPick`, `partnerPick`(각자 고른 인덱스 0 또는 1)이다.
+문제마다 두 참가자는 10초 동안 선택한다. `turnRemainingMs`는 남은 선택 시간이며 먼저 답해도 연장되지 않는다. 시간이 지나면 `timedOut`이 참이 되고 3초 뒤 자동으로 진행한다. 종료 시 `review`에 시간 초과 문제도 순서대로 담는다. `myPick`은 선택한 인덱스 또는 미선택 시 null이며 시간 초과 시 `partnerPick`은 null이다. `answered`와 일치율에는 둘 다 응답한 문제만 포함한다.
 
 오목과 틱택토는 한 수에 5초다. 오목은 초대 수락 후 3초간 착수를 막고 첫 수의 5초를 시작한다. 첫 수의 `turnRemainingMs`에는 준비 시간도 포함된다. 유효한 착수 후에는 준비 없이 다음 차례가 시작된다. 진행 중인 보드 게임의 `turnRemainingMs`는 서버가 상태를 보낼 때 남은 착수 시간(ms)이다. 채팅방으로 돌아가도 계속 흐른다. 제한 시간 내에 두지 못하면 서버가 `phase: over`, `reason: timeout`과 상대방의 `winner` 번호를 보낸다.
 

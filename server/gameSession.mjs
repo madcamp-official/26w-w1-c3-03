@@ -23,7 +23,11 @@ export function createGameSession(clock, emit, games) {
     }
     clearTimeout(timer);
     turnUntil = 0;
-    if (game.timeout()) publish(Date.now());
+    if (game.timeout()) {
+      const state = game.view(0);
+      if (state.kind === "balance") startReview(state.revision);
+      publish(Date.now());
+    }
   }
 
   function startTurn(kind, opening) {
@@ -33,6 +37,16 @@ export function createGameSession(clock, emit, games) {
     const duration = catalog.turnSeconds[kind] * 1000 + preparation;
     turnUntil = now + duration;
     timer = setTimeout(expireTurn, duration);
+  }
+
+  function startReview(revision) {
+    advanceAt = Date.now() + AUTO_NEXT;
+    timer = setTimeout(() => {
+      if (!game.update(0, { action: "next", revision })) return;
+      advanceAt = 0;
+      if (game.view(0).phase === "play") startTurn("balance");
+      publish(Date.now());
+    }, AUTO_NEXT);
   }
 
   function view(player) {
@@ -75,13 +89,16 @@ export function createGameSession(clock, emit, games) {
     inviteUntil = 0;
     advanceAt = 0;
     const state = game.view(player);
-    // 버전이 그대로면(오답 추측) 제한 시간을 새로 시작하지 않고 이어 간다.
-    const sameTurn = turnUntil && state.revision === request.revision;
+    const revealed = state.phase === "play" && state.kind === "balance" && state.partnerPick !== null;
+    // 버전이 그대로면(오답 추측, 텔레파시의 첫 답변) 제한 시간을 새로 시작하지 않고 이어 간다.
+    const sameTurn = turnUntil && !revealed && state.revision === request.revision;
     if (!sameTurn) turnUntil = 0;
     if (request.action === "spin") {
       timer = setTimeout(() => {
         if (game.timeout()) publish(Date.now());
       }, 3400);
+    } else if (revealed) {
+      startReview(state.revision);
     } else if (sameTurn) {
       timer = setTimeout(expireTurn, turnUntil - now);
     } else if (state.phase === "play" && catalog.turnSeconds[state.kind]) {
@@ -89,13 +106,6 @@ export function createGameSession(clock, emit, games) {
     } else if (state.phase === "invite") {
       inviteUntil = now + INVITE_PAUSE;
       timer = setTimeout(resumeInvite, INVITE_PAUSE);
-    } else if (state.phase === "play" && state.kind === "balance" && state.partnerPick !== null) {
-      advanceAt = now + AUTO_NEXT;
-      timer = setTimeout(() => {
-        if (!game.update(0, { action: "next", revision: state.revision })) return;
-        advanceAt = 0;
-        publish(Date.now());
-      }, AUTO_NEXT);
     }
     publish(now);
     return true;

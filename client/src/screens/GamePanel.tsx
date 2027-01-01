@@ -18,7 +18,7 @@ export const taglines = {
   wheel: "3개씩 골라 같이 돌려요",
   baseball: "숫자 3개를 먼저 맞히면 승리",
   word: "자음·모음으로 단어 찾기",
-  balance: "우리 마음이 통할까냥?",
+  balance: `한 문제에 ${catalog.turnSeconds.balance}초 · 내 취향 고르기`,
 };
 const marks = ["", "X", "O"];
 const stones = ["", "흑돌", "백돌"];
@@ -54,13 +54,14 @@ function BalanceResult({ game }: { game: BalanceGame }) {
   const phrases = ["우리 정말 다르다냥…", "하나라도 통해서 다행이야", "조금씩 알아가는 중!",
     "우리 제법 통하는데?", "혹시 내 마음 읽었어?", "우리 운명인가 봐!"];
   return <div className="balance-result">
-    <h2>{game.answered === game.rounds ? phrases[game.matches] : "여기까지 함께 골랐어요"}</h2>
+    <h2>{game.answered === game.rounds ? phrases[game.matches] : game.answered ? "여기까지 함께 골랐어요" : "함께 고른 문제가 없어요"}</h2>
     <div>텔레파시 일치율 <strong>{score(game)}</strong> · {game.answered}문제 중 {game.matches}개 일치</div>
     <progress value={game.matches} max={game.answered || 1} aria-label="일치한 답변" />
     <ol>{game.review?.map(({ options, myPick, partnerPick }, i) =>
-      <li key={i}><b aria-label={myPick === partnerPick ? "일치" : "다름"}>{myPick === partnerPick ? "✓" : "✕"}</b>
+      <li key={i}>{myPick === null || partnerPick === null ? <b aria-label="시간 초과">–</b> : <b aria-label={myPick === partnerPick ? "일치" : "다름"}>{myPick === partnerPick ? "✓" : "✕"}</b>}
         <div>{i+1}. {options.join(" vs ")}<br/>
-          <small>나 · {options[myPick]}　상대 · {options[partnerPick]}</small></div>
+          <small>{myPick === null || partnerPick === null ? "시간 초과 · 일치율에서 제외" :
+            "나 · " + options[myPick] + "　상대 · " + options[partnerPick]}</small></div>
       </li>)}</ol>
   </div>;
 }
@@ -74,6 +75,7 @@ export function InviteTime({ game }: { game: Extract<Game, { phase: "invite" }> 
 export function RoundSummary({ game }: { game: BalanceGame }) {
   const seconds = useSecondsLeft(game.advanceAt);
   const { myPick, partnerPick, options } = game;
+  if (game.timedOut) return <span className="round-summary">시간 초과 · {seconds}초 후 {game.round === game.rounds ? "결과" : "다음 문제"}</span>;
   if (myPick === null || partnerPick === null) return null;
   return <span className="round-summary">
     <b>{myPick === partnerPick ? "일치!" : "달라요"} · {seconds}초 후 {game.round === game.rounds ? "결과" : "다음 문제"}</b>
@@ -92,32 +94,32 @@ function RoundCountdown({ game }: { game: BalanceGame }) {
 function Balance({ game, chat, showMenu, archived }: {
   game: BalanceGame; chat: Props["chat"]; showMenu: () => void; archived?: boolean;
 }) {
-  const { options, round, rounds, myPick, partnerPicked, partnerPick } = game;
+  const { options, round, rounds, myPick, partnerPick } = game;
   const { play, partnerNickname } = chat;
   const over = game.phase === "over";
-  const open = myPick !== null && partnerPick !== null;
-  const title = open ? myPick === partnerPick ? "통했다냥!" : "안 통했다냥!"
-    : myPick === null ? "마음을 읽어라냥!" : "두근두근하다냥!";
-  const hint = over ? "아직 함께 고른 문제가 없어요."
-    : myPick !== null ? partnerNickname + "의 선택을 기다려요."
-    : partnerPicked ? partnerNickname + "님은 벌써 골랐어요." : partnerNickname + "님은 뭘 고를까요?";
+  const open = game.timedOut || (myPick !== null && partnerPick !== null);
+  const seconds = useSecondsLeft(game.turnEndsAt);
+  const title = game.timedOut ? "시간이 다 됐어요!" : open ? myPick === partnerPick ? "통했다냥!" : "안 통했다냥!"
+    : myPick === null ? "하나만 고른다면?" : "두근두근하다냥!";
+  const hint = myPick !== null ? partnerNickname + "의 선택을 기다려요."
+    : "둘 중 뭐가 더 내 취향인가요?";
   return <section className="game-panel match-board">
     {over ? <BalanceResult game={game} /> : <div className="game-title"><p className="pen">{names.balance}　/　{round + " / " + rounds}</p><h2 role="status">{title}</h2></div>}
     {!over && <div className="balance-options" role="group" aria-label="선택지">
-      {options.map((option, i) => <button key={option} disabled={myPick !== null} aria-pressed={myPick === i}
+      {options.map((option, i) => <button key={option} disabled={open || myPick !== null || (game.turnEndsAt !== undefined && !seconds)} aria-pressed={myPick === i}
         onClick={() => play({ action: "pick", at: i })}>
         {option}
-        {open && <small>{[myPick === i && "나", partnerPick === i && partnerNickname].filter(Boolean).join(" · ")}</small>}
+        {game.timedOut ? null : open && <small>{[myPick === i && "나", partnerPick === i && partnerNickname].filter(Boolean).join(" · ")}</small>}
       </button>)}
     </div>}
-    {(over ? !game.answered : !open) && <p role="status">{hint}</p>}
+    {!over && (game.timedOut || !open) && <p role="status">{game.timedOut ? "이번 문제는 일치율에서 제외돼요." : hint}</p>}
     {!archived && <div className="game-actions">
       {over ? <>
         <button onClick={showMenu}>게임 선택</button>
         <button onClick={() => play({ action: "invite", kind: "balance" })}>한 판 더</button>
       </> : <>
         <button onClick={() => play({ action: "resign" })}>그만하기</button>
-        {open ? <RoundCountdown game={game} /> : <button disabled>선택 대기 중</button>}
+        {open ? <RoundCountdown game={game} /> : <span className="round-countdown" role="timer">{seconds}초 남음</span>}
       </>}
     </div>}
   </section>;

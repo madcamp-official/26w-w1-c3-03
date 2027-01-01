@@ -9,7 +9,8 @@ root = Path(__file__).resolve().parents[1]
 src = root / "client/src"
 out = src / "fonts"
 out.mkdir(exist_ok=True)
-sources = [*src.rglob("*.ts*"), *src.rglob("*.css"), root / "server/catalog.json", root / "server/titles.json"]
+sources = [*src.rglob("*.ts*"), *src.rglob("*.css"), root / "server/catalog.json", root / "server/titles.json",
+           root / "server/balance.mjs", root / "server/games/words.mjs"]
 copy = "\n".join(path.read_text(encoding="utf-8") for path in sources)
 display = {"bagel-fat-one": "몰입 냥이"}  # 로고에만 쓴다.
 credits = []
