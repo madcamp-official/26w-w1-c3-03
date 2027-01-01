@@ -95,36 +95,31 @@ export const places: LunchGroup[] = [
 
 export const categories = ["전체", "점심", "저녁", "술"] as const;
 export type Category = typeof categories[number];
-const menus = {
-  점심: [
-    choice("돈가스", "", "", "pork", "돈가스 먹을 때 수프부터 먹어요?"),
-    choice("쌀국수", "", "", "noodles", "쌀국수에 숙주는 많이 넣는 편이에요?"),
-    choice("비빔밥", "", "", "bowl", "비빔밥에서 꼭 필요한 나물 하나는?"),
-    choice("햄버거", "", "", "burger", "감자튀김은 바삭한 쪽 vs 포슬한 쪽?"),
-    choice("김치찌개", "", "", "stew", "김치찌개는 돼지고기 vs 참치?"),
-    choice("초밥", "", "", "sushi", "초밥은 어떤 것부터 먹어요?"),
-  ],
-  저녁: [
-    choice("파스타", "", "", "pasta", "크림, 토마토, 오일 중 어떤 소스가 좋아요?"),
-    choice("피자", "", "", "pizza", "피자에 파인애플 올리는 거 어때요?"),
-    choice("제육덮밥", "", "", "bowl", "제육에 반숙 달걀 하나 추가할까요?"),
-    choice("부대찌개", "", "", "stew", "라면 사리 말고 또 뭘 넣고 싶어요?"),
-    choice("타코", "", "", "taco", "타코에 고수 넣는 편이에요?"),
-    choice("우동", "", "", "noodles", "우동에 곁들이고 싶은 튀김은?"),
-  ],
-  술: [
-    choice("맥주", "페퍼로니 피자", "", "beer", "피자 한 판에 토핑을 딱 하나만 올린다면?"),
-    choice("소주", "얼큰한 어묵탕", "", "soju", "포장마차에서 제일 먼저 찾는 메뉴는?"),
-    choice("와인", "봉골레 파스타", "", "wine", "오늘 저녁에 어울리는 음악은 뭐예요?"),
-    choice("하이볼", "새우 타코", "", "highball", "레몬이랑 자몽 중 더 좋아하는 향은?"),
-    choice("막걸리", "김치전", "", "makgeolli", "비 오는 날 생각나는 음식이 있어요?"),
-    choice("사케", "모둠 초밥", "", "sake", "초밥 한 점만 더 먹는다면 뭘 고를래요?"),
-  ],
-};
+
+const drinks = [
+  choice("맥주", "페퍼로니 피자", "", "beer", "피자 한 판에 토핑을 딱 하나만 올린다면?"),
+  choice("소주", "얼큰한 어묵탕", "", "soju", "포장마차에서 제일 먼저 찾는 메뉴는?"),
+  choice("와인", "봉골레 파스타", "", "wine", "오늘 저녁에 어울리는 음악은 뭐예요?"),
+  choice("하이볼", "새우 타코", "", "highball", "레몬이랑 자몽 중 더 좋아하는 향은?"),
+  choice("막걸리", "김치전", "", "makgeolli", "비 오는 날 생각나는 음식이 있어요?"),
+  choice("사케", "모둠 초밥", "", "sake", "초밥 한 점만 더 먹는다면 뭘 고를래요?"),
+];
 
 // 식당 위치와 음식 분류는 제외하고 같은 음식은 한 칸만 사용한다.
 const excluded = new Set(["서측 학생식당", "동측 학생식당", "북측 카페테리아", "한식", "중식", "돈카츠"]);
-const allMeals = [...menus.점심, ...menus.저녁,
+const allMeals = [
+  choice("돈가스", "", "", "pork", "돈가스 먹을 때 수프부터 먹어요?"),
+  choice("쌀국수", "", "", "noodles", "쌀국수에 숙주는 많이 넣는 편이에요?"),
+  choice("비빔밥", "", "", "bowl", "비빔밥에서 꼭 필요한 나물 하나는?"),
+  choice("햄버거", "", "", "burger", "감자튀김은 바삭한 쪽 vs 포슬한 쪽?"),
+  choice("김치찌개", "", "", "stew", "김치찌개는 돼지고기 vs 참치?"),
+  choice("초밥", "", "", "sushi", "초밥은 어떤 것부터 먹어요?"),
+  choice("파스타", "", "", "pasta", "크림, 토마토, 오일 중 어떤 소스가 좋아요?"),
+  choice("피자", "", "", "pizza", "피자에 파인애플 올리는 거 어때요?"),
+  choice("제육덮밥", "", "", "bowl", "제육에 반숙 달걀 하나 추가할까요?"),
+  choice("부대찌개", "", "", "stew", "라면 사리 말고 또 뭘 넣고 싶어요?"),
+  choice("타코", "", "", "taco", "타코에 고수 넣는 편이에요?"),
+  choice("우동", "", "", "noodles", "우동에 곁들이고 싶은 튀김은?"),
   choice("김밥", "", "", "sushi", "김밥에 꼭 넣고 싶은 재료는?"),
   choice("냉면", "", "", "noodles", "물냉면이 좋아요, 비빔냉면이 좋아요?"),
   choice("닭갈비", "", "", "pork", "닭갈비에 떡이랑 고구마 중 뭘 더 넣을까요?"),
@@ -145,6 +140,19 @@ for (const { choices } of places) {
   }
 }
 
+// 간편식과 한 그릇 메뉴는 점심에, 구이와 전골 등은 저녁에 배정한다.
+const lunchNames = new Set([
+  "돈가스", "쌀국수", "비빔밥", "햄버거", "김치찌개", "초밥",
+  "김밥", "냉면", "떡볶이", "볶음밥", "포케", "규동",
+  "도시락", "토스트", "샌드위치", "샐러드볼", "치킨카레", "짜장면",
+]);
+const menus = {
+  전체: allMeals,
+  점심: allMeals.filter(item => lunchNames.has(item.name)),
+  저녁: allMeals.filter(item => !lunchNames.has(item.name)),
+  술: drinks,
+};
+
 export function menuChoices(category: Category) {
-  return category === "전체" ? allMeals : menus[category];
+  return menus[category];
 }
