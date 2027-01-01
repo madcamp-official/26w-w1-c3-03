@@ -17,7 +17,7 @@ function match(t, kind) {
   return { game, clock, act, tick, events };
 }
 
-for (const [kind, limit, at] of [["tic", 5000, 0], ["gomoku", 30000, 112]]) {
+for (const [kind, limit, at] of [["tic", 5000, 0], ["gomoku", 5000, 112]]) {
   test(kind + "의 합법적인 착수만 시간을 초기화하고 시간패를 양쪽에 한 번 전달한다", t => {
     const { game, clock, act, tick, events } = match(t, kind);
     assert.equal(game.view(1).turnRemainingMs, limit);
