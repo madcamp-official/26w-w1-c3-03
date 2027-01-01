@@ -1,5 +1,5 @@
 /* 숫자야구. 꾸미기 전의 기본 모양이다. */
-.guess-game > p { margin: 0; font: 17px Jua,sans-serif; word-break: keep-all; }
+.guess-game > p { margin: 0; font: 17px var(--ui); word-break: keep-all; }
 .guess-game > .guess-records { flex: 1 1 0; min-height: 52px; }
 .guess-records { width: 100%; min-height: 0; display: flex; flex-direction: column; gap: 3px; }
 .guess-records > b { flex: none; font-size: 13px; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -11,8 +11,8 @@
   display: flex; align-items: center; gap: 10px; padding: 3px 8px; border-bottom: 1px solid #dedccd;
 }
 .guess-records li small { min-width: 16px; }
-.guess-records li strong { flex: 1; text-align: left; letter-spacing: .22em; font: 600 20px/1.3 Fredoka,sans-serif; }
-.guess-records li span { padding: 1px 9px; border-radius: 10px; background: #eae9e4; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.guess-records li strong { flex: 1; text-align: left; letter-spacing: .22em; font: 20px/1.3 var(--ui); }
+.guess-records li span { padding: 1px 9px; border-radius: 10px; background: #eae9e4; font: 14px/1.4 var(--ui); white-space: nowrap; }
 .guess-records li span[data-strikes="1"], .guess-records li span[data-strikes="2"] { background: var(--orange); }
 .guess-records li span[data-strikes="3"] { background: var(--green); }
 .guess-both { width: 100%; flex: 1 1 0; min-height: 84px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
@@ -21,13 +21,13 @@
 .guess-entry { display: flex; gap: 10px; }
 .guess-entry span {
   display: grid; place-items: center; width: clamp(40px,7cqh,58px); aspect-ratio: 1;
-  border: 2px dashed var(--muted); border-radius: 14px; font: 600 clamp(24px,4.2cqh,34px)/1 Fredoka,sans-serif;
+  border: 2px dashed var(--muted); border-radius: 14px; font: clamp(24px,4.2cqh,34px)/1 var(--ui);
 }
 .guess-entry .filled { border: 2px solid var(--ink); background: var(--green); }
 .guess-keys { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 7px; }
 .guess-keys button {
   height: clamp(42px,6.4cqh,54px); padding: 0; border: 2px solid var(--ink); border-radius: 14px;
-  background: white; font: 600 23px/1 Fredoka,sans-serif; touch-action: manipulation;
+  background: white; font: 23px/1 var(--ui); touch-action: manipulation;
 }
 .guess-keys button:disabled { border-color: #cfcec6; background: #eae9e4; color: var(--muted); }
 .guess-resume { display: none; }

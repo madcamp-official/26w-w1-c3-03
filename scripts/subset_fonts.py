@@ -1,5 +1,4 @@
 """Refresh the optional UI font cache after copy changes (pip install fonttools brotli)."""
-import json
 import re
 from pathlib import Path
 
@@ -12,17 +11,10 @@ out = src / "fonts"
 out.mkdir(exist_ok=True)
 sources = [*src.rglob("*.ts*"), *src.rglob("*.css"), root / "server/catalog.json", root / "server/titles.json"]
 copy = "\n".join(path.read_text(encoding="utf-8") for path in sources)
-cats = json.loads((root / "server/catalog.json").read_text(encoding="utf-8"))["cats"]
-names = "".join(cat[0] for cat in cats)
-display = {
-    "bagel-fat-one": names + "몰입 냥이 누구게" + "".join(re.findall(r'(?:choice|drink)\("([^"]+)"', copy)),
-    "gaegu": names + "틱택토 오목 텔레파시 게임" + "".join(cat[1] for cat in cats)
-             + "".join(line for line in copy.splitlines() if 'className="pen"' in line),
-}
+display = {"bagel-fat-one": "몰입 냥이"}  # 로고에만 쓴다.
 credits = []
 
-for name, weight in [("jua", "400"), ("gaegu", "700"), ("bagel-fat-one", "400"),
-                     ("noto-sans-kr", "wght")]:
+for name, weight in [("jua", "400"), ("bagel-fat-one", "400"), ("noto-sans-kr", "wght")]:
     package = "@fontsource-variable" if weight == "wght" else "@fontsource"
     directory = root / "node_modules" / package / name
     license_text = (directory / "LICENSE").read_text(encoding="utf-8")
