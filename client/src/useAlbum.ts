@@ -35,7 +35,7 @@ async function requestAlbum(owner: string, change: { action: "load"; guest: Albu
 
 export function useAlbum(matched: boolean, pair: number) {
   const [entries, setEntries] = useState(loadGuest);
-  const achievements = useAchievements(entries.reduce((n, e) => n + (e?.count ?? 0), 0));
+  const achievements = useAchievements(entries.reduce((n, e) => n + (e?.count ?? 0), 0), entries.length > 0 && entries.every(e => !!e?.count));
   const { sync, reset, flush } = achievements;
   const [username, setUsername] = useState<string | null>(null);
   const [isAdmin, setAdmin] = useState(false);

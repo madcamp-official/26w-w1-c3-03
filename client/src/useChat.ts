@@ -38,7 +38,7 @@ export function useChat() {
   // 그래서 최신 값은 ref에서 읽고, 화면에는 state로 보여준다.
   const statusRef = useRef<Status>("home");
   const clockRef = useRef(clock);
-  const preference = useRef(0);
+  const preference = useRef<{ cat: number; title?: string }>({ cat: 0 });
   const joiningRef = useRef(false); // 시작을 누른 뒤 waiting을 받을 때까지 true
   const retryTimer = useRef<number | undefined>(undefined);
   const deadline = useRef<number | undefined>(undefined);
@@ -63,7 +63,7 @@ export function useChat() {
     retryTimer.current = window.setTimeout(() => {
       if (joiningRef.current && socket.connected) socket.disconnect();
     }, 5000);
-    socket.emit("join_queue", { cat: preference.current });
+    socket.emit("join_queue", preference.current);
   }
 
   function stopRetry() {
@@ -233,10 +233,10 @@ export function useChat() {
   }, []);
 
   // "대화 시작"과 "새 상대 찾기"가 함께 쓴다.
-  function start(cat: number) {
+  function start(cat: number, title?: string) {
     if (joiningRef.current) return;
     if (statusRef.current !== "home" && statusRef.current !== "ended") return;
-    preference.current = cat;
+    preference.current = { cat, title };
     changeJoining(true);
     setNotice("");
     beginRetryWindow();

@@ -23,6 +23,12 @@ CREATE TABLE IF NOT EXISTS accounts (
   password_hash BLOB NOT NULL
 ) STRICT;
 
+CREATE TABLE IF NOT EXISTS achievement_secrets (
+  username TEXT NOT NULL COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE,
+  secret TEXT NOT NULL,
+  PRIMARY KEY (username, secret)
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS achievement_counts (
   username TEXT NOT NULL COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE,
   source TEXT NOT NULL,

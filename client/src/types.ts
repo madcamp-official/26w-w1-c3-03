@@ -26,6 +26,7 @@ export type Reaction = { sender: "me" | "partner"; index: number };
 export type Topic = { revision: number; topicIndex?: number };
 
 export type MatchInfo = {
+  partnerTitle?: string;
   startedAt: number;
   topicOffset?: number;
   myNickname: string;
@@ -61,7 +62,7 @@ export type ClientToServerEvents = {
   reaction: (index: number) => void;
   change_topic: (request: { revision: number }) => void;
   typing: (active: boolean) => void;
-  join_queue: (preference?: { cat: number }) => void;
+  join_queue: (preference?: { cat: number; title?: string }) => void;
   leave_queue: () => void;
   send_message: (data: { text: string }) => void;
   leave_room: () => void;

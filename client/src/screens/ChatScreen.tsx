@@ -14,8 +14,8 @@ const isEmoji = (text: string) => !/[ㄱ-ㅎ가-힣]/.test(text);
 const timeFormat = new Intl.DateTimeFormat("ko-KR", { hour: "numeric", minute: "2-digit" });
 const CHAT_SECONDS = catalog.chatSeconds;
 
-function ChatHeader({ timer, partnerNickname, onExit, gaming }: {
-  timer: ReturnType<typeof useChat>["clock"]; partnerNickname: string; onExit: () => void; gaming: boolean;
+function ChatHeader({ timer, partnerNickname, partnerTitle, onExit, gaming }: {
+  timer: ReturnType<typeof useChat>["clock"]; partnerNickname: string; partnerTitle?: string; onExit: () => void; gaming: boolean;
 }) {
   const [seconds, setSeconds] = useState(CHAT_SECONDS);
   const paused = !timer.runningSince;
@@ -56,7 +56,7 @@ function ChatHeader({ timer, partnerNickname, onExit, gaming }: {
     <Cat variant="avatar" alert={alert} />
     <div className="partner-info">
       <h1 className={partnerNickname.length > 6 ? "long-name" : undefined}>{partnerNickname}</h1>
-      <span><img src="/cats/dot.svg" alt="" />연결됨</span>
+      <span><img src="/cats/dot.svg" alt="" />{partnerTitle || "연결됨"}</span>
     </div>
     <div className="chat-timer" data-phase={phase}>
       <small role="status">{label}</small>
@@ -319,7 +319,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   </main>;
 
   return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat ? game.kind : undefined}>
-    <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} gaming={gaming}
+    <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} partnerTitle={chat.partnerTitle} gaming={gaming}
       onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
     {(gaming || game.phase === "play") &&
       <GamePanel key={game.revision} chat={chat} close={closePanel} startMenu={menu === game.revision} />}

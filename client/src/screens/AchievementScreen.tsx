@@ -1,4 +1,6 @@
-import { goals, type Goal } from "../achievements";
+import { useRef, useState } from "react";
+import titles from "../../../server/titles.json";
+import { goals, secrets, type Secret, type Goal } from "../achievements";
 import type { useAlbum } from "../useAlbum";
 import { useScreenBack } from "../useScreenBack";
 import "./achievements.css";
@@ -57,24 +59,39 @@ function animateGoal(button: HTMLButtonElement, id: Goal) {
   });
 }
 
+const tabs = ["기본", "히든", "칭호"] as const;
 const ids = Object.keys(goals) as Goal[];
 export function AchievementScreen({ album, home }: { album: ReturnType<typeof useAlbum>; home: () => void }) {
   useScreenBack(home);
-  const { counts, error } = album.achievements;
+  const { counts, error, track, options, equipped, equip } = album.achievements;
+  const [tab, setTab] = useState<typeof tabs[number]>("기본");
+  const touched = useRef(new Set<Goal>());
+  const hidden = tab === "히든";
+  const items = hidden ? options.filter(item => item.id in secrets)
+    : [...options].sort((a, b) => Number(b.earned) - Number(a.earned));
   const earned = ids.reduce((n, id) => n + goals[id].levels.filter(v => counts[id] >= v).length, 0);
   const total = ids.reduce((n, id) => n + goals[id].levels.length, 0);
+  const score = tab === "기본" ? earned : items.filter(item => item.earned).length;
+  const max = tab === "기본" ? total : items.length;
   return <main className="page achievements">
     <header className="mast"><button onClick={home}>‹　홈으로</button><b>flow cat</b></header>
     <div className="achievement-heading"><h1>나의 업적</h1>
-      <strong aria-label={`별 ${total}개 중 ${earned}개 획득`}>★　{earned} / {total}</strong>
+      <strong aria-label={tab + " " + max + "개 중 " + score + "개 획득"}>★　{score} / {max}</strong>
     </div>
-    <ul>{ids.map(id => {
+    <div className="honor-tabs" role="group" aria-label="업적 종류">
+      {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
+    </div>
+    {tab === "기본" ? <ul>{ids.map(id => {
       const { title, detail, levels, unit } = goals[id];
       const value = counts[id];
       const next = levels.find(n => value < n);
       return <li key={id} className={"goal-" + id}>
         <button type="button" className="goal-art" aria-label={title + " 아이콘 움직이기"}
-          onClick={event => animateGoal(event.currentTarget, id)}>
+          onClick={event => {
+            animateGoal(event.currentTarget, id);
+            touched.current.add(id);
+            if (touched.current.size === ids.length) track("explore");
+          }}>
           <Emblem id={id} />
         </button>
         <div className="goal-copy">
@@ -91,8 +108,32 @@ export function AchievementScreen({ album, home }: { album: ReturnType<typeof us
         })}</ol>
         {!next && <small>모두 달성!</small>}
       </li>;
-    })}</ul>
+    })}</ul> : <section key={tab} className="honor-panel" aria-label={tab}>
+      {hidden ? <p>힌트를 따라 발견하면 같은 이름의 칭호를 얻어요.</p> :
+        <div className="title-preview">
+          <strong>{equipped ? titles[equipped] : "칭호 미장착"}</strong>
+          <p>장착하면 다음 채팅 상대에게 보여요.</p>
+          {equipped && <button onClick={() => equip(null)}>해제</button>}
+        </div>}
+      <div className="honor-list">
+        {items.map(({ id, earned, detail }) => {
+          const secret = id in secrets;
+          const locked = secret && !earned;
+          const active = equipped === id;
+          return <div key={id} className={"honor-row" + (earned ? " unlocked" : "") + (active ? " equipped" : "")}>
+            <span aria-hidden="true">{earned ? "★" : locked ? "?" : "☆"}</span>
+            <div><h2>{locked ? "???" : titles[id]}</h2>
+              <p>{locked ? secrets[id as Secret][0] : detail}</p>
+            </div>
+            {!earned ? <small>잠김</small> : hidden
+              ? <button onClick={() => setTab("칭호")}>칭호 보기</button>
+              : <button aria-pressed={active} aria-label={titles[id] + (active ? " 해제" : " 장착")}
+                  onClick={() => equip(active ? null : id)}>{active ? "장착 중" : "장착"}</button>}
+          </div>;
+        })}
+      </div>
+    </section>}
     <small role="status">{error || album.error ? "업적 저장 상태를 확인해 주세요." :
-      album.username ? "업적은 내 계정에 저장돼요." : "로그인하면 업적도 계정에 저장돼요."}</small>
+      tab === "칭호" ? "장착한 칭호는 이 기기에 저장돼요." : album.username ? "업적은 내 계정에 저장돼요." : "로그인하면 업적도 계정에 저장돼요."}</small>
   </main>;
 }

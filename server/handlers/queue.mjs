@@ -1,3 +1,4 @@
+import { publicTitle } from "../achievements.mjs";
 import { USER_STATUS } from "../state.mjs";
 import { matchWaitingUsers } from "../services/matching.mjs";
 
@@ -9,6 +10,7 @@ export function registerQueueHandlers(socket, context) {
     if (!user || user.status !== USER_STATUS.IDLE) return;
 
     socket.data.cat = preference?.cat;
+    socket.data.title = publicTitle(preference?.title);
     socket.data.queuedAt = Date.now();
     state.waitingQueue.add(socket.id);
     user.status = USER_STATUS.WAITING;

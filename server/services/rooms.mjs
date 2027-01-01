@@ -49,6 +49,7 @@ export function createRoom(firstSocket, secondSocket, context) {
       startedAt: room.startedAt,
       topicOffset: room.conversation.topicOffset,
       myNickname: room.participants[index].nickname,
+      partnerTitle: sockets[1 - index].data.title,
       partnerNickname: room.participants[1 - index].nickname,
     });
   });

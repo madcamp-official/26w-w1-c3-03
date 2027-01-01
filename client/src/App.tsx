@@ -54,14 +54,24 @@ export function App() {
     chat.messages.some(m => m.sender === "partner" && !m.reaction);
   const album = useAlbum(exchanged && inRoom, current);
   const { track, badge } = album.achievements;
-  const lastWin = useRef("");
+  useEffect(() => {
+    if (album.busy) return;
+    const hour = new Date().getHours();
+    if (hour >= 2 && hour < 5) track("night");
+  }, [album.busy, album.username, track]);
+  const lastResult = useRef("");
   useEffect(() => {
     const game = chat.game;
-    if (game.phase !== "over" || !("winner" in game) || game.winner !== game.mine) return;
+    if (game.phase !== "over") return;
     const id = chat.startedAt + ":" + game.revision;
-    if (lastWin.current === id) return;
-    lastWin.current = id;
-    track("wins");
+    if (lastResult.current === id) return;
+    lastResult.current = id;
+    if (game.kind === "balance") {
+      if (game.matches === game.rounds) track("perfect");
+      return;
+    }
+    if (game.winner === game.mine) track("wins");
+    else track(game.kind === "tic" && game.winner === 0 ? "draw" : "loss");
   }, [chat.game, chat.startedAt, track]);
   function newPair() {
     const next = randomPair(pair);
@@ -135,7 +145,7 @@ function ChatFlow({ chat, album, exchanged, pair, finished, setFinished, onNewPa
   function rematch() {
     if (chat.joining) return;
     setFinished(false);
-    chat.start(onNewPair());
+    chat.start(onNewPair(), album.achievements.equipped);
   }
 
   function home() {
@@ -157,7 +167,7 @@ function ChatFlow({ chat, album, exchanged, pair, finished, setFinished, onNewPa
     if (finished && !chat.notice) return <Result finished title="대화를 마쳤어요"
       detail="이 방에는 다시 들어올 수 없어요." joining={chat.joining}
       {...summary} onHome={home} onStart={rematch} />;
-    return <StartScreen album={album} joining={chat.joining} notice={chat.notice} onStart={() => chat.start(pair)} />;
+    return <StartScreen album={album} joining={chat.joining} notice={chat.notice} onStart={() => chat.start(pair, album.achievements.equipped)} />;
   }
   if (screen === "waiting") return <WaitingScreen onCancel={chat.cancel} />;
   if (screen === "ended" && chat.notice) return <Result finished title="대화가 종료됐어요"

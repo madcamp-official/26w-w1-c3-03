@@ -175,8 +175,8 @@ export function LunchScreen({ home }: { home: () => void }) {
   }, [view]);
 
   function finish(i: number) {
-    if (view === "spin") track("spins");
     const selected = choices[i];
+    if (view === "spin") track("spins", selected.name);
     setWinner({ item: selected, index: i });
     if (!group) setHistory(prev => recordDraw(prev, category, selected));
     setSnack(pickSnack(selected));
