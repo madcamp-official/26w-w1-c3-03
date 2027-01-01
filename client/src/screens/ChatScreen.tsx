@@ -80,6 +80,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const [expanded, expand] = useState(false);
   const [menu, setMenu] = useState<number>();
   const [results, setResults] = useState<{ revision: number; index: number; kind: keyof typeof names; label: string }[]>([]);
+  const inlineChat = gaming && (game.phase === "play" || game.phase === "over") && game.kind === "balance" && menu !== game.revision;
   const gameNotice = !gaming && (game.phase === "invite" || game.phase === "play");
   const incoming = game.phase === "invite" && game.mine === 2;
   const swipe = useRef(0);
@@ -240,7 +241,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     lastSignal.current = 0;
     onSend(text);
     setText("");
-    if (gaming) returnToBoard();
+    if (gaming && !inlineChat) returnToBoard();
     else input.current?.focus({ preventScroll: true });
   }
 
@@ -254,7 +255,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     <small>잠시 후 자동으로 채팅방으로 이동해요.</small>
   </main>;
 
-  return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage}>
+  return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat || undefined}>
     <ChatHeader timer={chat.clock} partnerNickname={partnerNickname} gaming={gaming}
       onExit={() => gaming ? closePanel() : dialog.current?.showModal()} />
     {gaming && <>
@@ -330,7 +331,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     {unread && (!gaming || expanded) && <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button>}
     <form onSubmit={submit}>
       {!gaming && !gameNotice && <button type="button" className="game-open" onClick={() => { setMenu(game.revision); setGaming(true); }}>게임</button>}
-      <textarea ref={input} onFocus={() => { if (gaming) expand(true); }} rows={1} enterKeyHint="send" aria-label="메시지" placeholder="메시지를 적어 주세요" value={text}
+      <textarea ref={input} onFocus={() => { if (gaming && !inlineChat) expand(true); }} rows={1} enterKeyHint="send" aria-label="메시지" placeholder="메시지를 적어 주세요" value={text}
         onChange={e => draft(e.target.value)} maxLength={MAX_MESSAGE_LENGTH} autoComplete="off"
         onKeyDown={e => {
           if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;

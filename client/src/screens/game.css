@@ -200,8 +200,37 @@
   .balance-result progress { display: block; height: 10px; }
 }
 @container (height < 520px) {
-  .gaming:not(.expanded) .log { display: none; }
+  .gaming:not(.expanded, [data-inline-chat]) .log { display: none; }
+  .gaming[data-inline-chat]:not(.expanded) .log {
+    flex-basis: clamp(40px, calc(100cqh - 345px), 74px);
+    min-height: 0;
+  }
+  .gaming[data-inline-chat] .balance-options button {
+    height: clamp(62px, 20cqh, 100px);
+    font-size: clamp(16px, 5cqw, 20px);
+    padding: 4px;
+    gap: 2px;
+    border-radius: 16px;
+  }
+  .gaming[data-inline-chat] .balance-options small { font-size: 12px; }
+  .gaming[data-inline-chat] .game-actions button { height: 38px; font-size: 14px; }
   .gaming .game-actions { position: sticky; bottom: 0; background: var(--paper); }
+}
+@container (height < 390px) {
+  .gaming[data-inline-chat]:not(.expanded) textarea { max-height: 40px; }
+  .gaming[data-inline-chat] .match-board { padding-block: 3px; gap: 3px; }
+  .gaming[data-inline-chat] .game-title h2 { font-size: 17px; }
+  .gaming[data-inline-chat] .game-actions { position: static; }
+  .gaming[data-inline-chat] .balance-options button { font-size: 16px; }
+}
+@container (height < 340px) {
+  .gaming[data-inline-chat] .match-board > p { display: none; }
+  .gaming[data-inline-chat] .game-actions button { height: 34px; }
+  .gaming[data-inline-chat] .balance-options button { height: 56px; }
+  .gaming[data-inline-chat] .chat-handle { height: 28px; }
+}
+@container (height < 300px) {
+  .gaming[data-inline-chat]:not(.expanded) .top { display: none; }
 }
 @container (height < 360px) {
   .game-notice { margin-block: 0; min-height: 32px; }
