@@ -30,7 +30,7 @@ function choice(name: string, meal: string, place: string, icon: string, questio
 }
 
 export const colors = ["#ffbd7d", "#ffe68c", "#deefac", "#bfdef7", "#ffb6a9", "#ded6fa"];
-export const groups: LunchGroup[] = [
+export const places: LunchGroup[] = [
   {
     title: "학식과 태울관", prompt: "학교 안에서 든든하게 먹을까?",
     description: "학생식당 3곳과 태울관 식당 3곳", icon: "tray", color: "#fffef5",
@@ -91,16 +91,47 @@ export const groups: LunchGroup[] = [
       choice("하루카츠", "돈카츠", "궁동로18번길 87", "pork", "배불러도 디저트는 따로 들어가요?", cafe("SLg7vNLiZ1Qg")),
     ],
   },
-  {
-    title: "메뉴만 뽑기", prompt: "장소는 나중에 정할까?",
-    description: "기존 메뉴 여섯 가지로 돌리기", icon: "burger", color: "#ffe1b9",
-    choices: [
-      choice("돈가스", "", "", "pork", "돈가스 먹을 때 수프부터 먹어요?"),
-      choice("쌀국수", "", "", "noodles", "쌀국수에 숙주는 많이 넣는 편이에요?"),
-      choice("비빔밥", "", "", "bowl", "비빔밥에서 꼭 필요한 나물 하나는?"),
-      choice("햄버거", "", "", "burger", "감자튀김은 바삭한 쪽 vs 포슬한 쪽?"),
-      choice("김치찌개", "", "", "stew", "김치찌개는 돼지고기 vs 참치?"),
-      choice("초밥", "", "", "sushi", "초밥은 어떤 것부터 먹어요?"),
-    ],
-  },
 ];
+
+export const categories = ["전체", "점심", "저녁", "술"] as const;
+export type Category = typeof categories[number];
+const menus = {
+  점심: [
+    choice("돈가스", "", "", "pork", "돈가스 먹을 때 수프부터 먹어요?"),
+    choice("쌀국수", "", "", "noodles", "쌀국수에 숙주는 많이 넣는 편이에요?"),
+    choice("비빔밥", "", "", "bowl", "비빔밥에서 꼭 필요한 나물 하나는?"),
+    choice("햄버거", "", "", "burger", "감자튀김은 바삭한 쪽 vs 포슬한 쪽?"),
+    choice("김치찌개", "", "", "stew", "김치찌개는 돼지고기 vs 참치?"),
+    choice("초밥", "", "", "sushi", "초밥은 어떤 것부터 먹어요?"),
+  ],
+  저녁: [
+    choice("파스타", "", "", "pasta", "크림, 토마토, 오일 중 어떤 소스가 좋아요?"),
+    choice("피자", "", "", "pizza", "피자에 파인애플 올리는 거 어때요?"),
+    choice("제육덮밥", "", "", "bowl", "제육에 반숙 달걀 하나 추가할까요?"),
+    choice("부대찌개", "", "", "stew", "라면 사리 말고 또 뭘 넣고 싶어요?"),
+    choice("타코", "", "", "taco", "타코에 고수 넣는 편이에요?"),
+    choice("우동", "", "", "noodles", "우동에 곁들이고 싶은 튀김은?"),
+  ],
+  술: [
+    choice("맥주", "페퍼로니 피자", "", "beer", "피자 한 판에 토핑을 딱 하나만 올린다면?"),
+    choice("소주", "얼큰한 어묵탕", "", "soju", "포장마차에서 제일 먼저 찾는 메뉴는?"),
+    choice("와인", "봉골레 파스타", "", "wine", "오늘 저녁에 어울리는 음악은 뭐예요?"),
+    choice("하이볼", "새우 타코", "", "highball", "레몬이랑 자몽 중 더 좋아하는 향은?"),
+    choice("막걸리", "김치전", "", "makgeolli", "비 오는 날 생각나는 음식이 있어요?"),
+    choice("사케", "모둠 초밥", "", "sake", "초밥 한 점만 더 먹는다면 뭘 고를래요?"),
+  ],
+};
+
+function shuffle(items: Choice[]) {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function menuChoices(category: Category) {
+  if (category !== "전체") return menus[category];
+  return shuffle(Object.values(menus).flatMap(items => shuffle(items).slice(0, 2)));
+}

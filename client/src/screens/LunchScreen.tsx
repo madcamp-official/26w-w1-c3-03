@@ -1,7 +1,7 @@
 import { useScreenBack } from "../useScreenBack";
 import { Cat } from "../Cats";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { colors, groups, type Choice, type LunchGroup } from "./lunchData";
+import { categories, colors, menuChoices, places, type Category, type Choice, type LunchGroup } from "./lunchData";
 import "./lunch.css";
 
 function Art({ name }: { name: string }) {
@@ -15,16 +15,17 @@ function shortName(item: Choice) {
   return first.length > 5 ? item.meal : first;
 }
 
-function Wheel({ group, spinning, finish, startSpin, pick }: {
-  group: LunchGroup; spinning: boolean; finish: (index: number) => void; startSpin: () => void; pick: () => void;
+function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }: {
+  choices: Choice[]; category: Category; choose: (category: Category) => void;
+  spinning: boolean; finish: (index: number) => void; startSpin: () => void; pick: () => void;
 }) {
   const rotor = useRef<HTMLDivElement>(null);
   const position = useRef(0);
   const [current, setCurrent] = useState(0);
   const [phase, setPhase] = useState<"running" | "slowing" | "picked">("running");
   const picked = phase === "picked";
-  const generic = !group.choices[0].link;
-  const item = group.choices[current];
+  const generic = !choices[0].link;
+  const item = choices[current];
 
   useEffect(() => {
     if (!picked) return;
@@ -70,14 +71,14 @@ function Wheel({ group, spinning, finish, startSpin, pick }: {
 
   return <>
     <section className="wheel-panel">
-      <h1>{picked ? "골랐다냥!" : phase === "slowing" ? "과연 오늘은?" : spinning ? "돌아간다냥!" : "오늘 점심 뭐 먹지?"}</h1>
-      <p className={spinning ? "" : "pen"}>{picked ? (generic ? item.name : "오늘 점심은 여기다냥!") : phase === "slowing" ? "마지막 한 바퀴!" : spinning
-        ? generic ? "지금이다 싶을 때 멈춰요." : "마음이 가는 순간 멈춰요."
-        : "셰프 냥이에게 맡겨 봐!"}</p>
-      <div className="wheel" aria-label="점심 룰렛">
+      <h1>{picked ? "골랐다냥!" : phase === "slowing" ? "과연 오늘은?" : spinning ? "돌아간다냥!" : "오늘 뭐 먹지?"}</h1>
+      {!spinning ? <div className="menu-tabs" role="group" aria-label="룰렛 종류">
+        {categories.map(c => <button key={c} aria-pressed={category === c} onClick={() => choose(c)}>{c}</button>)}
+      </div> : <p>{picked ? (generic ? item.name : "오늘은 여기다냥!") : phase === "slowing" ? "마지막 한 바퀴!" : "마음이 가는 순간 멈춰요."}</p>}
+      <div className="wheel" role="group" aria-label={(generic ? category : "맛집") + " 룰렛"}>
         <div className="wheel-clip">
         <div className="rotor" ref={rotor}>
-          {group.choices.map((c, i) => <div className={"slice" + (picked ? i === current ? " winner" : " dimmed" : "")} key={c.name}
+          {choices.map((c, i) => <div className={"slice" + (picked ? i === current ? " winner" : " dimmed" : "")} key={c.name}
             style={{ transform: "rotate(" + i * 60 + "deg)", backgroundImage: "url(/lunch/slice" + i + ".svg)" }}>
             <Art name={c.icon} /><span>{shortName(c)}</span>
           </div>)}
@@ -86,7 +87,7 @@ function Wheel({ group, spinning, finish, startSpin, pick }: {
         <div className={picked ? "hub celebrating" : "hub"}><Cat variant="chef" /></div>
         <Art name="pin" />
       </div>
-      {!spinning ? <button className="more-lunch" onClick={pick}>학식 · 근처 맛집도 보기　›</button>
+      {!spinning ? <button className="more-lunch" onClick={pick}>학식 · 근처 맛집 룰렛　›</button>
         : generic ? <div className="wheel-dots" aria-hidden="true">{colors.map((c, i) =>
         <i key={c} className={i === current ? "active" : ""} />)}</div>
         : <strong>{item.name}　·　{item.meal}</strong>}
@@ -100,20 +101,36 @@ function Wheel({ group, spinning, finish, startSpin, pick }: {
 type View = "picker" | "list" | "spin" | "result";
 
 export function LunchScreen({ home }: { home: () => void }) {
-  const [view, show] = useState<View>("picker");
-  const [group, select] = useState(groups[0]);
+  const [view, show] = useState<View>("list");
+  const [group, select] = useState<LunchGroup | null>(null);
+  const [category, setCategory] = useState<Category>("전체");
+  const [menus, setMenus] = useState(() => menuChoices("전체"));
+  const choices = group?.choices ?? menus;
+  function choose(next: Category) {
+    if (category === next) return;
+    setCategory(next);
+    setMenus(menuChoices(next));
+  }
+  function spinAgain() {
+    if (!group && category === "전체") setMenus(menuChoices(category));
+    show("spin");
+  }
   const [index, setIndex] = useState(0);
   const page = useRef<HTMLElement>(null);
-  const item = group.choices[index];
+  const item = choices[index];
   const picker = view === "picker";
-  const generic = !group.choices[0].link;
+  const generic = !group;
   const result = view === "result";
   function back() {
-    if (picker) home();
-    else show(view === "list" ? "picker" : "list");
+    if (picker) {
+      select(null);
+      show("list");
+    } else if (view !== "list") show("list");
+    else if (group) show("picker");
+    else home();
   }
   useScreenBack(back);
-  const backLabel = picker ? "홈으로" : view === "list" ? "다시 고르기" : generic ? "룰렛으로" : "후보 6곳";
+  const backLabel = picker ? "메뉴 룰렛" : view === "list" ? (generic ? "홈으로" : "다시 고르기") : generic ? "룰렛으로" : "후보 6곳";
   useLayoutEffect(() => {
     page.current?.scrollTo(0, 0);
     page.current?.focus({ preventScroll: true });
@@ -128,14 +145,14 @@ export function LunchScreen({ home }: { home: () => void }) {
     style={{ background: result ? colors[index] : undefined }}>
     <header className="mast">
       <button onClick={back}>‹　{backLabel}</button>
-      {picker || generic ? "점심 룰렛" : group.title}
+      {picker ? "맛집 룰렛" : group?.title ?? (view === "list" ? "메뉴 룰렛" : category + " 룰렛")}
     </header>
 
     {picker ? <>
       <section className="pick-heading"><div><h1>오늘은 어디서 먹을까?</h1>
-        <p className="pen">끌리는 질문 하나만 골라 봐!</p></div><Cat variant="chef" greeting="chef" /></section>
+        <p className="pen">가고 싶은 곳을 골라 봐!</p></div><Cat variant="chef" greeting="chef" /></section>
       <div className="pick-options">
-        {groups.map(g => <button key={g.title} onClick={() => { select(g); show("list"); }}>
+        {places.map(g => <button key={g.title} onClick={() => { select(g); show("list"); }}>
           <span style={{ background: g.color }}><Art name={g.icon} /></span>
           <span>{g.prompt}<small>{g.description}</small></span><b aria-hidden="true">›</b>
         </button>)}
@@ -143,7 +160,7 @@ export function LunchScreen({ home }: { home: () => void }) {
       <small>교내 식단과 매장 운영 여부는 방문 전에 확인해 주세요.</small>
     </> : view === "list" && !generic ? <>
       <section className="places"><h1>{group.title}</h1><p>{group.description}</p>
-        <div>{group.choices.map((c, i) => <button key={c.name} onClick={() => finish(i)}>
+        <div>{choices.map((c, i) => <button key={c.name} onClick={() => finish(i)}>
           <span style={{ background: colors[i] }}><Art name={c.icon} /></span>
           <span>{c.name}<small>{c.place}</small></span><em>{c.meal}</em>
         </button>)}</div>
@@ -152,23 +169,24 @@ export function LunchScreen({ home }: { home: () => void }) {
       <small>식당을 누르면 추천 정보가 바로 열려요.</small>
     </> : result ? <>
       <section className="meal" role="status">
-        <p className="pen">{generic ? "오늘의 점심은" : "오늘 점심은 여기다냥!"}</p>
+        <p className="pen">{generic ? (item.meal ? "오늘의 술은" : "오늘의 메뉴는") : "오늘은 여기다냥!"}</p>
         <h1>{item.name}{generic && "!"}</h1>
         <div className="plate">
           <Art name={item.icon} /><Cat variant="chef" />
           {generic && <><Art name="spark" /><Art name="shine" /></>}
         </div>
+        {generic && item.meal && <strong className="pairing">추천 안주 · {item.meal}</strong>}
         {!generic && <><strong>{item.meal}</strong><p>{item.place}</p></>}
-        <div className="meal-question"><span className="pen">밥 먹으면서 물어봐!</span>{item.question}</div>
+        <div className="meal-question"><span className="pen">이런 얘기는 어때?</span>{item.question}</div>
       </section>
       {item.link ? <a className="primary" href={item.link.url} target="_blank" rel="noopener noreferrer">
-        {item.link.label}　↗</a> : <button className="primary" onClick={() => show("spin")}>한 번 더 돌리기</button>}
+        {item.link.label}　↗</a> : <button className="primary" onClick={spinAgain}>한 번 더 돌리기</button>}
       <footer>{!generic && <button className="outline" onClick={() => show("spin")}>다시 돌리기</button>}
         <button onClick={home}>{generic ? "이걸로 결정!　홈으로" : "‹　홈으로"}</button></footer>
     </> : <>
-      <Wheel key={view} group={group} spinning={view === "spin"} finish={finish}
+      <Wheel key={view} choices={choices} category={category} choose={choose} spinning={view === "spin"} finish={finish}
         startSpin={() => show("spin")} pick={() => show("picker")} />
-      {generic ? <small>{view === "list" ? "멈추기 버튼을 누르면 오늘의 메뉴가 정해져요." : "빨간 화살표가 가리키는 메뉴를 뽑아요."}</small>
+      {generic ? <small>{view === "list" ? "종류를 고르고 룰렛을 돌려 보세요." : "빨간 화살표가 가리키는 후보를 뽑아요."}</small>
         : <small>빨간 화살표가 가리키는 식당을 뽑아요.</small>}
     </>}
   </main>;

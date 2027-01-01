@@ -153,7 +153,7 @@ export function ReceiverArt({ reaction }: { reaction?: keyof typeof doodles }) {
 const lines = {
   chef: {
     spark: "뭐 먹을까냥?", surprise: "배고프다냥!", sleep: "밥 먹고 낮잠!",
-    flower: "맛있게 먹어!", heart: "한 입만 줘!", notes: "신나는 점심!",
+    flower: "맛있게 먹어!", heart: "한 입만 줘!", notes: "맛있는 시간!",
     fish: "생선 어때?", question: "같이 먹을래?",
   },
   friend: {

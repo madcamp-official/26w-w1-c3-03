@@ -34,7 +34,7 @@
   padding: 5px 15px 5px 12px; background: white; border: 1.5px solid #dbddcf;
   min-height: clamp(56px,9.6cqh,81px); border-radius: 20px;
 }
-.pick-options button:first-child, .more-lunch { background: var(--green); border-color: var(--ink); }
+.more-lunch { background: var(--green); border-color: var(--ink); }
 .pick-options button span:first-child, .places button span:first-child {
   display: grid; place-items: center; flex: none; border-radius: 50%;
   width: clamp(37px,6.5cqh,55px); aspect-ratio: 1;
@@ -49,7 +49,17 @@
 .places small, .places em { font-size: 12px; font-style: normal; color: var(--muted); }
 .places em { white-space: nowrap; }
 .wheel-panel { display: grid; justify-items: center; padding-block: 8px; }
-.wheel-panel .pen { font-size: 22px; margin-top: 1cqh; }
+.menu-tabs {
+  width: 100%; display: grid; grid-template-columns: repeat(4, 1fr);
+  gap: 4px; padding: 4px; margin-top: clamp(8px, 1.8cqh, 16px);
+  background: #efefe2; border-radius: 28px;
+}
+.menu-tabs button { min-height: 44px; color: var(--muted); font-size: 16px; }
+.menu-tabs button[aria-pressed="true"] {
+  color: var(--ink); background: var(--green); box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+.meal .pairing { display: block; font-size: 20px; }
+.lunch-picker .pick-options { align-content: center; }
 .wheel {
   position: relative; container-type: inline-size; width: min(100%, 332px, 40cqh);
   aspect-ratio: 1; margin: 6.5cqh auto 2.7cqh;
@@ -58,7 +68,7 @@
 .rotor, .slice { position: absolute; inset: 0; }
 .slice { background-size: contain; background-repeat: no-repeat; font: 4.8cqw Jua,sans-serif; }
 .slice img { width: 12.8%; height: 12.8%; margin: 6% auto 1%; }
-.generic .slice { font-size: 5.4cqw; }
+.generic .slice { font-size: 4.9cqw; }
 .generic .slice img { width: 14.2%; height: 14.2%; }
 .hub {
   position: absolute; inset: 38.25%; border-radius: 50%; background: var(--paper);
