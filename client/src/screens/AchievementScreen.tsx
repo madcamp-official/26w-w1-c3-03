@@ -59,7 +59,7 @@ function animateGoal(button: HTMLButtonElement, id: Goal) {
   });
 }
 
-const tabs = ["기본", "히든", "칭호"] as const;
+const tabs = ["기본", "도전", "히든", "칭호"] as const;
 const ids = Object.keys(goals) as Goal[];
 const formatCount = new Intl.NumberFormat("ko-KR");
 type Album = ReturnType<typeof useAlbum>;
@@ -71,13 +71,14 @@ function earnedCount(counts: Album["achievements"]["counts"]) {
 export function AchievementButton({ album, open, disabled, chat = false }: {
   album: Album; open: () => void; disabled?: boolean; chat?: boolean;
 }) {
-  const { counts, equipped } = album.achievements;
-  const earned = earnedCount(counts) + album.achievements.options.filter(item => item.id in secrets && item.earned).length;
-  const max = total + Object.keys(secrets).length;
+  const { counts, equipped, challenges } = album.achievements;
+  const earned = earnedCount(counts) + challenges.filter(c => c.earned).length
+    + album.achievements.options.filter(item => item.id in secrets && item.earned).length;
+  const max = total + Object.keys(secrets).length + challenges.length;
   return <button type="button" className={chat ? "chat-achievements" : "achieve-open"}
     disabled={disabled} onClick={open} aria-haspopup={chat ? "dialog" : undefined}>
     <Trophy />
-    <span>내 업적 {earned}/{max}</span>
+    <span>내 업적 <b className="achievement-count">{earned}/{max}</b></span>
     {!chat && <span className="achievement-meter" aria-hidden="true"><i style={{width: earned / max * 100 + "%"}} /></span>}
     {chat && equipped && <small>{titles[equipped]}</small>}
     {chat && <span aria-hidden="true">›</span>}
@@ -86,7 +87,7 @@ export function AchievementButton({ album, open, disabled, chat = false }: {
 
 export function AchievementScreen({ album, home, chat = false }: { album: Album; home: () => void; chat?: boolean }) {
   useScreenBack(chat ? undefined : home);
-  const { counts, error, track, options, equipped, equip } = album.achievements;
+  const { counts, error, track, options, equipped, equip, challenges } = album.achievements;
   const [tab, setTab] = useState<typeof tabs[number]>("기본");
   const touched = useRef(new Set<Goal>());
   const hidden = tab === "히든";
@@ -95,6 +96,7 @@ export function AchievementScreen({ album, home, chat = false }: { album: Album;
   const earned = earnedCount(counts);
   const scores = {
     기본: [earned, total],
+    도전: [challenges.filter(c => c.earned).length, challenges.length],
     히든: [discoveries.filter(item => item.earned).length, discoveries.length],
     칭호: [options.filter(item => item.earned).length, options.length],
   };
@@ -103,7 +105,7 @@ export function AchievementScreen({ album, home, chat = false }: { album: Album;
     <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : "홈으로"}</button>
       {chat ? <span>대화 시간은 계속 흘러요</span> : <b>flow cat</b>}</header>
     <div className="achievement-heading"><h1>나의 업적</h1>
-      <strong>★ 업적 {earned + scores.히든[0]} / {total + discoveries.length}</strong>
+      <strong>★ 업적 {earned + scores.히든[0] + scores.도전[0]} / {total + discoveries.length + challenges.length}</strong>
     </div>
     <div className="honor-tabs" role="group" aria-label="업적 종류">
       {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
@@ -137,7 +139,29 @@ export function AchievementScreen({ album, home, chat = false }: { album: Album;
         })}</ol>
         {!next && <small>모두 달성!</small>}
       </li>;
-    })}</ul> : <section key={tab} className="honor-panel" aria-label={tab}>
+    })}</ul> : tab === "도전" ? <section className="honor-panel" aria-label="도전과제">
+      <p>기존 기록도 반영돼요. 달성한 칭호는 바로 장착해 보세요.</p>
+      <div className="honor-list challenge-list">
+        {challenges.map(({ id, detail, value, target, earned }, i) => (
+          <article key={id} className={"challenge" + (earned ? " complete" : "")}>
+            <header>
+              <span aria-hidden="true">{earned ? "✓" : String(i + 1).padStart(2, "0")}</span>
+              <h2>{titles[id]}</h2>
+              {earned ? <button aria-pressed={equipped === id}
+                aria-label={titles[id] + (equipped === id ? " 해제" : " 장착")}
+                onClick={() => equip(equipped === id ? null : id)}>{equipped === id ? "해제" : "장착"}</button>
+                : <b>{value} / {target}</b>}
+            </header>
+            {id === "variety" ? <div className="challenge-parts">
+              {([["클릭", counts.clicks, 25], ["대화", counts.chats, 5],
+                ["룰렛", counts.spins, 5], ["승리", counts.wins, 2]] as const).map(([name, n, limit]) =>
+                <span key={name}>{name} {n >= limit ? "✓" : n + "/" + limit}</span>)}
+            </div> : <p>{detail}</p>}
+            <progress aria-label={titles[id] + " 진행도"} value={value} max={target} />
+          </article>
+        ))}
+      </div>
+    </section> : <section key={tab} className="honor-panel" aria-label={tab}>
       {hidden ? <p>힌트를 따라 발견하면 같은 이름의 칭호를 얻어요.</p> :
         <div className="title-preview">
           <strong>{album.username ? "@" + album.username : "게스트"}</strong>

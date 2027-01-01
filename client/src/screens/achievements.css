@@ -5,16 +5,21 @@
 .home .mast .album-link { gap: 4px; padding: 3px 5px 3px 8px; font-size: 13px; min-height: 36px; }
 .home .mast .album-link img { width: 15px; }
 .home .mast .album-link strong { padding: 4px 6px; font-size: 12px; }
-.home-actions, .home-links { width: 100%; }
-.home-links { display: flex; justify-content: center; gap: 8px; }
-.home-links button { flex: 1 0 auto; justify-content: center; min-height: 50px; white-space: nowrap; }
+.home-actions, .home-links { width: 100%; min-width: 0; }
+.home-actions { grid-template-columns: minmax(0, 1fr); }
+.home-links {
+  display: grid; grid-template-columns: minmax(0, 1fr) min(40%, 136px); gap: 8px;
+}
+.home-links button { min-width: 0; justify-content: center; min-height: 50px; white-space: nowrap; }
 .home-links .lunch-open { width: auto; gap: 7px; padding-inline: 9px 12px; font-size: clamp(13px, 4cqw, 16px); }
 .achieve-open {
-  display: grid; grid-template-columns: auto auto; align-items: center; align-content: center;
-  gap: 3px 7px; padding: 5px 9px; background: #ffda70; border: 1.5px solid;
-  font-size: 16px; white-space: nowrap; box-shadow: 0 2px var(--ink);
+  display: grid; grid-template-columns: 25px minmax(0, 1fr); align-items: center; align-content: center;
+  gap: 3px 5px; padding: 5px 8px; background: #ffda70; border: 1.5px solid;
+  font-size: 15px; white-space: nowrap; box-shadow: 0 2px var(--ink);
 }
-.achieve-open svg { width: 30px; grid-row: 1 / 3; }
+.achieve-open svg { width: 100%; grid-row: 1 / 3; }
+.achieve-open > span:first-of-type { display: flex; align-items: baseline; justify-content: space-between; gap: 2px; }
+.achieve-open .achievement-count { font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; }
 .achievement-meter { height: 6px; border-radius: 8px; background: #fff8df; overflow: hidden; }
 .achievement-meter i { display: block; background: var(--ink); height: 100%; border-radius: inherit; }
 .chat-achievements small { font: 14px/1.15 var(--ui); }
@@ -48,10 +53,14 @@ dialog.achievement-dialog { padding: 0; height: min(100cqh - 68px, 94dvh); max-h
     padding-inline: 8px;
     column-gap: 4px;
   }
-  .home-links .lunch-open img, .achieve-open svg { width: 23px; }
+  .home-links .lunch-open img { width: 23px; }
+  .home-links .achieve-open { grid-template-columns: 22px minmax(0, 1fr); padding-inline: 6px; }
+  .achieve-open .achievement-count { font-size: 12px; }
 }
 @container (width < 355px) {
   .home-links .lunch-open span { display: none; }
+  .home-links .achieve-open { grid-template-columns: 19px minmax(0, 1fr); font-size: 13px; column-gap: 3px; }
+  .home-links .lunch-open { padding-inline: 4px; }
   .home .mast .album-link img { display: none; }
 }
 .page.achievements {
@@ -113,10 +122,40 @@ dialog.achievement-dialog { padding: 0; height: min(100cqh - 68px, 94dvh); max-h
 }
 
 .honor-tabs {
-  display: grid; grid-template-columns: repeat(3, 1fr); margin-bottom: 12px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-bottom: 12px;
   background: #eeeadd; border-radius: 24px; padding: 4px;
 }
-.honor-tabs button { min-height: 40px; font: 17px var(--ui); }
+.honor-tabs button { min-height: 44px; padding: 3px 0; font: 16px var(--ui); }
+@container (width < 390px) {
+  .honor-tabs b { display: block; }
+}
+.challenge-list { text-align: left; overscroll-behavior: contain; }
+.challenge {
+  --accent: #97c7ef;
+  background: #f2efe7; padding: 12px 14px; border-radius: 18px;
+  border: 1px solid #e1ded3;
+}
+.challenge + .challenge { margin-top: 9px; }
+.challenge:nth-child(3n+2) { --accent: #ffbd86; }
+.challenge:nth-child(3n) { --accent: #ffce49; }
+.challenge.complete { background: #eef8d6; border-color: #bbd486; --accent: #a7d355; }
+.challenge header { display: flex; align-items: center; gap: 9px; }
+.challenge header > span {
+  display: grid; place-items: center; flex: none; width: 32px; aspect-ratio: 1;
+  border-radius: 50%; background: var(--accent); border: 1.5px solid; font: 14px var(--ui);
+}
+.challenge h2 { margin: 0; font: 20px/1.15 var(--ui); }
+.challenge header b { margin-left: auto; white-space: nowrap; font: 15px var(--ui); }
+.challenge header button[aria-pressed=true] { background: var(--paper); color: var(--ink); border: 1px solid; }
+.achievements .challenge p, .challenge-parts { margin: 8px 0; }
+.challenge-parts { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 13px; }
+.challenge progress {
+  appearance: none; display: block; width: 100%; height: 8px;
+  border: 1px solid var(--ink); border-radius: 8px; overflow: hidden; background: var(--paper);
+}
+.challenge progress::-webkit-progress-bar { background: var(--paper); }
+.challenge progress::-webkit-progress-value { background: var(--accent); }
+.challenge progress::-moz-progress-bar { background: var(--accent); }
 .honor-tabs b { font: 13px var(--ui); }
 .honor-tabs [aria-pressed=true] { color: var(--paper); background: var(--ink); }
 .honor-panel { min-height: 0; display: flex; flex-direction: column; gap: 10px; }

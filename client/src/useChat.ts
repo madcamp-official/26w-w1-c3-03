@@ -3,6 +3,7 @@ import { socket } from "./socket";
 import {
   MAX_MESSAGE_LENGTH,
   newGames,
+  type Again,
   type MatchInfo,
   type Game,
   type GameAction,
@@ -27,6 +28,9 @@ export function useChat() {
   const [typing, setTyping] = useState(false);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [clock, setClock] = useState({ remainingMs: CHAT_DURATION, runningSince: 0 });
+  const [left, setLeft] = useState(false);
+  const [again, setAgain] = useState<(Again & { until: number }) | null>(null);
+  const consent = useRef<string | null>(null);
   const [timedOut, setTimedOut] = useState(false);
   const [sessionEnded, setSessionEnded] = useState(0); // 서버가 세션 종료로 대기를 취소한 횟수
   const [match, setMatch] = useState<MatchInfo>({
@@ -65,7 +69,7 @@ export function useChat() {
     retryTimer.current = window.setTimeout(() => {
       if (joiningRef.current && socket.connected) socket.disconnect();
     }, 5000);
-    socket.emit("join_queue", { ...preference.current, games: newGames });
+    socket.emit("join_queue", { ...preference.current, games: newGames, canRepeat: true });
   }
 
   function stopRetry() {
@@ -110,7 +114,18 @@ export function useChat() {
       }, 1500);
     }
 
+    function onAgain(offer: Again) {
+      if (statusRef.current !== "ended" || joiningRef.current) {
+        if (offer.state === "available") socket.emit("chat_again", { id: offer.id, accept: false });
+        return;
+      }
+      if (offer.state === "closed" || offer.state === "expired") consent.current = null;
+      setAgain({ ...offer, until: Date.now() + (offer.remainingMs ?? 0) });
+    }
+
     function onDisconnect(reason?: string) {
+      consent.current = null;
+      setAgain(previous => previous && { ...previous, until: 0, state: "closed" });
       if (joiningRef.current || statusRef.current === "waiting") {
         if (reason !== "io server disconnect") return retryQueue();
         // 서버는 로그인 세션이 종료됐을 때만 대기 중인 연결을 직접 끊는다. 다시 등록하지 않는다.
@@ -121,7 +136,7 @@ export function useChat() {
         setSessionEnded(n => n + 1);
         return;
       }
-      // 홈과 결과 화면에는 유지해야 할 소켓 상태가 없다.
+      // 대화 중에 끊겼을 때만 종료 화면으로 전환한다.
       if (statusRef.current !== "chatting") return;
       setElapsedMs(elapsed());
       changeStatus("ended");
@@ -136,7 +151,10 @@ export function useChat() {
     }
 
     function onMatched(data: MatchInfo) {
-      if (statusRef.current !== "waiting") {
+      const expected = data.againId
+        ? statusRef.current === "ended" && data.againId === consent.current && !joiningRef.current
+        : statusRef.current === "waiting";
+      if (!expected) {
         // 취소와 매칭이 겹친 경우: 화면은 그대로 두고 방에서 나간다.
         socket.emit("leave_room");
         // 그 사이 다시 시작을 눌렀다면, 방에 있어서 무시된 요청을 다시 보낸다.
@@ -147,6 +165,9 @@ export function useChat() {
       const startedAt = Date.now();
       syncClock(CHAT_DURATION, startedAt);
       setMatch({ ...data, startedAt });
+      consent.current = null;
+      setAgain(null);
+      setLeft(false);
       setTimedOut(false);
       setTopic({ revision: 0, topicIndex: data.topicOffset });
       onTyping(false);
@@ -225,6 +246,7 @@ export function useChat() {
     socket.on("disconnect", onDisconnect);
     socket.on("waiting", onWaiting);
     socket.on("partner_title", onPartnerTitle);
+    socket.on("chat_again", onAgain);
     socket.on("matched", onMatched);
     socket.on("new_message", onNewMessage);
     socket.on("room_expired", onExpired);
@@ -248,6 +270,7 @@ export function useChat() {
       socket.off("disconnect", onDisconnect);
       socket.off("waiting", onWaiting);
       socket.off("partner_title", onPartnerTitle);
+      socket.off("chat_again", onAgain);
       socket.off("matched", onMatched);
       socket.off("new_message", onNewMessage);
       socket.off("room_expired", onExpired);
@@ -260,6 +283,7 @@ export function useChat() {
   function start(cat: number, title?: string, sessionId?: string) {
     if (joiningRef.current) return;
     if (statusRef.current !== "home" && statusRef.current !== "ended") return;
+    dismissAgain();
     preference.current = { cat, title, sessionId };
     changeJoining(true);
     setNotice("");
@@ -297,11 +321,25 @@ export function useChat() {
     if (statusRef.current !== "chatting") return;
     setElapsedMs(elapsed());
     socket.emit("leave_room");
-    changeStatus("home");
+    setLeft(true);
+    changeStatus("ended");
+  }
+
+  function requestAgain() {
+    if (!again || !socket.connected || consent.current || Date.now() >= again.until) return;
+    consent.current = again.id;
+    socket.emit("chat_again", { id: again.id, accept: true });
+  }
+
+  function dismissAgain() {
+    consent.current = null;
+    if (again && socket.connected) socket.emit("chat_again", { id: again.id, accept: false });
+    setAgain(null);
   }
 
   function goHome() {
     if (statusRef.current !== "ended") return;
+    dismissAgain();
     stopRetry();
     setNotice("");
     // 새 상대 찾기를 누른 직후라면 대기열 등록도 취소한다.
@@ -329,6 +367,7 @@ export function useChat() {
     ...match,
     elapsedMs,
     clock,
+    left, again, requestAgain, dismissAgain,
     timedOut,
     sessionEnded,
     typing,

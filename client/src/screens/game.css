@@ -66,6 +66,7 @@
 .players span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .players .active { background: var(--green); border-width: 2px; }
 .players b { font: 27px var(--ui); }
+.round-countdown { flex: 1; align-self: center; font: 18px var(--ui); }
 .game-actions button:last-child { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 .game-actions button:disabled { background: #eae9e4; color: var(--muted); border: 0; }
 .match-board > p { font: 19px var(--ui); }

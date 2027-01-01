@@ -122,9 +122,7 @@ io.on("connection", (socket) => {
     }
     if (kind === "balance" && phase === "play") {
       if (myPick === null) later(() => {
-        if (play(1, { revision, action: "pick", at: Math.round(Math.random()) })) {
-          later(() => play(1, { revision, action: "next" }), REPLY_DELAY);
-        }
+        play(1, { revision, action: "pick", at: Math.round(Math.random()) });
       }, REPLY_DELAY);
       return;
     }

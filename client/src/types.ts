@@ -25,7 +25,14 @@ export type Reaction = { sender: "me" | "partner"; index: number };
 
 export type Topic = { revision: number; topicIndex?: number };
 
+export type Again = {
+  id: string;
+  state: "available" | "sent" | "received" | "expired" | "closed";
+  remainingMs?: number;
+};
+
 export type MatchInfo = {
+  againId?: string;
   partnerTitle?: string;
   games?: NewGameKind[]; // 두 화면이 모두 지원하는 새 게임. 없으면 기존 게임만 할 수 있다.
   startedAt: number;
@@ -45,7 +52,7 @@ export type GameAction = { action: "invite"; kind: GameKind }
   | { action: "submitMenus"; items: string[] }
   | { action: "guess"; text: string }
   | { action: "spin" }
-  | { action: "accept" | "cancel" | "resign" | "next" };
+  | { action: "accept" | "cancel" | "resign" };
 export type SharedWheelGame = {
   phase: "play" | "over"; kind: "wheel"; items: string[]; index?: number; mineReady: boolean; partnerReady: boolean;
 };
@@ -73,7 +80,7 @@ export type GuessGame = {
 // partnerPick은 둘 다 고르기 전까지 null이다.
 export type BalanceGame = {
   phase: "play" | "over"; kind: "balance"; options: [string, string];
-  ready?: boolean; partnerReady?: boolean; advanceInMs?: number; advanceAt?: number;
+  advanceInMs?: number; advanceAt?: number;
   review?: { options: string[]; myPick: number; partnerPick: number }[];
   round: number; rounds: number; answered: number; matches: number;
   myPick: number | null; partnerPicked: boolean; partnerPick: number | null;
@@ -85,13 +92,15 @@ export type ClientToServerEvents = {
   reaction: (index: number) => void;
   change_topic: (request: { revision: number }) => void;
   typing: (active: boolean) => void;
-  join_queue: (preference?: { cat: number; title?: string; sessionId?: string; games?: readonly NewGameKind[] }) => void;
+  chat_again: (request: { id: string; accept: boolean }) => void;
+  join_queue: (preference?: { canRepeat?: boolean; cat: number; title?: string; sessionId?: string; games?: readonly NewGameKind[] }) => void;
   leave_queue: () => void;
   send_message: (data: { text: string }) => void;
   leave_room: () => void;
 };
 
 export type ServerToClientEvents = {
+  chat_again: (offer: Again) => void;
   partner_title: (title: string | null) => void;
   game_state: (game: Game, remainingMs: number) => void;
   reaction: (reaction: Reaction) => void;

@@ -11,6 +11,8 @@ export const goals = {
 export type Goal = keyof typeof goals;
 type Action = Exclude<Goal, "chats">;
 export const secrets = {
+  rebound: ["두 번 넘어져도 다시 한 판!", "한 세션에서 오목·틱택토 2연패 이상 직후 승리하기"],
+  buffet: ["같은 메뉴만 고르지 말고 한 상 차려 봐요.", "한 세션에서 서로 다른 룰렛 결과 5개 뽑기"],
   explore: ["네 친구가 숨어 있어요.", "한 화면에서 업적 아이콘 4개 모두 누르기"],
   rapid: ["고양이에게 장난을 걸어 봐요.", "3초 안에 고양이 10번 누르기"],
   night: ["모두가 잠든 시간에 만나요.", "새벽 2시부터 5시 전에 접속하기"],
@@ -24,7 +26,25 @@ type Title = keyof typeof titles;
 type Event = Action | "loss" | "draw" | "explore" | "night" | "perfect";
 type Track = (event: Event, menu?: string) => void;
 
-function titleList(counts: Counts & { chats: number }, complete: boolean) {
+// Recompute from existing account or guest records so earlier progress counts too.
+function challengeList(counts: Counts & { chats: number }, encounters: number[]) {
+  const hobbies = [counts.clicks >= 25, counts.chats >= 5, counts.spins >= 5, counts.wins >= 2];
+  const rows = [
+    ["neighbors", "서로 다른 고양이 3종 만나기", encounters.filter(n => n > 0).length, 3],
+    ["reunion", "같은 고양이를 3번 만나기", Math.max(0, ...encounters), 3],
+    ["variety", "냥이 25번 누르기 · 대화 5번 · 룰렛 5번 · 게임 2승", hobbies.filter(Boolean).length, 4],
+    ["detective", "히든 업적 3개 발견하기", new Set(counts.secrets).size, 3],
+    ["club", "고양이 6종을 각각 2번 이상 만나기", encounters.filter(n => n >= 2).length, 6],
+    ["strategist", "틱택토와 오목에서 합계 20승하기", counts.wins, 20],
+    ["host", "서로 한마디씩 나눈 대화방 50개 만들기", counts.chats, 50],
+    ["gourmet", "룰렛 결과 50번 확인하기", counts.spins, 50],
+  ] as const;
+  return rows.map(([id, detail, value, target]) => ({
+    id, detail, value: Math.min(value, target), target, earned: value >= target,
+  }));
+}
+
+function titleList(counts: Counts & { chats: number }, complete: boolean, challenges = challengeList(counts, [])) {
   const regular = [
     ["first", "첫 대화 나누기", counts.chats >= 1],
     ["social", "대화 5번 나누기", counts.chats >= 5],
@@ -43,6 +63,7 @@ function titleList(counts: Counts & { chats: number }, complete: boolean) {
     ["collector", "고양이 도감 완성하기", complete],
   ] as const;
   return [
+    ...challenges,
     ...regular.map(([id, detail, earned]) => ({ id, detail, earned })),
     ...(Object.keys(secrets) as Secret[]).map(id => ({
       id, detail: secrets[id][1], earned: !!counts.secrets?.includes(id),
@@ -51,7 +72,7 @@ function titleList(counts: Counts & { chats: number }, complete: boolean) {
 }
 
 function newRun() {
-  return { taps: [] as number[], wins: 0, menu: "", repeats: 0 };
+  return { taps: [] as number[], wins: 0, losses: 0, menu: "", repeats: 0, menus: new Set<string>() };
 }
 
 // Streaks belong to one play session. Only completed discoveries are synced.
@@ -61,14 +82,23 @@ function discover(run: ReturnType<typeof newRun>, event: Event, menu?: string): 
     run.taps = [...run.taps.filter(t => now - t <= 3000), now].slice(-10);
     if (run.taps.length === 10) return "rapid";
   } else if (event === "wins") {
-    if (++run.wins >= 3) return "streak";
+    const rebound = run.losses >= 2;
+    run.losses = 0;
+    run.wins++;
+    if (rebound) return "rebound";
+    if (run.wins >= 3) return "streak";
   } else if (event === "loss" || event === "draw") {
     run.wins = 0;
+    run.losses = event === "loss" ? run.losses + 1 : 0;
     if (event === "draw") return "draw";
   } else if (event === "spins") {
     run.repeats = menu && menu === run.menu ? run.repeats + 1 : 1;
     run.menu = menu ?? "";
     if (run.repeats >= 3) return "lucky";
+    if (menu && run.menus.size < 5) {
+      run.menus.add(menu);
+      if (run.menus.size === 5) return "buffet";
+    }
   } else return event;
 }
 
@@ -110,7 +140,7 @@ async function upload(owner: string, progress: Progress): Promise<Counts> {
   return data;
 }
 
-export function useAchievements(chats: number, complete: boolean) {
+export function useAchievements(chats: number, complete: boolean, encounters: number[]) {
   const [initial] = useState(() => readGuest() ?? fresh());
   const [counts, setCounts] = useState<Counts>(initial);
   const [error, setError] = useState(false);
@@ -137,6 +167,9 @@ export function useAchievements(chats: number, complete: boolean) {
     } catch { /* Selection still works for this session. */ }
   }
   const timer = useRef<number | undefined>(undefined);
+  const challenges = challengeList({ ...counts, chats }, encounters);
+  const progressKey = challenges.map(c => Number(c.earned)).join("");
+  const previousKey = useRef(progressKey);
   const previous = useRef({ ...counts, chats });
   const silent = useRef(true);
 
@@ -264,17 +297,20 @@ export function useAchievements(chats: number, complete: boolean) {
         const level = goals[id].levels.findIndex(n => previous.current[id] < n && now[id] >= n);
         if (level >= 0) setBadge(goals[id].title + " " + (level + 1) + "단계 달성!");
       }
+      const reward = challenges.find((c, i) => c.earned && previousKey.current[i] === "0");
+      if (reward) setBadge("도전 달성 · " + titles[reward.id]);
     }
+    previousKey.current = progressKey;
     previous.current = now;
     silent.current = false;
-  }, [counts, chats]);
+  }, [counts, chats, progressKey]);
   useEffect(() => {
     if (!badge) return;
     const id = window.setTimeout(() => setBadge(""), 2500);
     return () => clearTimeout(id);
   }, [badge]);
 
-  const options = titleList({ ...counts, chats }, complete);
+  const options = titleList({ ...counts, chats }, complete, challenges);
   const equipped = options.find(item => item.id === selected && item.earned)?.id;
-  return { options, equipped, equip, counts: { ...counts, chats }, error, badge, track, sync, reset, flush };
+  return { challenges, options, equipped, equip, counts: { ...counts, chats }, error, badge, track, sync, reset, flush };
 }

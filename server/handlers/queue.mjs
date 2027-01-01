@@ -10,6 +10,9 @@ export function registerQueueHandlers(socket, context) {
     const user = state.users.get(socket.id);
     if (!user || user.status !== USER_STATUS.IDLE) return;
 
+    socket.data.again?.clear("closed");
+    socket.data.canRepeat = preference?.canRepeat === true;
+
     // 계정은 세션 종료 시 대기를 취소할 때만 쓰고, 대화 기록과 연결하지 않는다.
     const sessionId = preference?.sessionId;
     socket.data.account = typeof sessionId === "string" ? sessionOwner(store.database, sessionId) : undefined;
