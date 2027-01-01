@@ -1,4 +1,5 @@
 import { useScreenBack } from "../useScreenBack";
+import { Cat } from "../Cats";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { colors, groups, type Choice, type LunchGroup } from "./lunchData";
 import "./lunch.css";
@@ -82,7 +83,7 @@ function Wheel({ group, spinning, finish, startSpin, pick }: {
           </div>)}
         </div>
         </div>
-        <div className={picked ? "hub celebrating" : "hub"}><Art name="chef" /></div>
+        <div className={picked ? "hub celebrating" : "hub"}><Cat variant="chef" /></div>
         <Art name="pin" />
       </div>
       {!spinning ? <button className="more-lunch" onClick={pick}>학식 · 근처 맛집도 보기　›</button>
@@ -132,7 +133,7 @@ export function LunchScreen({ home }: { home: () => void }) {
 
     {picker ? <>
       <section className="pick-heading"><div><h1>오늘은 어디서 먹을까?</h1>
-        <p className="pen">끌리는 질문 하나만 골라 봐!</p></div><Art name="chef" /></section>
+        <p className="pen">끌리는 질문 하나만 골라 봐!</p></div><Cat variant="chef" /></section>
       <div className="pick-options">
         {groups.map(g => <button key={g.title} onClick={() => { select(g); show("list"); }}>
           <span style={{ background: g.color }}><Art name={g.icon} /></span>
@@ -154,7 +155,7 @@ export function LunchScreen({ home }: { home: () => void }) {
         <p className="pen">{generic ? "오늘의 점심은" : "오늘 점심은 여기다냥!"}</p>
         <h1>{item.name}{generic && "!"}</h1>
         <div className="plate">
-          <Art name={item.icon} /><Art name="chef" />
+          <Art name={item.icon} /><Cat variant="chef" />
           {generic && <><Art name="spark" /><Art name="shine" /></>}
         </div>
         {!generic && <><strong>{item.meal}</strong><p>{item.place}</p></>}

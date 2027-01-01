@@ -69,8 +69,8 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 .waiting h1 { margin-left: 22px; }
 .pair button, .playful { -webkit-tap-highlight-color: transparent; }
 .pair { position: relative; flex: none; width: min(95cqw,43.84cqh); }
-.pair button { position: absolute; inset: 7% 55% 7% 0; }
-.pair button:last-child { inset: 27% 0 7% 53%; }
+.pair button { position: absolute; inset: 0 50% 0 0; border-radius: 0; }
+.pair button:last-child { inset: 0 0 0 50%; }
 .doodle, .cat-ears { position: absolute; pointer-events: none; }
 .doodle.left { width: 10%; left: 38%; top: 9%; }
 .doodle.right { width: 11%; left: 69%; top: 16%; transform: rotate(10deg); }
@@ -160,7 +160,11 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 .playful { display: block; overflow: visible; }
 .playful .cat-crop { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; }
 .caller .solo { width: 19%; left: 72%; top: 7%; }
-.portrait .solo { width: 22%; right: 0; top: 3%; }
+.portrait .solo, .album-portrait .solo { width: 22%; right: 0; top: 3%; }
+.account-cat.playful { border-radius: 0; }
+.account-cat .cat-crop { overflow: visible; }
+.account-cat .solo { width: 26%; left: -7%; top: 8%; }
+.result .portrait, .result .bye { margin-inline: auto; }
 .avatar .solo { width: 43%; right: -8%; top: 3%; }
 .avatar .solo.sleep { animation-name: cat-pop; }
 .playful .solo.fish { animation-name: cat-pop; }

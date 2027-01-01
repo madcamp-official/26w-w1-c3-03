@@ -3,7 +3,7 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, ty
 import { MAX_MESSAGE_LENGTH, type ChatScreenProps } from "../types";
 import { Masthead } from "./StartScreen";
 import { GamePanel, gameLabel } from "./GamePanel";
-import { Cat, CatPair, ReceiverArt } from "../Cats";
+import { Cat, CatPair } from "../Cats";
 
 import catalog from "../../../server/catalog.json";
 import type { useChat } from "../useChat";
@@ -51,7 +51,7 @@ function ChatHeader({ timer, partnerNickname, onExit, gaming }: {
   const alert = !paused && (showThirty || showTen);
   const label = paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남았냥!" : showTen ? "10초 남았냥!" : "남은 시간";
   return <header className="top">
-    <Cat avatar alert={alert} />
+    <Cat variant="avatar" alert={alert} />
     <div className="partner-info">
       <h1 className={partnerNickname.length > 6 ? "long-name" : undefined}>{partnerNickname}</h1>
       <span><img src="/cats/dot.svg" alt="" />연결됨</span>
@@ -275,7 +275,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
         </Fragment>;
       })}
       {typing && <div className="replying" role="status">
-        <span className="avatar"><ReceiverArt /></span>
+        <Cat variant="avatar" label="입력 중인 고양이와 놀기" />
         <span className="reply-dots" aria-hidden="true"><i /><i /><i /></span>
         <span>{partnerNickname}님이 입력 중이에요</span>
       </div>}

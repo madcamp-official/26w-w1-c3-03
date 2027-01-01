@@ -1,6 +1,6 @@
 import { useScreenBack } from "../useScreenBack";
 import { useEffect, useRef, useState } from "react";
-import { CatArt, CatProvider, ReceiverArt } from "../Cats";
+import { Cat, CatPair, CatProvider, ReceiverArt } from "../Cats";
 import "./album.css";
 
 import catalog from "../../../server/catalog.json";
@@ -82,7 +82,7 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
         <div className="album-heading"><h1>{count === cats.length ? "모두 만났어요!" : "만난 냥이들"}</h1><b>{count} / {cats.length}</b></div>
         <div className="album-progress">{cats.map(([name], i) => <i key={name} className={i < count ? "filled" : ""} />)}</div>
         {!count ? <div className="album-empty">
-          <CatArt />
+          <CatPair />
           <h2>첫 친구는 누구일까?</h2>
           <p>서로 한마디씩 주고받으면<br />여기에 고양이가 모여요.</p>
         </div> : <div className="album-grid">
@@ -101,14 +101,14 @@ export function AlbumScreen({ album, home, start, initial = null }: { initial?: 
         <div>CAT　No. {String(selected + 1).padStart(2, "0")}<b>수집 완료</b></div>
         <h1>{cats[selected][0]}</h1>
         <p className="pen">{cats[selected][1]}</p>
-        <div className="album-portrait"><CatProvider pair={selected}><ReceiverArt /></CatProvider></div>
+        <CatProvider pair={selected}><Cat variant="album-portrait" label={cats[selected][0] + " · 놀기"} /></CatProvider>
         <footer>
           <div><small>처음 만난 날</small>{new Date(entry.first).toLocaleDateString("ko-KR")}</div>
           <div><small>만난 횟수</small>{entry.count}번</div>
         </footer>
       </article> : <div className="album-unknown">
         <h1>누구게?</h1><p>아직 만난 적 없는 친구예요.</p>
-        <div className="portrait"><CatArt expression={6} /></div>
+        <Cat variant="portrait" expression={6} label="숨은 고양이와 놀기" />
         <p>서로 한마디씩 주고받으면<br />만난 친구가 도감에 등록돼요.</p>
       </div>}
     </div>
