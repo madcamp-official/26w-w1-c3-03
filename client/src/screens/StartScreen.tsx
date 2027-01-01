@@ -93,20 +93,11 @@ export function Result({duration, discovery, openCard, title, detail, action, fi
 }
 
 function Farewell() {
-  return <CatPair className="bye">{eyes => <div className="farewell" aria-hidden="true">
-    {["left", "right"].map(side => <div key={side} className={"bye-" + side}>
-      <CatArt expression={side === "left" ? eyes ?? 2 : undefined} />
-      <svg viewBox="0 0 370 287" fill="#fffef5" stroke="#28231e" strokeWidth="3.5" strokeLinecap="round">
-        <g transform={side === "left" ? "translate(37 166)" : "translate(330 187) scale(-1 1)"}>
-          <g className="wave">
-            <path d="M14 15 Q-6 16 -14 -10 Q-22 -23 -16 -30 Q-13 -34 -9 -30 Q-6 -39 0 -31 Q10 -34 9 -22 Q8 -11 18 -6"/>
-            <path d="M-9 -18 Q-6 -26 0 -19 Q2 -14 -4 -14 Q-11 -13 -9 -18" fill="#ffab86" stroke="none"/>
-          </g>
-        </g>
-      </svg>
-    </div>)}
-    <svg viewBox="0 0 370 287" fill="none" stroke="#ed582c" strokeWidth="3.5" strokeLinecap="round">
-      <path className="snap-lines" d="M177 207l-5 -11m13 10 4 -13m5 18 10 -6"/>
+  return <CatPair className="bye">{eyes => <>
+    <CatArt expression={eyes ?? 2} describe />
+    <svg className="bye-heart" viewBox="0 0 32 30" aria-hidden="true">
+      <path d="M16 27C13 24 2 17 2 10C2 1 12 0 16 8C21 -1 31 3 30 11C29 17 21 24 16 27Z"
+        fill="#ff8874" stroke="#28231e" strokeWidth="2.4" strokeLinejoin="round" />
     </svg>
-  </div>}</CatPair>;
+  </>}</CatPair>;
 }

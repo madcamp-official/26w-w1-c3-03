@@ -12,11 +12,10 @@
 .hint b { font: 700 12px Fredoka,sans-serif; margin-left: 2px; }
 .topic button:disabled { background: transparent; border: 0; color: var(--muted); font-size: 12px; }
 .swap-note { display: block; font-size: 11px; color: #52633c; font-weight: 700; }
-.farewell { position: relative; margin-inline: auto; aspect-ratio: 370/286.898; }
-.farewell > *, .farewell svg { position: absolute; inset: 0; width: 100%; }
-.bye-left { clip-path: polygon(0 0, 56% 0, 56% 47%, 50% 47%, 50% 100%, 0 100%); }
-.bye-right { clip-path: polygon(56% 0, 100% 0, 100% 100%, 50% 100%, 50% 47%, 56% 47%); }
-.snap-lines { opacity: 0; }
+.bye-heart {
+  position: absolute; width: 9%; left: 48%; top: 9%;
+  rotate: 9deg; pointer-events: none;
+}
 .lunch .slice.dimmed { filter: saturate(.35) brightness(.76); }
 .lunch .slice.winner { filter: saturate(1.25) brightness(1.06); }
 @container (width < 360px) {
@@ -42,14 +41,19 @@
     55% { translate: 0 0; }
     75% { translate: 0 -13%; rotate: 6deg; }
   }
-  .farewell .wave { transform-box: fill-box; transform-origin: 80% 85%; animation: wave .32s ease-in-out 3; }
-  @keyframes wave { 25% { transform: rotate(14deg); } 75% { transform: rotate(-14deg); } }
-  .bye-left { animation: part-left .38s .8s ease-out both; }
-  .bye-right { animation: part-right .38s .8s ease-out both; }
-  @keyframes part-left { to { translate: -4% 0; rotate: -3deg; } }
-  @keyframes part-right { to { translate: 4% 0; rotate: 3deg; } }
-  .snap-lines { animation: snap .45s .8s; transform-origin: 185px 218px; }
-  @keyframes snap { from { scale: .4; } 40% { opacity: 1; } to { scale: 1.25; } }
+  .bye > .cat-art {
+    transform-origin: 50% 92%;
+    animation: bye-nod .72s .16s ease-in-out both;
+  }
+  @keyframes bye-nod {
+    45% { transform: scale(1.015,.94); }
+    78% { transform: scale(.997,1.012); }
+  }
+  .bye-heart { animation: bye-heart .55s .46s ease-out backwards; }
+  @keyframes bye-heart {
+    from { opacity: 0; translate: 0 60%; scale: .6; }
+    70% { scale: 1.12; }
+  }
   .result .discovery { animation: unseal .45s 1.05s backwards; }
   .album-card { animation: unseal .48s ease-out both; }
   @keyframes unseal {
