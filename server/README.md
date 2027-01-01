@@ -4,6 +4,8 @@
 
 추가 요청에 따라 회원가입·로그인·내 정보·로그아웃 API를 같은 서버에 통합했다. 회원 입력·세션·DB 계약은 [AUTH.md](./AUTH.md), 프론트와 배포 담당자 연동 사항은 [AUTH_INTEGRATION.md](./AUTH_INTEGRATION.md)에 있다. 프론트 계정 화면의 실제 API 호출과 main 반영·배포는 별도 작업이다.
 
+DB 서비스는 DynamoDB로 선택했다. [DYNAMODB.md](./DYNAMODB.md)에 현재 AWS 프로젝트의 시드니 리전 테이블·권한·비동기 전환 설계를 준비했다. 현재 단계는 설계와 테이블 생성 템플릿이며 서버의 실제 저장소는 아직 SQLite이다.
+
 ## 현재 구현 범위
 
 | 구분 | 상태 |
