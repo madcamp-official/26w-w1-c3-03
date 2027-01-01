@@ -113,9 +113,19 @@ function readTitle(owner: string) {
 
 type Counts = Record<Action, number> & { secrets?: Secret[] };
 type Progress = Counts & { source: string };
+type Session = { owner: string; progress: Progress; guest?: Progress };
 export const TrackAchievement = createContext<Track>(() => {});
 const key = "catline.achievements.v1";
 const zero = { clicks: 0, wins: 0, spins: 0 };
+
+function combine(saved: Counts, added: Counts): Counts {
+  return {
+    clicks: saved.clicks + added.clicks,
+    wins: saved.wins + added.wins,
+    spins: saved.spins + added.spins,
+    secrets: [...new Set([...(saved.secrets ?? []), ...(added.secrets ?? [])])],
+  };
+}
 
 function fresh(): Progress {
   const source = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, "0")).join("");
@@ -141,12 +151,12 @@ async function upload(owner: string, progress: Progress): Promise<Counts> {
   return data;
 }
 
-export function useAchievements(chats: number, complete: boolean, encounters: number[]) {
+export function useAchievements(chats: number, complete: boolean, encounters: number[], meetings = 0) {
   const [initial] = useState(() => readGuest() ?? fresh());
   const [counts, setCounts] = useState<Counts>(initial);
   const [error, setError] = useState(false);
   const [badge, setBadge] = useState("");
-  const session = useRef({ owner: "", progress: initial });
+  const session = useRef<Session>({ owner: "", progress: initial });
   const run = useRef(newRun());
   const known = useRef(initial.secrets ?? []);
   const [selected, select] = useState(() => readTitle(""));
@@ -172,22 +182,42 @@ export function useAchievements(chats: number, complete: boolean, encounters: nu
   const progressKey = challenges.map(c => Number(c.earned)).join("");
   const previousKey = useRef(progressKey);
   const previous = useRef({ ...counts, chats });
-  const silent = useRef(true);
+  const previousMeetings = useRef(meetings);
+  const localAction = useRef(false);
+  const restored = useRef<Counts | null>(null);
 
-  const flush = useCallback(async () => {
+  const flush = useCallback(async function flush(): Promise<void> {
     clearTimeout(timer.current);
     timer.current = undefined;
     const current = session.current;
     if (!current.owner) return;
+    const { owner, guest } = current;
     try {
-      const totals = await upload(current.owner, current.progress);
-      if (session.current === current) {
-        known.current = totals.secrets ?? [];
-        setCounts(totals);
-        setError(false);
-      }
+      const totals = await upload(owner, guest ?? current.progress);
+      if (guest) {
+        // Activity during sign-in has its own source. Only award discoveries
+        // after comparing them with the imported guest and account records.
+        if (session.current.guest !== guest) return;
+        const progress = session.current.progress;
+        const secrets = progress.secrets?.filter(id => !totals.secrets?.includes(id)) ?? [];
+        session.current = { owner, progress: { ...progress, secrets } };
+        try { localStorage.removeItem(key); } catch { /* Private browsing */ }
+        if (secrets.length) setBadge("히든 업적 · " + titles[secrets[0]]);
+        const active = progress.clicks || progress.wins || progress.spins || secrets.length;
+        if (active) {
+          restored.current = totals;
+          localAction.current = !secrets.length;
+          const merged = combine(totals, progress);
+          known.current = merged.secrets ?? [];
+          setCounts(merged);
+          return flush();
+        }
+      } else if (session.current !== current) return;
+      known.current = totals.secrets ?? [];
+      setCounts(totals);
+      setError(false);
     } catch {
-      if (session.current === current) setError(true);
+      if (session.current === current || (guest && session.current.guest === guest)) setError(true);
     }
   }, []);
 
@@ -196,7 +226,8 @@ export function useAchievements(chats: number, complete: boolean, encounters: nu
     timer.current = undefined;
     try { localStorage.removeItem(key); } catch { /* Private browsing */ }
     session.current = { owner: "", progress: fresh() };
-    silent.current = true;
+    restored.current = null;
+    localAction.current = false;
     run.current = newRun();
     known.current = [];
     select(readTitle(""));
@@ -213,6 +244,7 @@ export function useAchievements(chats: number, complete: boolean, encounters: nu
         select(readTitle(""));
         const stored = readGuest();
         if (stored) {
+          localAction.current = false;
           session.current = { owner: "", progress: stored };
           known.current = stored.secrets ?? [];
           setCounts(stored);
@@ -227,31 +259,20 @@ export function useAchievements(chats: number, complete: boolean, encounters: nu
     // Import anonymous progress only once. Signed-in activity gets its own
     // source per tab, so simultaneous tabs do not overwrite each other.
     const guest = current.owner ? fresh() : readGuest() ?? current.progress;
+    clearTimeout(timer.current);
+    restored.current = null;
+    localAction.current = false;
     run.current = newRun();
     known.current = guest.secrets ?? [];
     select(readTitle(owner));
     setCounts(guest);
-    const active = { owner, progress: guest };
-    session.current = active;
-    try {
-      const totals = await upload(owner, guest);
-      if (session.current.owner !== owner) return;
-      // Clicks made while signing in remain on the original cumulative source.
-      if (session.current === active) {
-        silent.current = true;
-        session.current = { owner, progress: fresh() };
-        known.current = totals.secrets ?? [];
-        setCounts(totals);
-      }
-      try { localStorage.removeItem(key); } catch { /* Private browsing */ }
-      setError(false);
-    } catch {
-      if (session.current.owner === owner) setError(true);
-    }
+    setBadge("");
+    session.current = { owner, progress: fresh(), guest };
+    return flush();
   }, [flush, reset]);
 
   const track = useCallback<Track>((event, menu) => {
-    const { owner } = session.current;
+    const { owner, guest } = session.current;
     const progress = (!owner && readGuest()) || session.current.progress;
     const found = discover(run.current, event, menu);
     const unlock = found && !known.current.includes(found) && !progress.secrets?.includes(found) ? found : undefined;
@@ -264,20 +285,28 @@ export function useAchievements(chats: number, complete: boolean, encounters: nu
       return next;
     }
     const next = advance(progress);
+    session.current = { owner, progress: next, guest };
+    if (guest) {
+      // Retry a failed import on the next activity, keeping the same sources.
+      if (error) {
+        clearTimeout(timer.current);
+        timer.current = window.setTimeout(flush, 400);
+      }
+      return;
+    }
     if (unlock) {
       known.current = [...known.current, unlock];
       setBadge("히든 업적 · " + titles[unlock]);
     }
-    session.current = { owner, progress: next };
     setCounts(c => owner ? advance(c) : next);
-    silent.current = !!unlock;
+    localAction.current = !unlock;
     if (!owner) {
       try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* Private browsing */ }
     } else {
       clearTimeout(timer.current);
       timer.current = window.setTimeout(flush, action === "clicks" ? 400 : 0);
     }
-  }, [flush]);
+  }, [flush, error]);
 
   useEffect(() => {
     function save() { if (timer.current !== undefined) void flush(); }
@@ -293,7 +322,14 @@ export function useAchievements(chats: number, complete: boolean, encounters: nu
 
   useEffect(() => {
     const now = { ...counts, chats };
-    if (!silent.current) {
+    if (restored.current) {
+      previous.current = { ...restored.current, chats };
+      previousKey.current = challengeList(previous.current, encounters).map(c => Number(c.earned)).join("");
+      restored.current = null;
+    }
+    // Restoring a snapshot can cross thresholds too. Only play and new
+    // encounters can trigger a notification, regardless of response order.
+    if (localAction.current || meetings !== previousMeetings.current) {
       for (const id of Object.keys(goals) as Goal[]) {
         const level = goals[id].levels.findIndex(n => previous.current[id] < n && now[id] >= n);
         if (level >= 0) setBadge(goals[id].title + " " + (level + 1) + "단계 달성!");
@@ -303,8 +339,9 @@ export function useAchievements(chats: number, complete: boolean, encounters: nu
     }
     previousKey.current = progressKey;
     previous.current = now;
-    silent.current = false;
-  }, [counts, chats, progressKey]);
+    previousMeetings.current = meetings;
+    localAction.current = false;
+  }, [counts, chats, progressKey, meetings]);
   useEffect(() => {
     if (!badge) return;
     const id = window.setTimeout(() => setBadge(""), 2500);
