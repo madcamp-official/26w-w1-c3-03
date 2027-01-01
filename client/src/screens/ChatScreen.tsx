@@ -44,7 +44,8 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
     <Cat variant="avatar" alert={alert} />
     <div className="partner-info">
       <h1 className={partnerNickname.length > 6 ? "long-name" : undefined}>{partnerNickname}</h1>
-      <span><img src="/cats/dot.svg" alt="" />{partnerTitle || "연결됨"}</span>
+      {partnerTitle && <strong className="partner-title" aria-live="polite">{partnerTitle}</strong>}
+      <span><img src="/cats/dot.svg" alt="" />연결됨</span>
     </div>
     <div className="chat-timer" data-phase={phase}>
       <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3">

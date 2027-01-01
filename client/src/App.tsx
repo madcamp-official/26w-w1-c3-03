@@ -53,6 +53,9 @@ export function App() {
   const exchanged = chat.messages.some(m => m.sender === "me" && !m.reaction) &&
     chat.messages.some(m => m.sender === "partner" && !m.reaction);
   const album = useAlbum(exchanged && inRoom, current);
+  const { updateTitle } = chat;
+  const { equipped } = album.achievements;
+  useEffect(() => updateTitle(equipped), [updateTitle, equipped]);
   const { track, badge } = album.achievements;
   const { refresh } = album;
   useEffect(() => {

@@ -119,6 +119,14 @@ export function useAchievements(chats: number, complete: boolean) {
   const run = useRef(newRun());
   const known = useRef(initial.secrets ?? []);
   const [selected, select] = useState(() => readTitle(""));
+  useEffect(() => {
+    function onStorage(event: StorageEvent) {
+      const owner = session.current.owner;
+      if (event.key === null || event.key === titleKey(owner)) select(readTitle(owner));
+    }
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   function equip(id: Title | null) {
     if (id && !options.some(item => item.id === id && item.earned)) return;
     select(id);

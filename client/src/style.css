@@ -227,6 +227,17 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
   .gaming .top .exit { width: 74px; font-size: 13px; }
 }
 .top > div > span { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
+.partner-title {
+  display: block; font: 14px/17px Jua,sans-serif; color: #72420d;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.top .partner-title + span { margin-top: 1px; line-height: 15px; }
+.top:has(.partner-title) { gap: 7px; padding-inline: 10px; }
+.top .partner-info:has(.partner-title) h1 { white-space: nowrap; line-height: 20px; }
+@container (width < 350px) {
+  .top:has(.partner-title) { gap: 4px; padding-inline: 6px; }
+  .partner-title { font-size: 13px; }
+}
 .top .avatar .cat-crop { inset: 4px; }
 .top .avatar .solo { width: 38%; right: 0; top: 5%; }
 .exit { position: relative; margin-left: auto; width: 81px; height: 46px; font-size: 14px; flex-shrink: 0; }
@@ -366,6 +377,9 @@ dialog .plain { margin-top: 20px; }
   .top { height: 46px; padding-inline: 10px; gap: 8px; }
   .top h1 { font-size: 17px; }
   .top > div > span, .chat-timer small:not(.time-warning) { display: none; }
+  .top .partner-info .partner-title + span { display: flex; font-size: 10px; line-height: 12px; margin: 0; }
+  .top .partner-info:has(.partner-title) h1 { font-size: 15px; line-height: 16px; }
+  .partner-title { font-size: 12px; line-height: 14px; }
   .chat-timer { height: 34px; grid-template-columns: 20px 48px; grid-template-rows: 1fr; padding-inline: 6px; }
   .chat-timer svg { grid-row: 1; }
   .chat-timer:has(.time-warning) { grid-template-rows: 14px 18px; }
