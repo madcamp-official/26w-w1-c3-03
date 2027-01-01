@@ -2,6 +2,9 @@
 // 혼자 접속해도 1초 뒤 매칭되고, 보낸 말에 자동으로 답한다.
 // 채팅에서 "/leave"를 보내면 상대가 나간 상황을 확인할 수 있다.
 import { Server } from "socket.io";
+import { createServer } from "node:http";
+import { withAuth } from "../server/auth.mjs";
+import { createChatStore } from "../server/db/store.mjs";
 import { createGame } from "../server/game.mjs";
 
 import { createConversation, names } from "../server/conversation.mjs";
@@ -12,7 +15,11 @@ const MATCH_DELAY = 1000;
 const REPLY_DELAY = 800;
 const MAX_MESSAGE_LENGTH = 500;
 
-const io = new Server(PORT);
+const store = createChatStore({ databasePath: process.env.DB_PATH });
+const http = createServer(withAuth(store.database, (_, res) => res.writeHead(404).end()));
+http.on("close", () => store.close());
+const io = new Server(http);
+http.listen(PORT);
 
 io.on("connection", (socket) => {
   let state = "idle"; // "idle" | "waiting" | "chatting"

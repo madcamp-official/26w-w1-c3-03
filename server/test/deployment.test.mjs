@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { watchDeployment } from "../services/deployment.mjs";
+import { startServer, connectClient, dispatch, matchPair } from "./helpers.mjs";
+
+test("배포 중 기존 대화는 유지하고 배포 신호가 만료되면 보류한 매칭을 재개한다", { timeout: 10000 }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), "campfire-deploy-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const marker = join(dir, "drain");
+  const app = await startServer(t);
+  const check = watchDeployment(app, marker);
+  const [a, b, c, d] = await Promise.all(Array.from({ length: 4 }, () => connectClient(t, app.url)));
+  await matchPair(app, a, b);
+  writeFileSync(marker, "");
+  check();
+  assert.equal(readFileSync(marker, "utf8"), "busy");
+  await dispatch(app, c, "join_queue");
+  await dispatch(app, d, "join_queue");
+  assert.equal(app.state.waitingQueue.size, 2);
+  const message = once(b, "new_message");
+  await dispatch(app, a, "send_message", { text: "안녕" });
+  assert.equal((await message)[0].text, "안녕");
+  await dispatch(app, a, "leave_room");
+  check();
+  assert.equal(readFileSync(marker, "utf8"), "ready");
+  assert.equal(app.state.rooms.size, 0);
+  const matched = once(c, "matched");
+  utimesSync(marker, 0, 0);
+  check();
+  await matched;
+  assert.equal(app.state.waitingQueue.size, 0);
+});

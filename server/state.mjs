@@ -7,6 +7,7 @@ export const USER_STATUS = Object.freeze({
 
 export function createState() {
   return {
+    draining: false,
     // socket.id -> { status, roomId }
     users: new Map(),
 

@@ -18,6 +18,7 @@ Desktop.ini
 !.env.example
 
 # Node.js
+.campfire-drain
 node_modules/
 .next/
 .expo/
