@@ -1,5 +1,7 @@
 # SQLite 대화 저장
 
+회원 기능 통합으로 users와 auth_sessions를 추가하고 participants.user_id를 nullable 외래키로 연결했다. 서버 시작 시 db/migrate.mjs가 db/migrations/001_accounts.sql을 적용하며 기존 방·참여자·메시지는 보존한다. 기존 참여자의 user_id는 NULL을 유지한다. 확정되지 않은 업적·추천·별점 컬럼은 추가하지 않았다. 회원 스키마와 확장 방법은 [AUTH.md](./AUTH.md)에 있다.
+
 루트 README.md의 rooms / participants / messages 구조와 저장 실패 시 채팅을 계속한다는 정책을 구현했다. 저장된 대화의 조회 API와 화면, 보관 기간은 아직 구현하거나 확정하지 않는다.
 
 ## 기능과 목적
@@ -88,7 +90,7 @@ node server/db/init.mjs
 node server/index.mjs
 ```
 
-기본 파일은 `server/data/campfire.sqlite`이다. 초기화 명령 없이 서버를 시작해도 자동 생성된다. 기존 파일이 있으면 테이블과 기록을 유지한다. 스키마의 CREATE IF NOT EXISTS는 새로운 구조를 만드는 초기화이며 향후 컬럼 변경을 위한 마이그레이션 기능은 아니다.
+기본 파일은 `server/data/campfire.sqlite`이다. 초기화 명령 없이 서버를 시작해도 자동 생성된다. 기존 파일이 있으면 테이블과 기록을 유지한다. schema.sql로 기본 채팅 테이블을 준비한 뒤 migrate.mjs가 migrations/의 버전별 변경을 적용한다. 버전과 SQL 변경은 같은 트랜잭션으로 기록한다. 이미 적용한 마이그레이션을 수정하지 말고 다음 번호의 SQL 파일을 추가한다.
 
 경로를 지정하려면 환경변수를 사용한다. 상대 경로는 실행 시 현재 디렉터리 기준이다.
 

@@ -22,8 +22,8 @@ export function createRoom(firstSocket, secondSocket, context) {
     game: createGame(),
     get expiresAt() { return this.clock.expiresAt; },
     participants: [
-      { socketId: firstSocket.id, nickname: NICKNAMES[firstIndex], clientIdHash: firstSocket.data.clientIdHash },
-      { socketId: secondSocket.id, nickname: NICKNAMES[secondIndex], clientIdHash: secondSocket.data.clientIdHash },
+      { socketId: firstSocket.id, nickname: NICKNAMES[firstIndex], clientIdHash: firstSocket.data.clientIdHash, userId: firstSocket.data.userId ?? null },
+      { socketId: secondSocket.id, nickname: NICKNAMES[secondIndex], clientIdHash: secondSocket.data.clientIdHash, userId: secondSocket.data.userId ?? null },
     ],
   };
 

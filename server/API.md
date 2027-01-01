@@ -4,6 +4,8 @@
 
 이 문서의 매칭·메시지·퇴장 기능은 실제 서버에 구현되어 있다. 테스트는 프로젝트 루트에서 `node --test server/test/*.test.mjs`로 실행한다.
 
+회원가입·로그인 HTTP API는 [AUTH.md](./AUTH.md), 프론트·배포 연동 사항은 [AUTH_INTEGRATION.md](./AUTH_INTEGRATION.md)에 있다. POST /api/auth/signup, POST /api/auth/login, GET /api/auth/me, POST /api/auth/logout은 정적 화면과 같은 HTTP 서버에서 처리한다. 로그인 후 새로 연결한 소켓은 HttpOnly 세션 쿠키로 회원을 식별하고, 방의 참여자를 participants.user_id로 연결한다. 기존 익명 채팅도 허용하며 matched와 메시지·게임 응답에는 회원 ID를 추가하지 않는다.
+
 ## 채팅방 미니게임
 
 클라이언트는 `game_action`에 `revision`과 `action`을 보낸다. 매칭 직후 버전은 0이며 이후에는 마지막 `game_state`의 버전을 사용한다.
