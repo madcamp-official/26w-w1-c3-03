@@ -9,6 +9,7 @@ import { WaitingScreen } from "./screens/WaitingScreen";
 import { useChat } from "./useChat";
 import { useGame } from "./useGame";
 import "./style.css";
+import "./transitions.css";
 
 // Chrome device emulation and the soft keyboard can shrink the visible
 // viewport independently of the layout viewport. Keep all screens in sync.
@@ -112,7 +113,9 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
   const screen = chat.joining ? "waiting" : chat.status;
   useMatchTransition(screen);
   const game = useGame();
-  const album = useAlbum(chat.status === "chatting", pair);
+  const exchanged = chat.messages.some(m => m.sender === "me") &&
+    chat.messages.some(m => m.sender === "partner");
+  const album = useAlbum(exchanged && (screen === "chatting" || screen === "ended" || finished), pair);
   const [showCard, setShowCard] = useState(false);
 
   function rematch() {
@@ -134,7 +137,7 @@ function ChatFlow({ chat, pair, finished, setFinished, onNewPair }: {
   const minutes = Math.floor(seconds / 60);
   const summary = {
     duration: [minutes && minutes + "분", (seconds % 60 || !minutes) && seconds % 60 + "초"].filter(Boolean).join(" "),
-    discovery: album.entries[pair]?.count === 1 ? chat.partnerNickname : undefined,
+    discovery: exchanged && album.entries[pair]?.count === 1 ? chat.partnerNickname : undefined,
     openCard: () => { album.markRead(pair); setShowCard(true); },
   };
   if (screen === "home") {

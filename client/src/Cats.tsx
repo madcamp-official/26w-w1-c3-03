@@ -146,7 +146,7 @@ export function ReceiverArt({ reaction }: { reaction?: keyof typeof doodles }) {
   </span>;
 }
 
-export function Cat({ avatar = false, portrait = false, alert = false }: { avatar?: boolean; portrait?: boolean; alert?: boolean }) {
+export function Cat({ avatar = false, portrait = false, alert = false, expression }: { expression?: number; avatar?: boolean; portrait?: boolean; alert?: boolean }) {
   const [reaction, play] = useCatReaction(soloReactions);
   const effect = reaction ?? (alert ? leftReactions[1] : null);
   const variant = avatar ? "avatar" : portrait ? "portrait" : "caller";
@@ -157,7 +157,7 @@ export function Cat({ avatar = false, portrait = false, alert = false }: { avata
       play();
     }}>
     <span className="cat-crop">
-      {avatar ? <ReceiverArt reaction={effect?.icon} /> : <CatArt expression={effect?.eyes} />}
+      {avatar ? <ReceiverArt reaction={effect?.icon} /> : <CatArt expression={effect?.eyes ?? expression} />}
     </span>
     {effect && <Doodle key={effect.icon} icon={effect.icon} side="solo" />}
   </button>;

@@ -1,9 +1,13 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { ChatTimer } from "../types";
 import { Cat } from "../Cats";
+import { useScreenBack } from "../useScreenBack";
 
 // 채팅 화면과 게임 화면이 함께 쓰는 상단 줄과 나가기 확인창.
-export function RoomHeader({ timer, partnerNickname, onLeave }: { timer: ChatTimer; partnerNickname: string; onLeave: () => void }) {
+// 게임에 가려진 채팅 화면은 active를 false로 두어 뒤로가기에 반응하지 않게 한다.
+export function RoomHeader({ active = true, timer, partnerNickname, onLeave }: {
+  active?: boolean; timer: ChatTimer; partnerNickname: string; onLeave: () => void;
+}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const titleId = useId(); // 가려진 채팅 화면에도 같은 창이 있어 id가 겹치지 않게 한다.
   const { deadline, pausedAt } = timer;
@@ -32,8 +36,12 @@ export function RoomHeader({ timer, partnerNickname, onLeave }: { timer: ChatTim
 
   // 확인창을 연 채로 상대가 게임을 시작하면, 가려진 확인창이 게임 화면을 막지 않게 닫는다.
   useEffect(() => {
-    if (paused) dialog.current?.close();
-  }, [paused]);
+    if (!active) dialog.current?.close();
+  }, [active]);
+  useScreenBack(active ? () => {
+    if (dialog.current?.open) dialog.current.close();
+    else dialog.current?.showModal();
+  } : undefined);
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
