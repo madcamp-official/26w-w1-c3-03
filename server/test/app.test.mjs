@@ -16,6 +16,8 @@ async function createStaticDir(t) {
   await mkdir(join(staticDir, "assets"), { recursive: true });
   await writeFile(join(staticDir, "index.html"), "<h1>home</h1>");
   await writeFile(join(staticDir, "assets", "app.js"), "console.log(1)");
+  await mkdir(join(staticDir, "lunch"));
+  await writeFile(join(staticDir, "lunch", "pin.svg"), "<svg/>");
   await writeFile(join(root, "secret.txt"), "secret");
   return staticDir;
 }
@@ -48,6 +50,10 @@ test("빌드된 화면 파일을 보내준다", { timeout: 5000 }, async (t) => 
   assert.equal(script.body, "console.log(1)");
   assert.match(script.headers["content-type"], /^text\/javascript/);
   assert.match(script.headers["cache-control"], /immutable/);
+
+  const image = await getRaw(url, "/lunch/pin.svg");
+  assert.equal(image.headers["content-type"], "image/svg+xml");
+  assert.equal(image.headers["cache-control"], "public, max-age=3600");
 });
 
 test("화면 폴더 밖의 파일과 없는 파일은 보내지 않는다", { timeout: 5000 }, async (t) => {

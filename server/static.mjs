@@ -22,6 +22,15 @@ function sendText(res, status, text) {
   res.end(text);
 }
 
+function cacheControl(pathname) {
+  // assets의 파일 이름은 내용이 바뀌면 달라지므로 오래 저장해도 된다.
+  if (pathname.startsWith("/assets/")) return "public, max-age=31536000, immutable";
+  // 그림은 이름이 그대로라 한 시간만 저장한다. 저장하지 않으면 미리 받은 그림도 화면을 열 때 다시 받는다.
+  if (/^\/(cats|lunch)\//.test(pathname)) return "public, max-age=3600";
+  // index.html은 새로 배포한 화면을 바로 받도록 매번 확인하게 한다.
+  return "no-cache";
+}
+
 // npm run build로 만든 화면 파일을 보내준다.
 export function createStaticHandler(staticDir = DEFAULT_STATIC_DIR) {
   return async (req, res) => {
@@ -59,11 +68,7 @@ export function createStaticHandler(staticDir = DEFAULT_STATIC_DIR) {
     res.writeHead(200, {
       "Content-Type": CONTENT_TYPES[extname(filePath).toLowerCase()] ?? "application/octet-stream",
       "Content-Length": content.length,
-      // assets의 파일 이름은 내용이 바뀌면 달라지므로 오래 저장해도 된다.
-      // index.html은 새로 배포한 화면을 바로 받도록 매번 확인하게 한다.
-      "Cache-Control": pathname.startsWith("/assets/")
-        ? "public, max-age=31536000, immutable"
-        : "no-cache",
+      "Cache-Control": cacheControl(pathname),
     });
     res.end(content);
   };
