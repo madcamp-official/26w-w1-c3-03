@@ -77,7 +77,7 @@ export function createBalance() {
     // 게임 도중에 다시 채울 때는 이번 게임에서 이미 나온 문제를 뺀다.
     if (!deck.length) deck = QUESTIONS.filter(question => !history.some(({ options }) => options === question));
     const [options] = deck.splice(randomInt(deck.length), 1);
-    return { history, options, round: number, matches, picks: [null, null] };
+    return { history, options, timedOut: false, round: number, matches, picks: [null, null] };
   }
 
   const revealed = ({ picks }) => !picks.includes(null);
@@ -86,7 +86,7 @@ export function createBalance() {
     start: () => round(1, 0, []),
 
     pick(game, player, at) {
-      if (game.picks[player] !== null || (at !== 0 && at !== 1)) return false;
+      if (game.timedOut || game.picks[player] !== null || (at !== 0 && at !== 1)) return false;
       game.picks[player] = at;
       if (revealed(game)) {
         if (game.picks[0] === game.picks[1]) game.matches++;
@@ -95,9 +95,15 @@ export function createBalance() {
       return true;
     },
 
-    // 둘 다 고른 뒤에만 넘어간다. 마지막 문제였다면 게임이 끝난다.
+    timeout(game) {
+      if (game.timedOut || revealed(game)) return false;
+      game.timedOut = true;
+      game.history.push({ options: game.options, picks: [...game.picks] });
+      return true;
+    },
+
     next(game) {
-      if (!revealed(game)) return null;
+      if (!game.timedOut && !revealed(game)) return null;
       return game.round === ROUNDS ? { phase: "over" } : round(game.round + 1, game.matches, game.history);
     },
 
@@ -107,10 +113,10 @@ export function createBalance() {
       return {
         ...game,
         review: game.phase === "over" ? history.map(({ options, picks }) => ({
-          options, myPick: picks[player], partnerPick: picks[1 - player],
+          options, myPick: picks[player], partnerPick: picks.includes(null) ? null : picks[1 - player],
         })) : undefined,
         rounds: ROUNDS,
-        answered: open ? game.round : game.round - 1,
+        answered: history.filter(revealed).length,
         myPick: picks[player],
         partnerPicked: picks[1 - player] !== null,
         partnerPick: open ? picks[1 - player] : null,

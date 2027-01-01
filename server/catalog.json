@@ -1,6 +1,6 @@
 {
   "chatSeconds": 120,
-  "turnSeconds": { "tic": 5, "gomoku": 5 },
+  "turnSeconds": { "tic": 5, "gomoku": 5, "balance": 10 },
   "cats": [
     [
       "버터",

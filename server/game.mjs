@@ -111,6 +111,7 @@ export function createGame() {
   }
   // 서버 시계만 호출한다. 클라이언트의 game_action으로는 시간패를 선언할 수 없다.
   function timeout() {
+    if (state.phase === "play" && state.kind === "balance") return balance.timeout(state);
     if (state.phase !== "play" || !state.board) return false;
     state = { ...state, phase: "over", winner: 3 - state.turn, reason: "timeout", revision: state.revision + 1 };
     delete state.forbidden;

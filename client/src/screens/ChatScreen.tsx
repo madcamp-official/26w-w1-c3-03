@@ -22,12 +22,13 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   timer: ReturnType<typeof useChat>["clock"]; partnerNickname: string; partnerTitle?: string; onExit: () => void; gaming: boolean;
 }) {
   const board = game.phase === "play" && "board" in game ? game : undefined;
-  const turnEnd = board?.turnEndsAt;
+  const balance = game.phase === "play" && game.kind === "balance" ? game : undefined;
+  const turnEnd = board?.turnEndsAt ?? balance?.turnEndsAt;
   const paused = !timer.runningSince && !turnEnd;
 
   const remaining = useSecondsLeft(paused ? undefined : turnEnd ?? timer.runningSince + timer.remainingMs, timer.remainingMs);
-  const limit = board && turnEnd ? catalog.turnSeconds[board.kind] : CHAT_SECONDS;
-  const preparing = !!turnEnd && remaining > limit;
+  const limit = balance ? catalog.turnSeconds.balance : board && turnEnd ? catalog.turnSeconds[board.kind] : CHAT_SECONDS;
+  const preparing = !!board && !!turnEnd && remaining > limit;
   const seconds = preparing ? remaining - limit : remaining;
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
@@ -38,7 +39,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   const showThirty = seconds <= 30 && seconds > 27;
   const showTen = seconds <= 10 && seconds > 7;
   const alert = !turnEnd && !paused && (showThirty || showTen);
-  const label = preparing ? "시작까지" : turnEnd && board ? (board.turn === board.mine ? "내 차례" : "상대 차례")
+  const label = balance && turnEnd ? "선택 시간" : preparing ? "시작까지" : turnEnd && board ? (board.turn === board.mine ? "내 차례" : "상대 차례")
     : paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남음" : showTen ? "10초 남음" : "남은 시간";
   const gomokuWarning = board?.kind === "gomoku" && board.turn === board.mine &&
     !!turnEnd && !preparing && seconds > 0 && seconds <= 2;
@@ -165,7 +166,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   const inlineChat = gaming && (game.phase === "play" || game.phase === "over") && menu !== game.revision;
   const gameNotice = !gaming && (game.phase === "invite" || game.phase === "play");
   const incoming = game.phase === "invite" && game.mine === 2;
-  const revealed = game.phase === "play" && game.kind === "balance" && game.partnerPick !== null;
+  const revealed = game.phase === "play" && game.kind === "balance" && (game.timedOut || game.partnerPick !== null);
   const previous = useRef(game);
   const [notice, setNotice] = useState("");
   useEffect(() => {

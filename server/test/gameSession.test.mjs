@@ -48,7 +48,7 @@ test("취소 및 수락 시 남은 초대 예약을 제거한다", t => {
   tick(1000);
   act(1, "invite");
   act(0, "accept");
-  tick(10000);
+  tick(9999);
   assert.equal(events.length, 4);
   assert.equal(clock.expiresAt, Infinity);
   assert.equal(events.at(-1)[2], 119000);
@@ -89,4 +89,39 @@ test("결과 표시 중 퇴장하면 방에 남은 예약도 취소한다", t =>
   const count = events.length;
   tick(200000);
   assert.equal(events.length, count);
+});
+
+test("텔레파시 첫 선택은 10초 마감을 연장하지 않고 시간 초과 후에는 답을 바꿀 수 없다", t => {
+  const { act, tick, game, reveal, clock } = setup(t);
+  act(0, "invite");
+  act(1, "accept");
+  assert.equal(game.view(1).turnRemainingMs, 10000);
+  tick(7000);
+  assert.ok(act(0, "pick", 1));
+  assert.equal(game.view(1).turnRemainingMs, 3000);
+  tick(2999);
+  assert.equal(game.view(1).timedOut, false);
+  tick(1);
+  assert.equal(game.view(1).timedOut, true);
+  assert.equal(game.view(1).partnerPick, null);
+  assert.equal(act(1, "pick", 1), false);
+  assert.equal(game.view(0).advanceInMs, 3000);
+  tick(3000);
+  assert.equal(game.view(0).turnRemainingMs, 10000);
+  assert.equal(game.view(0).round, 2);
+  tick(9999);
+  reveal();
+  tick(3000);
+  for (let i = 3; i <= 5; i++) {
+    tick(10000);
+    assert.equal(game.view(1).timedOut, true);
+    tick(3000);
+  }
+  const result = game.view(1);
+  assert.equal(result.phase, "over");
+  assert.equal(result.review.length, 5);
+  assert.equal(result.review[0].partnerPick, null);
+  assert.equal(result.answered, 1);
+  assert.equal(result.matches, 0);
+  assert.equal(clock.expiresAt, Date.now() + 120000);
 });

@@ -22,7 +22,11 @@ export function createGameSession(clock, emit) {
     }
     clearTimeout(timer);
     turnUntil = 0;
-    if (game.timeout()) publish(Date.now());
+    if (game.timeout()) {
+      const state = game.view(0);
+      if (state.kind === "balance") startReview(state.revision);
+      publish(Date.now());
+    }
   }
 
   function startTurn(kind, opening) {
@@ -32,6 +36,16 @@ export function createGameSession(clock, emit) {
     const duration = catalog.turnSeconds[kind] * 1000 + preparation;
     turnUntil = now + duration;
     timer = setTimeout(expireTurn, duration);
+  }
+
+  function startReview(revision) {
+    advanceAt = Date.now() + AUTO_NEXT;
+    timer = setTimeout(() => {
+      if (!game.update(0, { action: "next", revision })) return;
+      advanceAt = 0;
+      if (game.view(0).phase === "play") startTurn("balance");
+      publish(Date.now());
+    }, AUTO_NEXT);
   }
 
   function view(player) {
@@ -69,6 +83,11 @@ export function createGameSession(clock, emit) {
     // Only the server timer can advance a revealed round.
     if (request?.action === "next") return false;
     if (!game.update(player, request)) return false;
+    // 첫 답변은 상대에게 알리되 두 사람의 공통 마감 시각을 바꾸지 않는다.
+    if (request.action === "pick" && game.view(player).partnerPick === null) {
+      publish(now);
+      return true;
+    }
     clearTimeout(timer);
     if (inviteUntil && now >= inviteUntil) clock.sync(false, inviteUntil);
     inviteUntil = 0;
@@ -84,13 +103,9 @@ export function createGameSession(clock, emit) {
     } else if (state.phase === "invite") {
       inviteUntil = now + INVITE_PAUSE;
       timer = setTimeout(resumeInvite, INVITE_PAUSE);
-    } else if (state.phase === "play" && state.kind === "balance" && state.partnerPick !== null) {
-      advanceAt = now + AUTO_NEXT;
-      timer = setTimeout(() => {
-        if (!game.update(0, { action: "next", revision: state.revision })) return;
-        advanceAt = 0;
-        publish(Date.now());
-      }, AUTO_NEXT);
+    } else if (state.phase === "play" && state.kind === "balance") {
+      if (state.partnerPick === null) startTurn("balance");
+      else startReview(state.revision);
     }
     publish(now);
     return true;
