@@ -29,7 +29,7 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board" | "records">("home");
+  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board" | "records" | "closet">("home");
   const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
@@ -71,7 +71,9 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
   if (screen === "board") return <BoardScreen home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
-  if (screen === "album" || screen === "records") return <AlbumScreen fromHomeRecords={screen === "records"} album={album} home={() => setScreen("home")}
+  if (screen === "album" || screen === "records" || screen === "closet") return <AlbumScreen
+    initialTab={screen === "closet" ? "homeCloset" : screen === "records" ? "homeRecords" : "cats"}
+    album={album} home={() => setScreen("home")}
     start={() => go("forward", () => { changeScreen("home"); onStart(); })} />;
   return <main className="page home">
     <header className="mast">
@@ -86,7 +88,14 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <CatPair onPlay={played} />
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
-      <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("records")} />
+      <div className="home-collection">
+        <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("records")} />
+        <button className="closet-open" disabled={joining || busy} onClick={() => setScreen("closet")}>
+          <img src={album.sessionId ? "/closet/master.svg" : "/closet/lock.svg"} alt="" />
+          냥이 옷장
+          {!album.sessionId ? <span>로그인</span> : album.closet.fresh.length > 0 ? <span>NEW</span> : "›"}
+        </button>
+      </div>
       <div className="home-links">
         <button className="lunch-open" onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>
           <img draggable={false} src="/lunch/chef.svg" alt="" />점심 룰렛<span aria-hidden="true">›</span>

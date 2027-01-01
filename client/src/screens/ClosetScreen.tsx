@@ -30,9 +30,9 @@ function Preview({ outfit, happy, locked }: { outfit: Piece[]; happy?: boolean; 
   </div>;
 }
 
-export function ClosetScreen({ closet, back, header, records, editing, login }: {
+export function ClosetScreen({ closet, back, header, records, editing, login, fromHome, onRewards }: {
   closet: Closet; back: () => void; header: (edit: () => void) => React.ReactNode;
-  records: () => void; editing: boolean; login?: () => void;
+  records: () => void; editing: boolean; fromHome: boolean; onRewards: () => void; login?: () => void;
 }) {
   const { earned, outfit, rewards, fresh, markSeen } = closet;
   const [gift] = useState(fresh[0]);
@@ -48,6 +48,7 @@ export function ClosetScreen({ closet, back, header, records, editing, login }: 
   function show(page: View) {
     if (view === "unlock" && gift) markSeen(gift);
     setFailed(false);
+    if (page === "rewards" && fromHome) onRewards();
     setView(page);
   }
   function tab(index: number) {
@@ -71,6 +72,7 @@ export function ClosetScreen({ closet, back, header, records, editing, login }: 
   function goBack() {
     if (view === "rewards") back();
     else if (view === "edit" && locked) tab(slot);
+    else if (fromHome) back();
     else show("rewards");
   }
   useScreenBack(goBack);
@@ -82,7 +84,7 @@ export function ClosetScreen({ closet, back, header, records, editing, login }: 
   const done = view === "saved";
   return <main className={"closet " + view} key={view}>
     {view === "rewards" ? header(() => edit()) :
-      <header className="mast"><button onClick={goBack}>‹　{view === "edit" && locked ? "옷장" : "업적 보상"}</button>
+      <header className="mast"><button onClick={goBack}>‹　{view === "edit" && locked ? "옷장" : fromHome ? "홈으로" : "업적 보상"}</button>
         <b>냥이 옷장</b></header>}
     {view === "rewards" ? <>
       <div className="closet-overview">

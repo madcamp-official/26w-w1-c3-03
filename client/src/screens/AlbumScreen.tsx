@@ -22,16 +22,18 @@ export function AlbumButton({ album, open, disabled }: { album: Collection; open
   </button>;
 }
 
-export function AlbumScreen({ album, home, start, initial = null, fromHomeRecords = false }: { fromHomeRecords?: boolean; initial?: number | null; album: Collection; home: () => void; start: () => void }) {
+export function AlbumScreen({ album, home, start, initial = null, initialTab = "cats" }: { initialTab?: "cats" | "homeRecords" | "homeCloset"; initial?: number | null; album: Collection; home: () => void; start: () => void }) {
   const { entries, count, fresh, markRead } = album;
   const [selected, select] = useState<number | null>(initial);
   const detail = selected !== null;
   const entry = detail ? entries[selected] : null;
   const back = () => detail ? go("back", () => select(null)) : home();
-  const [tab, setTab] = useState<"cats" | "rewards" | "edit" | "records" | "homeRecords">(fromHomeRecords ? "homeRecords" : "cats");
+  const [tab, setTab] = useState<"cats" | "rewards" | "edit" | "records" | "homeRecords" | "homeCloset">(initialTab);
   const openRewards = () => setTab("rewards");
-  const loading = tab === "edit" && !!album.sessionId && !album.closetReady;
-  useScreenBack(tab === "cats" ? back : loading ? openRewards : undefined);
+  const editing = tab === "edit" || tab === "homeCloset";
+  const leaveCloset = tab === "homeCloset" ? home : openRewards;
+  const loading = editing && !!album.sessionId && !album.closetReady;
+  useScreenBack(tab === "cats" ? back : loading ? leaveCloset : undefined);
   const closet = album.closet;
   const nav = (edit: () => void) => <header className="collection-nav">
     <div><button aria-label="홈으로" onClick={home}>←</button><h1>냥이 도감</h1>
@@ -46,12 +48,12 @@ export function AlbumScreen({ album, home, start, initial = null, fromHomeRecord
   if (tab === "records" || tab === "homeRecords") return <AchievementScreen album={album}
     backLabel={tab === "homeRecords" ? "홈으로" : "도감으로"}
     home={tab === "homeRecords" ? home : openRewards} openCloset={() => setTab("edit")} />;
-  if (tab === "edit" && !album.sessionId) return <AccountScreen closet home={openRewards} onLogin={album.login} />;
-  if (loading) return <main className="closet"><button onClick={openRewards}>‹ 도감으로</button>
+  if (editing && !album.sessionId) return <AccountScreen closet home={leaveCloset} onLogin={album.login} />;
+  if (loading) return <main className="closet"><button onClick={leaveCloset}>‹ {tab === "homeCloset" ? "홈으로" : "도감으로"}</button>
     <p role="status">{album.error || "옷장을 열고 있어요…"}</p></main>;
   if (tab !== "cats") return <ClosetScreen key={album.sessionId || "guest"} closet={closet}
     login={album.closetReady ? undefined : () => setTab("edit")} back={home} header={nav}
-    records={() => setTab("records")} editing={tab === "edit"} />;
+    records={() => setTab("records")} editing={editing} fromHome={tab === "homeCloset"} onRewards={openRewards} />;
   function show(index: number) {
     // 만난 고양이는 카드가 뒤집히며 열리므로 화면을 밀지 않는다.
     if (entries[index]) select(index);
