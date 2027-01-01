@@ -127,6 +127,7 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 .caller { display: block; position: relative; width: min(37cqh,80%); aspect-ratio: 1; overflow: hidden; border-radius: 0; }
 .caller .cat-art { position: absolute; width: 210.58%; left: -14.74%; top: -11.22%; }
 
+.dots circle { fill: var(--ink); }
 .dots { position: absolute; width: 24.6%; bottom: 0; right: 12%; pointer-events: none; }
 .waiting strong { font: 700 28px Fredoka,sans-serif; }
 .match { width: min(88cqw,40.52cqh); }
@@ -346,9 +347,15 @@ dialog .plain { margin-top: 20px; }
   .greetings:not(.direct) { align-content: start; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .dots { animation: pulse 1s infinite alternate; }
+  :is(.dots circle, .reply-dots i, .inline-dots i) { animation: waiting-dot 1.2s ease-in-out infinite; }
+  :is(.dots circle, .reply-dots i, .inline-dots i):nth-of-type(2) { animation-delay: -.96s; }
+  :is(.dots circle, .reply-dots i, .inline-dots i):nth-of-type(3) { animation-delay: -.72s; }
+  @keyframes waiting-dot {
+    0%, 40%, 100% { opacity: .25; transform: translateY(0); }
+    20% { opacity: 1; transform: translateY(var(--dot-rise, -6px)); }
+  }
   .avatar .expression, .bubble { animation: appear .16s ease-out; }
-  @keyframes pulse { to { opacity: .55; } }
+
   @keyframes appear { from { opacity: .3; transform: translateY(3px); } }
 }
 /* One 370 × 286.898 illustration, cropped to the same face at every size. */
@@ -388,6 +395,9 @@ dialog .plain { margin-top: 20px; }
 
 .replying { display: flex; flex: none; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .replying .avatar { width: 40px; height: 40px; background: var(--green); }
+.inline-dots, .reply-dots { --dot-rise: -4px; }
+.inline-dots { display: inline-flex; gap: .14em; vertical-align: .08em; margin-inline: .12em; }
+.inline-dots i { width: .17em; height: .17em; background: currentColor; border-radius: 50%; }
 .reply-dots { display: flex; gap: 5px; background: var(--ink); border-radius: 20px; padding: 14px; }
 .reply-dots i { width: 6px; height: 6px; border-radius: 50%; background: white; }
 .reply-dots i:nth-child(2) { opacity: .65; }

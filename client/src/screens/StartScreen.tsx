@@ -3,6 +3,10 @@ import { AlbumButton, AlbumScreen, type useAlbum } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
 import { useState } from "react";
 
+function InlineDots() {
+  return <span className="inline-dots" aria-hidden="true"><i /><i /><i /></span>;
+}
+
 export function Masthead() {
   return <header className="mast"><b>CAT LINE</b>1:1 익명 채팅</header>;
 }
@@ -33,7 +37,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <CatPair />
     <p className="intro">몰입캠프에서 만나는 1:1 익명 채팅</p>
     <button className="primary" onClick={onStart} disabled={joining}>
-      {joining ? "연결 중…" : "랜덤으로 연결하기　→"}
+      {joining ? <>연결 중<InlineDots /></> : "랜덤으로 연결하기　→"}
     </button>
     <small role="status">{notice || "로그인 없이 시작해요. 대화는 서버에 저장돼요."}</small>
   </main>;
@@ -57,10 +61,10 @@ export function Result({title, detail, action, finished, waiting, joining, onSta
     <div>
       {finished ? <CatArt className="bye" /> :
         waiting ? <Cat portrait /> : <div className="portrait"><CatArt /></div>}
-      <p className="pen">{finished ? "다음에 또 봐!" : "여보냥…?"}</p>
+      <p className="pen">{finished ? "다음에 또 봐!" : waiting ? <>여보냥<InlineDots />?</> : "여보냥…?"}</p>
     </div>
     <button className="primary" disabled={joining} onClick={onStart}>
-      {joining ? "연결 중…" : action ?? "새 상대 찾기"}
+      {joining ? <>연결 중<InlineDots /></> : action ?? "새 상대 찾기"}
     </button>
     <button className="plain" onClick={onHome}>홈으로</button>
   </main>;

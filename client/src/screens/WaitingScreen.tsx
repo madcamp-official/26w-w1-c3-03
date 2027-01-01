@@ -13,7 +13,13 @@ export function WaitingScreen({ onCancel }: { onCancel: () => void }) {
   return <main className="page waiting">
     <Masthead />
     <h1>다른 쪽에서<br />받아 줄 친구를 찾아요.</h1>
-    <div className="ring"><Cat /><img className="dots" src="/cats/dots.svg" alt="" /></div>
+    <div className="ring">
+      <Cat />
+      <svg className="dots" viewBox="0 0 96 54" aria-hidden="true">
+        <rect width="96" height="54" rx="27" fill="var(--paper)" />
+        {[27, 48, 69].map(x => <circle key={x} cx={x} cy="27" r="4.5" />)}
+      </svg>
+    </div>
     <section><strong>00:{String(seconds).padStart(2, "0")}</strong>
       <p>연결되면 채팅방이 열려요.</p></section>
     <button className="outline" onClick={onCancel}>연결 취소</button>
