@@ -12,6 +12,7 @@ export function createGameSession(clock, emit) {
   let inviteUntil = 0;
   let review;
   let turnUntil = 0;
+  let readyAt = 0;
 
   function expireTurn() {
     if (!turnUntil) return;
@@ -25,9 +26,12 @@ export function createGameSession(clock, emit) {
     if (game.timeout()) publish(Date.now());
   }
 
-  function startTurn(kind) {
-    const duration = catalog.turnSeconds[kind] * 1000;
-    turnUntil = Date.now() + duration;
+  function startTurn(kind, opening) {
+    const preparation = opening && kind === "gomoku" ? 3000 : 0;
+    const now = Date.now();
+    readyAt = now + preparation;
+    const duration = catalog.turnSeconds[kind] * 1000 + preparation;
+    turnUntil = now + duration;
     timer = setTimeout(expireTurn, duration);
   }
 
@@ -77,6 +81,7 @@ export function createGameSession(clock, emit) {
 
   function update(player, request) {
     const now = Date.now();
+    if (turnUntil && now < readyAt && request?.action === "move") return false;
     if (now >= clock.expiresAt) return false;
     // 이벤트 루프가 바빠 만료 콜백보다 요청이 먼저 도착해도 마감은 같다.
     if (turnUntil && now >= turnUntil) {
@@ -103,7 +108,7 @@ export function createGameSession(clock, emit) {
           if (game.finishSpin()) publish(Date.now());
         }, 3400);
       } else if (state.phase === "play" && state.board) {
-        startTurn(state.kind);
+        startTurn(state.kind, request.action === "accept");
       } else if (state.phase === "invite") {
         inviteUntil = now + INVITE_PAUSE;
         timer = setTimeout(resumeInvite, INVITE_PAUSE);

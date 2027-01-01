@@ -20,6 +20,12 @@ function match(t, kind) {
 for (const [kind, limit, at] of [["tic", 5000, 0], ["gomoku", 5000, 112]]) {
   test(kind + "의 합법적인 착수만 시간을 초기화하고 시간패를 양쪽에 한 번 전달한다", t => {
     const { game, clock, act, tick, events } = match(t, kind);
+    if (kind === "gomoku") {
+      assert.equal(game.view(0).turnRemainingMs, 8000);
+      tick(2999);
+      assert.equal(act(1, "move", at), false);
+      tick(1);
+    }
     assert.equal(game.view(1).turnRemainingMs, limit);
     tick(limit - 1);
     assert.equal(act(0, "move", at), false);
@@ -69,4 +75,15 @@ test("기권·재대결·퇴장 시 이전 차례의 만료 예약을 취소한�
   const count = events.length;
   tick(120000);
   assert.equal(events.length, count);
+});
+
+test("오목 재대결에서도 3초 준비가 끝나자마자 중앙에 착수할 수 있다", t => {
+  const { game, act, tick } = match(t, "gomoku");
+  assert.ok(act(1, "resign"));
+  assert.ok(act(0, "invite"));
+  assert.ok(act(1, "accept"));
+  assert.equal(act(0, "move", 112), false);
+  tick(3000);
+  assert.ok(act(0, "move", 112));
+  assert.equal(game.view(1).turnRemainingMs, 5000);
 });

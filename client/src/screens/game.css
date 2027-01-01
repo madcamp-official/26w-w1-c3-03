@@ -387,3 +387,23 @@
   .food-game .shared-disc { width:min(76cqw,calc(100cqh - 370px)); }
   .food-game { gap:5px; }
 }
+
+.gomoku-countdown {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-items: center;
+  border-radius: inherit; background: rgb(32 24 10 / 32%);
+}
+.gomoku-countdown strong {
+  display: grid; place-items: center; width: 34cqw; aspect-ratio: 1;
+  border-radius: 50%; background: var(--green); color: var(--ink);
+  border: 3px solid var(--ink); box-shadow: 0 5px var(--ink);
+  font: 700 22cqw/1 Fredoka, sans-serif;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gomoku-countdown strong { animation: gomoku-pop 1s ease-out both; }
+  @keyframes gomoku-pop {
+    0% { transform: scale(.72); }
+    22% { transform: scale(1.08); }
+    42%, 82% { transform: scale(1); }
+    100% { transform: scale(.9); opacity: .65; }
+  }
+}
