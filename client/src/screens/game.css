@@ -157,6 +157,8 @@
 .balance-result small { font-size: 13px; }
 .game-notice.incoming { background: var(--green); padding: 4px 8px; gap: 6px; }
 .incoming strong { flex: 1; font-size: 13px; }
+.incoming strong small { display: block; font-size: 12px; font-weight: normal; word-break: keep-all; }
+.incoming button { flex: none; }
 .incoming button, .game-result button { padding: 8px; font-size: 13px; }
 .incoming button:last-child, .game-result .rematch { background: var(--ink); color: var(--paper); padding-inline: 12px; }
 .game-result { flex: none; display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 4px; border-radius: 16px; background: #f0f3df; padding: 6px; font-size: 13px; margin-block: 4px; }

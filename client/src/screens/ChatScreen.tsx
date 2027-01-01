@@ -2,7 +2,7 @@ import { useScreenBack } from "../useScreenBack";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type Game, type ChatScreenProps } from "../types";
 import { Masthead } from "./StartScreen";
-import { GamePanel, gameLabel, names, score } from "./GamePanel";
+import { GamePanel, gameLabel, names, score, taglines } from "./GamePanel";
 import { Cat, CatPair } from "../Cats";
 
 import catalog from "../../../server/catalog.json";
@@ -351,7 +351,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
       </button>
     </>}
     {gameNotice && (incoming ? <div className="game-notice incoming">
-      <strong role="status">{names[game.kind]} 초대</strong>
+      <strong role="status">{names[game.kind]} 초대<small>{taglines[game.kind]}</small></strong>
       <button onClick={() => play({ action: "cancel" })}>다음에</button>
       <button onClick={() => { play({ action: "accept" }); setGaming(true); }}>같이 하기</button>
     </div> : <button className="game-notice" onClick={() => setGaming(true)}>

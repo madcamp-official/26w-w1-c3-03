@@ -5,15 +5,11 @@ import type { useChat } from "../useChat";
 import "./game.css";
 
 export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임" };
-const choices: { kind: GameKind; rule: string }[] = [
-  { kind: "tic", rule: "같은 표시 세 개를 이으면 승리!" },
-  { kind: "gomoku", rule: "흑 33·44·장목 금지" },
-  { kind: "balance", rule: "짜장 vs 짬뽕, 같은 걸 고르면 성공!" },
-];
-const rules = {
-  tic: "가로, 세로, 대각선으로 세 칸을 이어요.",
-  gomoku: "흑은 중앙부터 시작해요. 흑은 33·44·장목 금지, 백은 5개 이상이면 승리!",
-  balance: "다섯 문제에서 서로 같은 걸 골라 봐요.",
+const choices: GameKind[] = ["tic", "gomoku", "balance"];
+export const taglines = {
+  tic: "셋이 나란히 모였다냥!",
+  gomoku: "다섯 개를 이으면 이긴다냥!",
+  balance: "우리 마음이 통할까냥?",
 };
 const marks = ["", "X", "O"];
 const stones = ["", "흑돌", "백돌"];
@@ -136,10 +132,10 @@ export function GamePanel({ chat, close, startMenu, archived }: Props) {
     <div><p className="pen">{partnerNickname}님과 함께</p><h2>뭐 하고 놀까냥?</h2></div>
     <CatPair />
     <div className="game-choices">
-      {choices.map(({ kind, rule }) =>
+      {choices.map(kind =>
         <button key={kind} onClick={() => { showMenu(false); play({ action: "invite", kind }); }}>
           <Preview kind={kind} />
-          <span><b>{names[kind]}</b>{rule}</span>
+          <span><b>{names[kind]}</b>{taglines[kind]}</span>
         </button>)}
     </div>
     <small role="status">{game.phase === "idle" && game.reason
@@ -155,7 +151,7 @@ export function GamePanel({ chat, close, startMenu, archived }: Props) {
         <h2>{sent ? "답을 기다리고 있어요" : name + " 한 판 할래?"}</h2></div>
       <CatPair />
       <div className="game-ticket"><Preview kind={game.kind} /><b>{name}</b>
-        {rules[game.kind]}</div>
+        {taglines[game.kind]}</div>
       <div className="game-actions">
         <button onClick={() => { play({ action: "cancel" }); close(); }}>{sent ? "초대 취소" : "다음에 할래"}</button>
         <button onClick={() => sent ? close() : play({ action: "accept" })}>{sent ? "채팅으로" : "같이 하기"}</button>
