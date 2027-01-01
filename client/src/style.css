@@ -19,8 +19,13 @@
 }
 * { box-sizing: border-box; }
 body, h1, h2, p { margin: 0; }
+/* 화면을 끌어당겨도 튕기거나 새로고침되지 않게 한다. 새로고침되면 채팅이 끝난다. */
+html { height: 100%; overflow: hidden; }
+html, body, .page, .album-body { overscroll-behavior: none; }
+/* 글자와 그림은 드래그하지 못하게 하고, 입력창과 채팅 메시지만 선택할 수 있게 둔다. */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, .bubble { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 /* Size from the available layout box, including when browser scaling changes it. */
-html { height: 100%; }
 body {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
@@ -37,16 +42,8 @@ button { cursor: pointer; font-weight: 700; border-radius: 40px; background: non
 button:disabled { cursor: default; }
 button:enabled:active { transform: scale(.975); }
 button:focus-visible { outline: 3px solid #ac4b20; outline-offset: 2px; }
-img { display: block; }
-.cat-art, .cat-ears, .playful, .pair, .lunch-open img {
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-.cat-art img, .cat-ears, .playful img, .lunch-open img {
-  -webkit-user-drag: none;
-  pointer-events: none;
-}
+img { display: block; -webkit-user-drag: none; }
+.cat-art img, .cat-ears, .playful img, .lunch-open img { pointer-events: none; }
 main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--paper); }
 .page {
   --action: clamp(48px,7.35cqh,62px);
