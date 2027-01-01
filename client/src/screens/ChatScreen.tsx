@@ -1,3 +1,4 @@
+import { useSecondsLeft } from "./useSecondsLeft";
 import { useScreenBack } from "../useScreenBack";
 import { Fragment, memo, useMemo, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type Game, type ChatScreenProps } from "../types";
@@ -20,46 +21,24 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   game: ReturnType<typeof useChat>["game"];
   timer: ReturnType<typeof useChat>["clock"]; partnerNickname: string; partnerTitle?: string; onExit: () => void; gaming: boolean;
 }) {
-  const [seconds, setSeconds] = useState(CHAT_SECONDS);
   const board = game.phase === "play" && "board" in game ? game : undefined;
   const turnEnd = board?.turnEndsAt;
   const paused = !timer.runningSince && !turnEnd;
 
-  useLayoutEffect(() => {
-    if (paused) {
-      setSeconds(Math.ceil(timer.remainingMs / 1000));
-      return;
-    }
-    const end = turnEnd ?? timer.runningSince + timer.remainingMs;
-    let timeout: number;
-    // 탭이 숨겨져 타이머가 늦게 실행돼도 실제 경과 시간으로 보정한다.
-    function update() {
-      window.clearTimeout(timeout);
-      const remaining = Math.max(0, end - Date.now());
-      const next = Math.ceil(remaining / 1000);
-      setSeconds(next);
-      if (next > 0) {
-        timeout = window.setTimeout(update, remaining - (next - 1) * 1000);
-      }
-    }
-    update();
-    document.addEventListener("visibilitychange", update);
-    return () => {
-      window.clearTimeout(timeout);
-      document.removeEventListener("visibilitychange", update);
-    };
-  }, [timer, paused, turnEnd]);
+  const remaining = useSecondsLeft(paused ? undefined : turnEnd ?? timer.runningSince + timer.remainingMs, timer.remainingMs);
+  const limit = board && turnEnd ? catalog.turnSeconds[board.kind] : CHAT_SECONDS;
+  const preparing = !!turnEnd && remaining > limit;
+  const seconds = preparing ? remaining - limit : remaining;
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
-  const phase = turnEnd ? (seconds <= 3 ? "urgent" : "turn")
+  const phase = preparing ? "turn" : turnEnd ? (seconds <= 3 ? "urgent" : "turn")
     : paused ? "paused" : seconds === 0 ? "elapsed" : seconds <= 10 ? "urgent" : seconds <= 30 ? "soon" : "normal";
-  const limit = board && turnEnd ? catalog.turnSeconds[board.kind] : CHAT_SECONDS;
-  const fraction = Math.min(1, seconds / limit);
+  const fraction = preparing ? 1 : Math.min(1, seconds / limit);
   const showThirty = seconds <= 30 && seconds > 27;
   const showTen = seconds <= 10 && seconds > 7;
   const alert = !turnEnd && !paused && (showThirty || showTen);
-  const label = turnEnd && board ? (board.turn === board.mine ? "내 차례" : "상대 차례")
+  const label = preparing ? "시작까지" : turnEnd && board ? (board.turn === board.mine ? "내 차례" : "상대 차례")
     : paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남음" : showTen ? "10초 남음" : "남은 시간";
   return <header className="top">
     <Cat variant="avatar" alert={alert} />

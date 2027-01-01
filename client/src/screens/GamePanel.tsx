@@ -1,3 +1,4 @@
+import { useSecondsLeft } from "./useSecondsLeft";
 import catalog from "../../../server/catalog.json";
 import { memo, useEffect, useState, useRef } from "react";
 import { CatPair, CatArt } from "../Cats";
@@ -56,17 +57,6 @@ function BalanceResult({ game }: { game: BalanceGame }) {
   </div>;
 }
 
-function useSecondsLeft(deadline?: number) {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    if (!deadline) return;
-    setNow(Date.now());
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(timer);
-  }, [deadline]);
-  return deadline ? Math.max(0, Math.ceil((deadline - now) / 1000)) : null;
-}
-
 export function InviteTime({ game }: { game: Extract<Game, { phase: "invite" }> }) {
   const seconds = useSecondsLeft(game.resumeAt);
   return <small className="invite-time">{game.invitePaused && seconds
@@ -87,7 +77,7 @@ function NextRound({ game, play }: { game: BalanceGame; play: Props["chat"]["pla
   const seconds = useSecondsLeft(game.advanceAt);
   return <button disabled={game.ready} onClick={() => play({ action: "next" })}>
     {game.ready ? "준비 완료" : game.round === game.rounds ? "결과 보기" : "다음 문제"}
-    {seconds !== null && <span> · {seconds}초</span>}
+    {game.advanceAt !== undefined && <span> · {seconds}초</span>}
   </button>;
 }
 
@@ -148,6 +138,8 @@ type Props = { chat: Pick<ReturnType<typeof useChat>, "game" | "play" | "myNickn
 
 export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archived, hidden, notice }: Props) {
   const { game, play, myNickname, partnerNickname } = chat;
+  const countdown = useSecondsLeft(game.phase === "play" && game.kind === "gomoku" && game.turnEndsAt
+    ? game.turnEndsAt - catalog.turnSeconds.gomoku * 1000 : undefined);
   const [at, select] = useState<number>();
   const lastTap = useRef(0);
   const [resigning, resign] = useState(false);
@@ -194,7 +186,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
   const tic = game.kind === "tic";
   const over = game.phase === "over";
   const mine = game.mine;
-  const turn = !over && game.turn === mine;
+  const turn = !countdown && !over && game.turn === mine;
   function confirmMove() {
     if (!turn || resigning || at === undefined) return;
     select(undefined);
@@ -204,9 +196,9 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
   const hasForbidden = !over && !!game.forbidden && Object.keys(game.forbidden).length > 0;
   const size = tic ? 3 : 15;
   const mark = (tic ? marks : stones)[mine];
-  const title = over ? !game.winner ? "비겼다냥!" : game.winner === mine ? "내가 이겼다냥!" : "아쉽게 졌다냥!"
+  const title = countdown ? "곧 시작해요!" : over ? !game.winner ? "비겼다냥!" : game.winner === mine ? "내가 이겼다냥!" : "아쉽게 졌다냥!"
     : turn ? tic ? "내 차례다냥!" : "어디에 둘까냥?" : "상대 차례다냥!";
-  const hint = over && game.reason === "timeout"
+  const hint = countdown ? "흑돌이 중앙에서 먼저 시작해요." : over && game.reason === "timeout"
     ? (game.winner === mine ? "상대의 시간이 다 됐어요." : "제한 시간이 다 됐어요.")
     : over ? game.reason === "resign" ? "기권으로 끝났어요." : game.winner ? (game.winner === mine ? "내가" : "상대가") + (tic ? " 먼저 세 칸을 이었어요!" : " 다섯 돌을 이었어요!") : "빈자리가 없어요."
     : opening && turn && at === undefined ? "첫 흑돌은 중앙에 놓아요."
@@ -232,6 +224,9 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     </div>
     <div className="board-space">
     <div className={"board " + game.kind} role="group" aria-label={name + " 게임판"}>
+      {countdown > 0 && <div className="gomoku-countdown" aria-hidden="true">
+        <strong key={countdown}>{countdown}</strong>
+      </div>}
       {game.board.map((v,i) => {
         const selected = at === i && !v;
         const win = game.line?.includes(i);
