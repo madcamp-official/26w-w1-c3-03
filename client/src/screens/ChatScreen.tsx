@@ -1,5 +1,6 @@
 import { useSecondsLeft } from "./useSecondsLeft";
 import { useScreenBack } from "../useScreenBack";
+import { cancelSheet, closeSheet, fadeIn, go } from "../motion";
 import { Fragment, memo, useMemo, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type Game, type ChatScreenProps } from "../types";
 import { AchievementButton, AchievementScreen } from "./AchievementScreen";
@@ -217,16 +218,21 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
 
   function returnToBoard() {
     input.current?.blur();
-    expand(false);
+    go("expand", () => expand(false));
   }
   const closePanel = useCallback(() => {
-    returnToBoard();
-    setMenu(undefined);
-    setGaming(false);
+    input.current?.blur();
+    go("panel", () => {
+      expand(false);
+      setMenu(undefined);
+      setGaming(false);
+    });
   }, []);
   function openGame() {
-    setMenu(game.phase === "over" ? game.revision : undefined);
-    setGaming(true);
+    go("panel", () => {
+      setMenu(game.phase === "over" ? game.revision : undefined);
+      setGaming(true);
+    });
   }
   const [introTaps, setIntroTaps] = useState(0);
   const [drafting, setDrafting] = useState(false);
@@ -247,12 +253,12 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     if (showAchievements) achievements.current?.showModal();
   }, [showAchievements]);
   useScreenBack(() => {
-    if (achievements.current?.open) achievements.current.close();
-    else if (historyDialog.current?.open) historyDialog.current.close();
+    if (achievements.current?.open) closeSheet(achievements.current);
+    else if (historyDialog.current?.open) closeSheet(historyDialog.current);
     else if (pickerOpen) setPicking(false);
     else if (expanded) returnToBoard();
     else if (gaming) closePanel();
-    else if (dialog.current?.open) dialog.current.close();
+    else if (dialog.current?.open) closeSheet(dialog.current);
     else if (dialog.current) dialog.current.showModal();
     else setIntro(false);
   });
@@ -281,7 +287,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
         </button>
         {latest && <button className="rematch" onClick={() => {
           play({ action: "invite", kind: r.kind });
-          setGaming(true);
+          go("panel", () => setGaming(true));
         }}>한 판 더</button>}
       </article>);
       groups.set(r.index, group);
@@ -307,6 +313,10 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   const last = messages.at(-1);
 
   const chatPage = useRef<HTMLElement>(null);
+  const [repeated] = useState(!!chat.againId); // 같은 상대와 이어진 방은 연결 화면 없이 바로 열린다.
+  useLayoutEffect(() => {
+    if (repeated) fadeIn(chatPage.current);
+  }, [repeated]);
   const pairOrigin = useRef<DOMRect | null>(null);
   const enterChat = useCallback(() => {
     // 대기 → 매칭 애니메이션 중에 눌러도 현재 보이는 크기부터 이어 간다.
@@ -412,8 +422,8 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       onExit={() => dialog.current?.showModal()} />
     {!gaming && <AchievementButton chat album={album} open={() => setShowAchievements(true)} />}
     {showAchievements && <dialog className="achievement-dialog" ref={achievements} aria-label="나의 업적"
-      onClose={() => setShowAchievements(false)}>
-      <AchievementScreen chat album={album} home={() => achievements.current?.close()} />
+      onCancel={cancelSheet} onClose={() => setShowAchievements(false)}>
+      <AchievementScreen chat album={album} home={() => closeSheet(achievements.current)} />
     </dialog>}
     {(gaming || game.phase === "play") &&
       <GamePanel key={game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={panelChat} close={closePanel} startMenu={menu === game.revision} />}
@@ -438,7 +448,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     {gameNotice && (incoming ? <div className="game-notice incoming">
       <strong role="status">{names[game.kind]} 초대<InviteTime game={game} /></strong>
       <button onClick={() => play({ action: "cancel" })}>다음에</button>
-      <button onClick={() => { play({ action: "accept" }); setGaming(true); }}>같이 하기</button>
+      <button onClick={() => { play({ action: "accept" }); go("panel", () => setGaming(true)); }}>같이 하기</button>
     </div> : <button className="game-notice" onClick={openGame}>
       {revealed ? <RoundSummary game={game} /> : <span>{gameLabel(game)}{game.phase === "invite" && <InviteTime game={game} />}</span>}<span>열기　›</span>
     </button>)}
@@ -493,16 +503,16 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
         onMouseDown={e => e.preventDefault()} onClick={() => !cooling && setPicking(!pickerOpen)}><ReactionIcon /></button>}
       {!gaming && <button type="button" className="game-open" onClick={openGame}>게임</button>}
     </Composer>
-    <dialog className="history-dialog" ref={historyDialog} aria-label="지난 게임 결과" onClose={() => setPast(undefined)}>
+    <dialog className="history-dialog" ref={historyDialog} aria-label="지난 게임 결과" onCancel={cancelSheet} onClose={() => setPast(undefined)}>
       {past && <GamePanel key={past.revision} chat={{ ...chat, game: past }} startMenu={false} archived
-        close={() => historyDialog.current?.close()} />}
-      <button className="primary" onClick={() => historyDialog.current?.close()}>대화로 돌아가기</button>
+        close={() => closeSheet(historyDialog.current)} />}
+      <button className="primary" onClick={() => closeSheet(historyDialog.current)}>대화로 돌아가기</button>
     </dialog>
-    <dialog ref={dialog} aria-labelledby="leave-title">
+    <dialog ref={dialog} aria-labelledby="leave-title" onCancel={cancelSheet}>
       <h2 id="leave-title">대화를 끝낼까요?</h2>
       <p>대화는 서버에 저장돼요.<br />나가면 두 사람의 대화가 끝나요.</p>
-      <button className="primary" onClick={() => dialog.current?.close()}>계속 대화하기</button>
-      <button className="plain" onClick={onLeave}>나가기</button>
+      <button className="primary" onClick={() => closeSheet(dialog.current)}>계속 대화하기</button>
+      <button className="plain" onClick={() => { dialog.current?.close(); onLeave(); }}>나가기</button>
     </dialog>
   </main>;
 }

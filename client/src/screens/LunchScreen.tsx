@@ -1,4 +1,5 @@
 import { useScreenBack } from "../useScreenBack";
+import { go } from "../motion";
 import { Cat } from "../Cats";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TrackAchievement } from "../achievements";
@@ -155,12 +156,14 @@ export function LunchScreen({ home }: { home: () => void }) {
   const generic = !group;
   const result = view === "result";
   function back() {
-    if (personal) { setPersonal(false); show("custom"); }
-    else if (picker) {
+    if (personal) go("back", () => { setPersonal(false); show("custom"); });
+    else if (picker) go("back", () => {
       select(null);
       show("list");
-    } else if (view !== "list") show("list");
-    else if (group) show("picker");
+    });
+    else if (view === "spin" && generic) show("list"); // 같은 룰렛이 그대로 보이므로 밀지 않는다.
+    else if (view !== "list") go("back", () => show("list"));
+    else if (group) go("back", () => show("picker"));
     else home();
   }
   useScreenBack(back);
@@ -173,10 +176,13 @@ export function LunchScreen({ home }: { home: () => void }) {
   function finish(i: number) {
     const selected = choices[i];
     if (view === "spin") track("spins", selected.name);
-    setWinner({ item: selected, index: i });
-    if (!group && !personal) setHistory(prev => recordDraw(prev, category, selected));
-    setSnack(pickSnack(selected));
-    show("result");
+    const nextSnack = pickSnack(selected);
+    go("forward", () => {
+      setWinner({ item: selected, index: i });
+      if (!group && !personal) setHistory(prev => recordDraw(prev, category, selected));
+      setSnack(nextSnack);
+      show("result");
+    });
   }
 
   return <main ref={page} tabIndex={-1} className={"page lunch lunch-" + view + (generic ? " generic" : "")}
@@ -192,7 +198,7 @@ export function LunchScreen({ home }: { home: () => void }) {
         <p>원하는 메뉴를 누르거나 직접 추가해요.</p>
         <MenuPicker selected={custom} change={setCustom} limit={36} />
       </section>
-      <button className="primary" disabled={custom.length < 2} onClick={() => { setPersonal(true); show("spin"); }}>
+      <button className="primary" disabled={custom.length < 2} onClick={() => go("forward", () => { setPersonal(true); show("spin"); })}>
         {custom.length < 2 ? "2개 이상 골라 주세요" : custom.length + "개 메뉴로 돌리기"}
       </button>
       <small>선택한 메뉴를 다시 누르면 빠져요.</small>
@@ -200,7 +206,7 @@ export function LunchScreen({ home }: { home: () => void }) {
       <section className="pick-heading"><div><h1>오늘은 어디서 먹을까?</h1>
         <p className="pen">가고 싶은 곳을 골라 봐!</p></div><Cat variant="chef" greeting="chef" /></section>
       <div className="pick-options">
-        {places.map(g => <button key={g.title} onClick={() => { select(g); show("list"); }}>
+        {places.map(g => <button key={g.title} onClick={() => go("forward", () => { select(g); show("list"); })}>
           <span style={{ background: g.color }}><Art name={g.icon} /></span>
           <span>{g.prompt}<small>{g.description}</small></span><b aria-hidden="true">›</b>
         </button>)}
@@ -213,7 +219,7 @@ export function LunchScreen({ home }: { home: () => void }) {
           <span>{c.name}<small>{c.place}</small></span><em>{c.meal}</em>
         </button>)}</div>
       </section>
-      <button className="primary" onClick={() => show("spin")}>이 6곳으로 돌리기</button>
+      <button className="primary" onClick={() => go("forward", () => show("spin"))}>이 6곳으로 돌리기</button>
       <small>식당을 누르면 추천 정보가 바로 열려요.</small>
     </> : result && item ? <>
       <section className={item.snacks ? "meal drink-result" : "meal"} role="status">
@@ -231,13 +237,13 @@ export function LunchScreen({ home }: { home: () => void }) {
         <div className="meal-question"><span className="pen">이런 얘기는 어때?</span>{item.question}</div>
       </section>
       {item.link ? <a className="primary" href={item.link.url} target="_blank" rel="noopener noreferrer">
-        {item.link.label}　↗</a> : <button className="primary" onClick={() => show("spin")}>{exhausted ? "처음부터 다시 돌리기" : "한 번 더 돌리기"}</button>}
-      <footer>{!generic && <button className="outline" onClick={() => show("spin")}>다시 돌리기</button>}
+        {item.link.label}　↗</a> : <button className="primary" onClick={() => go("back", () => show("spin"))}>{exhausted ? "처음부터 다시 돌리기" : "한 번 더 돌리기"}</button>}
+      <footer>{!generic && <button className="outline" onClick={() => go("back", () => show("spin"))}>다시 돌리기</button>}
         <button onClick={home}>{generic ? "이걸로 결정!　홈으로" : "‹　홈으로"}</button></footer>
     </> : <>
       <Wheel key={view} choices={choices} category={personal ? "전체" : category} choose={setCategory} spinning={view === "spin"} finish={finish}
-        customize={() => show("custom")}
-        startSpin={() => show("spin")} pick={() => show("picker")} />
+        customize={() => go("forward", () => show("custom"))}
+        startSpin={() => show("spin")} pick={() => go("forward", () => show("picker"))} />
       {personal ? <small>직접 고른 메뉴로 돌리고 있어요.</small> : generic ? <small>{exhausted ? "모두 뽑았어요. 이번에는 직전 당첨만 제외해요." : history[category]?.length ? "이미 나온 메뉴를 제외하고 " + choices.length + "개 남았어요." : "한 번 나온 메뉴는 모두 뽑을 때까지 제외돼요."}</small>
         : <small>빨간 화살표가 가리키는 식당을 뽑아요.</small>}
     </>}

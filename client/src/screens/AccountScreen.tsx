@@ -1,5 +1,6 @@
 import { requestJson } from "../request";
 import { useScreenBack } from "../useScreenBack";
+import { go } from "../motion";
 import { useState, type FormEvent } from "react";
 import { Cat } from "../Cats";
 import "./account.css";
@@ -12,9 +13,12 @@ export function AccountScreen({ home, onLogin }: { home: () => void; onLogin: ()
   function back() {
     if (pending) return;
     if (!signup) return home();
-    setSignup(false);
+    go("back", () => showForm(false));
+  }
+  function showForm(signup: boolean, message = "") {
+    setSignup(signup);
     setVisible(false);
-    setNotice("");
+    setNotice(message);
   }
   useScreenBack(back);
   const title = signup ? "회원가입" : "로그인";
@@ -42,9 +46,7 @@ export function AccountScreen({ home, onLogin }: { home: () => void; onLogin: ()
         await onLogin();
         return home();
       }
-      setSignup(false);
-      setVisible(false);
-      setNotice("가입이 완료됐어요. 로그인해 주세요.");
+      go("back", () => showForm(false, "가입이 완료됐어요. 로그인해 주세요."));
     } catch {
       setNotice("서버 연결을 확인하고 다시 시도해 주세요.");
     } finally {
@@ -80,11 +82,7 @@ export function AccountScreen({ home, onLogin }: { home: () => void; onLogin: ()
       </p>
     </form>
     <button className="primary" disabled={pending} type="submit" form="account-form">{pending ? "처리 중…" : title}</button>
-    <button className="account-switch" disabled={pending} onClick={() => {
-      setSignup(!signup);
-      setVisible(false);
-      setNotice("");
-    }}>
+    <button className="account-switch" disabled={pending} onClick={() => go(signup ? "back" : "forward", () => showForm(!signup))}>
       {signup ? "이미 계정이 있나요?" : "처음 오셨나요?"} <u>{signup ? "로그인" : "회원가입"}</u>
     </button>
   </main>;
