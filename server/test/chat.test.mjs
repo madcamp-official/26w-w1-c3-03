@@ -315,9 +315,17 @@ test("시작 시각과 추천 주제를 공유하고 메시지와 무관하게 �
   await dispatch(app, b, "change_topic", { revision: 1 });
   await dispatch(app, b, "send_message", { text: "반가워요" });
   await dispatch(app, a, "change_topic", { revision: 2 });
-  await dispatch(app, b, "change_topic", { revision: 3 });
+  const count = catalog.topics.length;
+  for (let revision = 3; revision < count * 2 - 1; revision++) {
+    await dispatch(app, b, "change_topic", { revision });
+  }
   await flushClients(app, a, b);
   assert.deepEqual(typing, [true]);
-  assert.deepEqual(left, [1, 2, 3, 4].map(revision => ({ revision })));
+  assert.deepEqual(left.map(t => t.revision), Array.from({ length: count * 2 - 1 }, (_, i) => i + 1));
+  const draws = [first.topicOffset, ...left.map(t => t.topicIndex)];
+  const expected = new Set(catalog.topics.keys());
+  assert.deepEqual(new Set(draws.slice(0, count)), expected);
+  assert.deepEqual(new Set(draws.slice(count)), expected);
+  assert.notEqual(draws[count - 1], draws[count]);
   assert.deepEqual(left, right);
 });

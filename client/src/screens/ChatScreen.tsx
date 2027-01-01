@@ -84,6 +84,9 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const [unread, setUnread] = useState(false);
   const follow = useRef(true);
   const topic = chat.topic;
+  // 이전 서버는 주제 변경 시 revision만 전달한다.
+  const fallbackIndex = ((chat.topicOffset ?? 0) + topic.revision) % topics.length;
+  const topicTitle = topics[topic.topicIndex ?? fallbackIndex] ?? topics[fallbackIndex] ?? topics[0];
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useScreenBack(() => {
@@ -213,7 +216,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
     {!gaming && <section className="topic" aria-label="추천 대화 주제">
       <div aria-live="polite" aria-atomic="true">
         <small><img src="/cats/paw.svg" alt="" />추천 주제</small>
-        <strong key={topic.revision}>{topics[(chat.topicOffset + topic.revision) % topics.length]}</strong>
+        <strong key={topic.revision}>{topicTitle}</strong>
       </div>
       <button onClick={changeTopic}>다른 주제</button>
     </section>}

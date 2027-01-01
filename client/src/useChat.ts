@@ -13,7 +13,7 @@ import {
 import catalog from "../../server/catalog.json";
 const CHAT_DURATION = catalog.chatSeconds * 1000;
 
-const initialTopic: Topic = { revision: 0 };
+const initialTopic: Topic = { revision: 0, topicIndex: 0 };
 
 export function useChat() {
   const [status, setStatus] = useState<Status>("home");
@@ -96,7 +96,7 @@ export function useChat() {
       syncClock(CHAT_DURATION, startedAt);
       setMatch({ ...data, startedAt });
       setTimedOut(false);
-      setTopic(initialTopic);
+      setTopic({ revision: 0, topicIndex: data.topicOffset });
       onTyping(false);
       setMessages([]);
       setGame({ phase: "idle", revision: 0 });
@@ -231,7 +231,7 @@ export function useChat() {
     timedOut,
     typing,
     topic,
-    changeTopic: () => socket.emit("change_topic", topic),
+    changeTopic: () => socket.emit("change_topic", { revision: topic.revision }),
     signalTyping: (active: boolean) => socket.volatile.emit("typing", active),
     start,
     cancel,

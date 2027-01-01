@@ -132,7 +132,7 @@ socket.on("matched", ({ myNickname, partnerNickname }) => {
 { myNickname: "느긋한 고래", partnerNickname: "졸린 수달" }
 ```
 
-위 예시에서는 별명만 표시했다. 서버는 방마다 첫 추천 주제의 인덱스(`topicOffset`)를 무작위로 뽑아 두 사람에게 같은 값으로 보낸다. 주제를 바꾸면 `(topicOffset + revision) % topics.length` 순서로 표시한다.
+위 예시에서는 별명만 표시했다. 서버는 방마다 첫 추천 주제의 인덱스(`topicOffset`)를 무작위로 뽑아 두 사람에게 같은 값으로 보낸다. 서버는 `change_topic` 요청의 `revision`이 현재 버전과 같으면 남은 주제 중 하나를 무작위로 뽑아 두 사람에게 `topic_changed`로 `{ revision, topicIndex }`를 보낸다. 목록을 모두 소진하면 다시 추첨하며 직전 주제가 연속으로 나오지 않는다.
 
 별명 값은 예시이며 서버에서 매번 선택한다. 응답에는 방 ID나 연결 ID를 포함하지 않는다.
 
