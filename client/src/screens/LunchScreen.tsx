@@ -3,6 +3,7 @@ import { Cat } from "../Cats";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TrackAchievement } from "../achievements";
 import { categories, colors, createSnackPicker, menuChoices, places, recordDraw, remainingChoices, type DrawHistory, type Category, type Choice, type LunchGroup } from "./lunchData";
+import { spinWheel } from "./wheelMotion";
 import "./lunch.css";
 
 function Art({ name }: { name: string }) {
@@ -46,7 +47,10 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }:
 }) {
   const [burst, setBurst] = useState(0);
   const rotor = useRef<HTMLDivElement>(null);
-  const position = useRef(0);
+  const label = useRef<HTMLElement>(null);
+  const motion = useRef<ReturnType<typeof spinWheel> | null>(null);
+  const onFinish = useRef(finish);
+  useLayoutEffect(() => { onFinish.current = finish; }, [finish]);
   const [current, setCurrent] = useState(0);
   const [phase, setPhase] = useState<"running" | "slowing" | "picked">("running");
   const picked = phase === "picked";
@@ -54,49 +58,36 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }:
   const count = choices.length;
   const angle = 360 / count;
   const drinking = generic && category === "술";
-  const item = choices[current];
 
   useEffect(() => {
     if (!picked) return;
-    const timer = window.setTimeout(() => finish(current), 700);
+    const timer = window.setTimeout(() => onFinish.current(current), 700);
     return () => window.clearTimeout(timer);
-  }, [picked, current, finish]);
+  }, [picked, current]);
 
   useLayoutEffect(() => {
-    if (!spinning || phase === "picked") return;
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const slowing = phase === "slowing";
-    const start = performance.now();
-    const initial = slowing ? position.current : Math.floor(Math.random() * count);
-    // 누른 순간의 후보에 한 바퀴 뒤 다시 도착하도록 같은 속도에서 감속한다.
-    const target = Math.round(initial) + (reduced ? 0 : count);
-    const stepMs = reduced ? 700 : 690 / count;
-    const duration = reduced ? 0 : 2 * (target - initial) * stepMs;
-    let frame: number;
-    let previous = -1;
-    function tick(time: number) {
-      const elapsed = Math.max(0, time - start);
-      const progress = duration ? Math.min(1, elapsed / duration) : 1;
-      const steps = slowing
-        ? target - (target - initial) * (1 - progress) ** 2
-        : initial + elapsed / stepMs;
-      const nearest = Math.round(steps);
-      position.current = reduced ? nearest : steps;
-      if (previous !== nearest) {
-        previous = nearest;
-        setCurrent(nearest % count);
-      }
-      if (rotor.current) rotor.current.style.transform =
-        "rotate(" + (-angle * position.current) + "deg)";
-      if (slowing && progress === 1) {
-        setPhase("picked");
-        return;
-      }
-      frame = requestAnimationFrame(tick);
-    }
-    tick(start);
-    return () => cancelAnimationFrame(frame);
-  }, [spinning, phase, count, angle]);
+    if (!spinning || !rotor.current || !label.current) return;
+    const output = label.current;
+    const wheel = spinWheel(rotor.current, count, index => {
+      const item = choices[index];
+      output.textContent = generic ? item.name : item.name + "　·　" + item.meal;
+    }, index => {
+      setCurrent(index);
+      setPhase("picked");
+    });
+    motion.current = wheel;
+    return () => {
+      wheel.dispose();
+      motion.current = null;
+    };
+    // Choices stay fixed for a spin. Parent renders can recreate the array.
+  }, [spinning, count, generic]);
+
+  function stop() {
+    if (phase !== "running") return;
+    setPhase("slowing");
+    motion.current?.stop();
+  }
 
   return <>
     <section className="wheel-panel">
@@ -132,10 +123,9 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick }:
         <Art name="pin" />
       </div>
       {!spinning ? <button className="more-lunch" onClick={pick}>학식 · 근처 맛집 룰렛　›</button>
-        : generic ? <strong className="active-meal">{item.name}</strong>
-        : <strong>{item.name}　·　{item.meal}</strong>}
+        : <strong ref={label} className={generic ? "active-meal" : undefined} />}
     </section>
-    {!spinning ? <button className="primary" onClick={startSpin}>{drinking ? count + "종 술로 돌리기" : generic ? count + "개 메뉴로 돌리기" : "룰렛 돌리기"}</button> : <button className="primary stop-wheel" onClick={() => setPhase("slowing")} disabled={phase !== "running"}>
+    {!spinning ? <button className="primary" onClick={startSpin}>{drinking ? count + "종 술로 돌리기" : generic ? count + "개 메뉴로 돌리기" : "룰렛 돌리기"}</button> : <button className="primary stop-wheel" onClick={stop} disabled={phase !== "running"}>
       {picked ? "결과 공개!" : phase === "slowing" ? "멈추는 중…" : "여기서 멈추기!"}
     </button>}
   </>;

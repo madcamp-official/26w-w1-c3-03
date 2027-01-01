@@ -72,6 +72,7 @@
 }
 .wheel-clip { position: absolute; inset: 0; overflow: clip; border-radius: 50%; }
 .rotor, .slice { position: absolute; inset: 0; }
+.lunch-spin .rotor { will-change: transform; }
 .slice { background-size: contain; background-repeat: no-repeat; font: 4.8cqw Jua,sans-serif; }
 .slice img { width: 12.8%; height: 12.8%; margin: 6% auto 1%; }
 .generic .slice { font-size: 4.9cqw; }
@@ -83,7 +84,7 @@
 .hub .chef { width: 100%; height: 100%; }
 .hub .chef img { width: 79%; margin: auto; }
 .pin { position: absolute; width: 11.2%; top: -8%; left: 44.4%; }
-.wheel-panel strong { font-size: 18px; line-height: 44px; }
+.wheel-panel strong { width: 100%; text-align: center; contain: layout; font-size: 18px; line-height: 44px; }
 .lunch .stop-wheel { background: #ffbd7d; border: 2px solid; color: var(--ink); }
 .more-lunch { min-height: 48px; width: 216px; }
 .lunch.lunch-result { grid-template-rows: auto minmax(min-content,1fr) var(--action) var(--foot); }
@@ -183,9 +184,6 @@
 @container (height < 510px) {
   .wheel { width: min(100%,205px); margin-top: 25px; }
   .plate { min-width: 120px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .rotor.stopping { transition: none; }
 }
 
 .wheel.many { width: min(100%, 44cqh); margin-block: 5cqh 2cqh; }
