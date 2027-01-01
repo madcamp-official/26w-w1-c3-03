@@ -224,8 +224,9 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     </div>
     <div className="board-space">
     <div className={"board " + game.kind} role="group" aria-label={name + " 게임판"}>
-      {countdown > 0 && <div className="gomoku-countdown" aria-hidden="true">
-        <strong key={countdown}>{countdown}</strong>
+      {countdown > 0 && <div className="gomoku-countdown">
+        <span>한 수에 <b>{catalog.turnSeconds.gomoku}초</b></span>
+        <strong aria-hidden="true" key={countdown}>{countdown}</strong>
       </div>}
       {game.board.map((v,i) => {
         const selected = at === i && !v;
@@ -244,7 +245,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
       })}
       {tic && !!game.line?.length && <WinLine line={game.line} />}
     </div>
-    {!tic && !over && <button className="board-resume" onPointerDown={event => event.preventDefault()}
+    {!tic && !over && !countdown && <button className="board-resume" onPointerDown={event => event.preventDefault()}
       onClick={event => {
         event.currentTarget.closest("main")?.querySelector("textarea")?.blur();
         lastTap.current = -Infinity;

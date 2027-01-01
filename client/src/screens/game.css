@@ -388,9 +388,26 @@
   .food-game { gap:5px; }
 }
 
+.chat:has(> .top[data-gomoku-warning]) { position: relative; }
+.chat:has(> .top[data-gomoku-warning])::after {
+  content: ""; position: absolute; inset: 0; z-index: 10; pointer-events: none;
+  border-radius: inherit; background: rgb(238 53 39 / 6%);
+  box-shadow: inset 0 0 36px rgb(217 37 27 / 22%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chat:has(> .top[data-gomoku-warning])::after { animation: gomoku-warn 180ms ease-out; }
+  @keyframes gomoku-warn { from { opacity: 0; } }
+}
 .gomoku-countdown {
   position: absolute; inset: 0; z-index: 5; display: grid; place-items: center;
-  border-radius: inherit; background: rgb(32 24 10 / 32%);
+  align-content: center; gap: 6cqw; border-radius: inherit; background: rgb(32 24 10 / 38%);
+}
+.gomoku-countdown > span {
+  display: flex; align-items: center; gap: .3em; background: var(--ink); color: var(--paper);
+  padding: .35em .85em; border-radius: 99px; white-space: nowrap;
+  font: clamp(13px, 7.5cqw, 24px)/1.15 Jua, sans-serif;
+}
+.gomoku-countdown > span b { color: var(--orange); font-size: 1.25em; font-weight: 400;
 }
 .gomoku-countdown strong {
   display: grid; place-items: center; width: 34cqw; aspect-ratio: 1;
