@@ -19,10 +19,18 @@ const MAX_MESSAGE_LENGTH = 500;
 const store = createChatStore({ databasePath: process.env.DB_PATH });
 const http = createServer(withAuth(store.database, (_, res) => res.writeHead(404).end(), () => {
   const sockets = Array.from(io.sockets.sockets.values());
+  const games = {};
+  const rooms = sockets.filter(s => s.data.status === "chatting");
+  for (const s of rooms) {
+    const game = s.data.game.view(0);
+    if (game.phase === "play") games[game.kind] = (games[game.kind] ?? 0) + 1;
+  }
+  const waiting = sockets.filter(s => s.data.status === "waiting");
   return {
     online: new Set(sockets.map(s => s.data.clientIdHash)).size,
-    waiting: sockets.filter(s => s.data.status === "waiting").length,
-    rooms: sockets.filter(s => s.data.status === "chatting").length,
+    waiting: waiting.length, rooms: rooms.length, games, mock: true,
+    queuedAt: waiting.length ? Math.min(...waiting.map(s => s.data.queuedAt)) : null,
+    oldestRoom: rooms.length ? Math.min(...rooms.map(s => s.data.startedAt)) : null,
   };
 }));
 http.on("close", () => store.close());
@@ -51,14 +59,17 @@ io.on("connection", (socket) => {
   socket.on("join_queue", preference => {
     if (state !== "idle") return;
     state = socket.data.status = "waiting";
+    socket.data.queuedAt = Date.now();
     socket.emit("waiting");
     later(() => {
       state = socket.data.status = "chatting";
       conversation = createConversation();
       game = createGame();
+      socket.data.game = game;
       const mine = names[preference?.cat] ?? names[0];
       if (names[matchIndex % names.length] === mine) matchIndex++;
       const startedAt = Date.now();
+      socket.data.startedAt = startedAt;
       clock = createChatClock(startedAt, () => {
         reset();
         socket.emit("room_expired", clock.expiresAt);

@@ -1,0 +1,287 @@
+"use strict";
+const el = id => document.getElementById(id);
+const put = (id, value) => { el(id).textContent = value; };
+const number = value => value.toLocaleString("ko-KR");
+const kst = value => value ? new Date(value + 32400000).toISOString().slice(0,16).replace("T"," ") : "—";
+function duration(ms) {
+  const sec = Math.max(0, Math.round(ms / 1000));
+  return sec >= 3600 ? Math.floor(sec / 3600) + "시간 " + Math.floor(sec / 60) % 60 + "분"
+    : sec >= 60 ? Math.floor(sec / 60) + "분 " + sec % 60 + "초" : sec + "초";
+}
+let view = "overview", page = 1, timer, request, noticeTimer;
+let latest, selectedDay, selectedHour, target;
+const tabs = document.querySelectorAll("[data-view]");
+function message(text) {
+  put("notice", text);
+  el("notice").hidden = false;
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => { el("notice").hidden = true; }, 3500);
+}
+function row(...cells) {
+  const tr = document.createElement("tr");
+  for (const value of cells) tr.insertCell().textContent = value;
+  return tr;
+}
+function drawBars(id, values, labels, index, select) {
+  const chart = el(id);
+  const max = Math.max(1, ...values);
+  if (chart.children.length !== values.length) {
+    chart.replaceChildren(...values.map(() => {
+      const button = document.createElement("button");
+      button.append(document.createElement("i"), document.createElement("span"));
+      return button;
+    }));
+  }
+  function highlight(i) {
+    Array.from(chart.children).forEach((button, j) => button.setAttribute("aria-pressed", String(i === j)));
+    select(i);
+  }
+  values.forEach((value, i) => {
+    const button = chart.children[i];
+    button.title = labels[i] + " · " + number(value);
+    button.setAttribute("aria-label", button.title);
+    const height = value / max * 80 + "%";
+    button.firstChild.style.height = height;
+    button.lastChild.style.bottom = height;
+    button.lastChild.textContent = values.length <= 7 ? number(value) : "";
+    button.onclick = () => highlight(i);
+  });
+  highlight(index);
+}
+function drawReport({series, hours}) {
+  const today = series.at(-1);
+  put("todayRooms", number(today.rooms));
+  put("todayMessages", number(today.messages));
+  put("todayPeople", number(today.participants));
+  put("todaySignups", number(today.signups));
+  const labels = series.map(item => item.date.slice(5).replace("-", "/"));
+  const index = series.findIndex(item => item.date === selectedDay);
+  const metric = el("metric").value;
+  drawBars("daily", series.map(item => item[metric]), labels, index < 0 ? series.length - 1 : index, i => {
+    const item = series[i];
+    selectedDay = item.date;
+    put("dayDetail", labels[i] + "  ·  방 " + number(item.rooms) + "개  ·  메시지 " + number(item.messages) +
+      "개  ·  참여 " + number(item.participants) + "명  ·  가입 " + number(item.signups) + "명");
+  });
+  const ticks = Array.from({length:7}, (_, i) => labels[Math.round(i * (labels.length - 1) / 6)]);
+  el("dates").replaceChildren(...ticks.map(label => {
+    const span = document.createElement("span");
+    span.textContent = label;
+    return span;
+  }));
+  const peak = hours.indexOf(Math.max(...hours));
+  put("peak", hours[peak] ? "최근 " + series.length + "일 최다 매칭 · " + peak + "시 (" + number(hours[peak]) + "개)" : "해당 기간 매칭 없음");
+  drawBars("hours", hours, hours.map((_, i) => i + "시"), selectedHour ?? peak, i => {
+    put("hourDetail", i + "시 ~ " + i + "시 59분  ·  채팅방 " + number(hours[i]) + "개");
+  });
+  Array.from(el("hours").children).forEach((button, i) => {
+    const choose = button.onclick;
+    button.onclick = () => { selectedHour = i; choose(); };
+  });
+  const total = series.reduce((sum, item) => sum + item.rooms, 0);
+  put("period", "최근 " + series.length + "일 · 채팅방 " + number(total) + "개");
+  el("history").replaceChildren(...series.slice().reverse().map(item => row(item.date, number(item.rooms),
+    number(item.participants), number(item.messages), item.completed ? duration(item.duration / item.completed) : "—",
+    number(item.signups))));
+  el("export").disabled = false;
+}
+el("export").onclick = () => {
+  if (!latest?.series) return;
+  const lines = ["날짜(KST),채팅방,참여자,메시지,종료된 방,평균 대화 시간(초),신규 가입"];
+  for (const item of latest.series) lines.push([item.date, item.rooms, item.participants, item.messages,
+    item.completed, item.completed ? Math.round(item.duration / item.completed / 1000) : "", item.signups].join(","));
+  const link = document.createElement("a");
+  link.download = "flowcat-" + latest.series[0].date + "_" + latest.series.at(-1).date + ".csv";
+  link.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"}));
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+};
+function drawMembers(data) {
+  page = data.page;
+  put("count", number(data.count) + "명");
+  put("page", page + " / " + data.pages);
+  el("prev").disabled = page <= 1;
+  el("next").disabled = page >= data.pages;
+  el("empty").hidden = data.count > 0;
+  const focus = document.activeElement?.dataset.user;
+  el("users").replaceChildren(...data.members.map(member => {
+    const tr = row(member.username, "", kst(member.registered_at).slice(0,10), kst(member.last_login), member.sessions, "—");
+    const role = document.createElement("span");
+    role.textContent = member.admin ? "관리자" : "회원";
+    if (member.admin) role.className = "admin";
+    tr.cells[1].append(role);
+    if (!member.admin && member.sessions) {
+      const button = document.createElement("button");
+      button.dataset.user = member.username;
+      button.className = "danger";
+      button.textContent = "세션 종료";
+      button.onclick = () => openDialog(member.username);
+      tr.cells[5].replaceChildren(button);
+    }
+    return tr;
+  }));
+  if (focus) Array.from(el("users").querySelectorAll("button")).find(b => b.dataset.user === focus)?.focus({preventScroll:true});
+}
+function draw(data) {
+  latest = data;
+  put("actor", data.actor);
+  for (const id of ["online","waiting","rooms","total"]) put(id, number(data[id]));
+  put("sessions", "유효 세션 " + number(data.sessions) + "개");
+  put("waitTime", data.queuedAt ? "최장 대기 " + duration(data.now - data.queuedAt) : "대기 없음");
+  put("roomTime", data.oldestRoom ? "최장 진행 " + duration(data.now - data.oldestRoom) : "진행 중인 방 없음");
+  const warning = data.draining ? "배포 준비 중입니다. 기존 대화가 끝날 때까지 새 매칭을 보류합니다."
+    : data.queuedAt && data.now - data.queuedAt >= 60000 ? "1분 이상 기다리는 사용자가 있습니다."
+    : data.mock ? "개발용 모의 서버입니다. 가상 채팅은 일별 기록에 저장되지 않습니다." : "";
+  put("warning", warning);
+  el("warning").hidden = !warning;
+  if (view === "members") return drawMembers(data);
+  if (view === "security") {
+    const names = {grant:"관리자 지정", demote:"권한 회수", revoke:"세션 종료", password:"비밀번호 변경"};
+    el("events").replaceChildren(...data.events.map(e => row(kst(e.created_at), e.actor, names[e.action], e.target)));
+    el("noEvents").hidden = data.events.length > 0;
+    return;
+  }
+  const games = Object.values(data.games).reduce((sum,n) => sum + n, 0);
+  for (const id of ["tic","gomoku","balance"]) put(id, (data.games[id] ?? 0) + "개");
+  put("talking", data.rooms - games + "개");
+  put("mode", data.draining ? "매칭 보류" : "매칭 가능");
+  put("uptime", duration(data.uptime * 1000));
+  put("runtime", "게임 중인 방 " + games + "개 · 전체 " + data.rooms + "개");
+  drawReport(data);
+}
+function clearPrivate() {
+  latest = null;
+  for (const id of ["users","events","history","daily","hours","actor","dayDetail","hourDetail","peak","period","runtime","count","page","warning","waitTime","roomTime","sessions","mode","dates"]) put(id,"");
+  for (const id of ["online","waiting","rooms","total","todayRooms","todayMessages","todayPeople","todaySignups","uptime","talking","tic","gomoku","balance"]) put(id,"–");
+  for (const id of ["export","prev","next"]) el(id).disabled = true;
+  for (const id of ["warning","empty","noEvents","notice"]) el(id).hidden = true;
+}
+function exit() {
+  clearPrivate();
+  location.replace("/");
+}
+function schedule() {
+  clearTimeout(timer);
+  const delay = Number(el("interval").value);
+  if (!document.hidden && delay) timer = setTimeout(load, delay * 1000);
+}
+async function load() {
+  clearTimeout(timer);
+  request?.abort();
+  const task = request = new AbortController();
+  const params = new URLSearchParams({view});
+  if (view === "members") {
+    params.set("page", page);
+    for (const id of ["filter","sort","query"]) params.set(id === "query" ? "q" : id, el(id).value.trim());
+  } else if (view === "overview") params.set("days", el("days").value);
+  try {
+    const response = await fetch("/api/auth/admin/dashboard?" + params, {
+      signal: typeof AbortSignal.any === "function" ? AbortSignal.any([task.signal, AbortSignal.timeout(12000)]) : task.signal,
+      cache:"no-store",
+    });
+    if ([401,403].includes(response.status)) return exit();
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (task.signal.aborted) return;
+    draw(data);
+    el("status").className = "live";
+    put("status", kst(data.now) + ":" + String(new Date(data.now).getSeconds()).padStart(2,"0") + " 기준 · 한국 시간");
+  } catch {
+    if (task.signal.aborted) return;
+    clearPrivate();
+    el("status").className = "error";
+    put("status", "조회하지 못했습니다. 새로고침해 주세요.");
+  }
+  schedule();
+}
+for (const tab of tabs) tab.onclick = () => {
+  view = tab.dataset.view;
+  for (const button of tabs) {
+    const active = button.dataset.view === view;
+    button.setAttribute("aria-pressed", String(active));
+    el(button.dataset.view).hidden = !active;
+  }
+  load();
+};
+el("prev").onclick = () => { page = Math.max(1, page - 1); load(); };
+el("next").onclick = () => { page++; load(); };
+el("refresh").onclick = load;
+el("interval").onchange = load;
+el("metric").onchange = () => { if (latest?.series) drawReport(latest); };
+el("days").onchange = () => {
+  selectedDay = selectedHour = null;
+  el("export").disabled = true;
+  load();
+};
+for (const id of ["filter","sort"]) el(id).onchange = () => { page = 1; load(); };
+el("query").oninput = () => {
+  request?.abort();
+  clearTimeout(timer);
+  page = 1;
+  timer = setTimeout(load, 250);
+};
+async function post(action, body) {
+  const response = await fetch("/api/auth/" + action, {
+    method:"POST", headers:{"Content-Type":"application/json","X-Flow-Admin":"1"}, body:JSON.stringify(body),
+  });
+  if (response.status === 401) return exit();
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error);
+  return result;
+}
+el("logout").onclick = async () => {
+  try {
+    await post("logout", {});
+    try { localStorage.removeItem("catline.album.v1"); } catch { /* Storage may be disabled. */ }
+    if (typeof BroadcastChannel === "function") {
+      const session = new BroadcastChannel("catline.session");
+      session.postMessage("logout");
+      session.close();
+    }
+    exit();
+  }
+  catch { message("로그아웃하지 못했습니다. 다시 시도하세요."); }
+};
+function openDialog(username) {
+  target = username;
+  put("feedback","");
+  el("confirm").reset();
+  el("passwords").hidden = !!target;
+  for (const input of el("passwords").querySelectorAll("input")) input.disabled = !!target;
+  put("title", target ? "로그인 세션을 종료할까요?" : "내 비밀번호 변경");
+  put("description", target ? target + "님의 모든 기기에서 로그인 권한이 만료됩니다. 계정과 진행 중인 익명 채팅은 유지됩니다."
+    : "변경 후 모든 기기에서 다시 로그인해야 합니다.");
+  put("submit", target ? "세션 종료" : "변경 후 로그아웃");
+  el("modal").showModal();
+}
+el("change").onclick = () => openDialog(null);
+el("cancel").onclick = () => el("modal").close();
+el("modal").onclose = () => el("confirm").reset();
+el("confirm").onsubmit = async event => {
+  event.preventDefault();
+  if (!target && el("nextPass").value !== el("again").value) return put("feedback","새 비밀번호가 일치하지 않습니다.");
+  el("submit").disabled = true;
+  try {
+    if (target) {
+      const result = await post("admin/revoke", {username:target});
+      el("modal").close();
+      message(result.removed + "개 세션을 종료했습니다.");
+      load();
+    } else {
+      await post("admin/password", {current:el("current").value, next:el("nextPass").value});
+      exit();
+    }
+  } catch (error) {
+    put("feedback", error.message || "다시 시도하세요.");
+  } finally {
+    el("submit").disabled = false;
+  }
+};
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return load();
+  clearTimeout(timer);
+  request?.abort();
+  el("modal").close();
+  clearPrivate();
+});
+load();

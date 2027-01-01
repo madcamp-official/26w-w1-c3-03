@@ -16,6 +16,33 @@ CREATE TABLE IF NOT EXISTS sessions (
   expires_at INTEGER NOT NULL
 ) STRICT;
 CREATE INDEX IF NOT EXISTS sessions_expiry ON sessions(expires_at);
+CREATE INDEX IF NOT EXISTS sessions_account ON sessions(username, expires_at);
+
+CREATE TABLE IF NOT EXISTS account_activity (
+  username TEXT PRIMARY KEY COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE,
+  registered_at INTEGER,
+  last_login INTEGER
+) STRICT;
+
+CREATE TRIGGER IF NOT EXISTS record_signup AFTER INSERT ON accounts
+BEGIN
+  INSERT INTO account_activity(username, registered_at) VALUES (NEW.username, unixepoch() * 1000);
+END;
+CREATE INDEX IF NOT EXISTS activity_registration ON account_activity(registered_at);
+
+CREATE TRIGGER IF NOT EXISTS record_login AFTER INSERT ON sessions
+BEGIN
+  INSERT INTO account_activity(username, last_login) VALUES (NEW.username, unixepoch() * 1000)
+    ON CONFLICT(username) DO UPDATE SET last_login = excluded.last_login;
+END;
+
+CREATE TABLE IF NOT EXISTS admin_events (
+  id INTEGER PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  actor TEXT NOT NULL,
+  action TEXT NOT NULL,
+  target TEXT NOT NULL
+) STRICT;
 
 CREATE TABLE IF NOT EXISTS rooms (
   id INTEGER PRIMARY KEY,
@@ -46,6 +73,8 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS participants_room_id ON participants(room_id);
 CREATE INDEX IF NOT EXISTS participants_client_id_hash ON participants(client_id_hash);
 CREATE INDEX IF NOT EXISTS messages_room_id_id ON messages(room_id, id);
+CREATE INDEX IF NOT EXISTS messages_sent ON messages(sent_at);
+CREATE INDEX IF NOT EXISTS rooms_started ON rooms(started_at);
 
 CREATE TRIGGER IF NOT EXISTS participants_limit_insert
 BEFORE INSERT ON participants

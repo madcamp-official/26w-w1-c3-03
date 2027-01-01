@@ -20,7 +20,11 @@ try {
   const result = db.prepare(action === "grant"
     ? "INSERT INTO administrators (username) VALUES (?) ON CONFLICT DO NOTHING"
     : "DELETE FROM administrators WHERE username = ?").run(account.username);
-  if (result.changes) db.prepare("DELETE FROM sessions WHERE username = ?").run(account.username);
+  if (result.changes) {
+    db.prepare("DELETE FROM sessions WHERE username = ?").run(account.username);
+    db.prepare("INSERT INTO admin_events(created_at,actor,action,target) VALUES(?,?,?,?)")
+      .run(Date.now(), "서버 CLI", action === "grant" ? "grant" : "demote", account.username);
+  }
   db.exec("COMMIT");
   console.log(account.username, result.changes ? "관리자 권한 변경 완료. 다시 로그인하세요." : "변경 사항 없음");
 } catch (error) {

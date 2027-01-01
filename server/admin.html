@@ -3,146 +3,216 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>관리자 · 몰입 냥이</title>
+<title>운영 대시보드 · 몰입 냥이</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#fafaf3;color:#24291f;font:15px/1.5 system-ui,"Malgun Gothic",sans-serif;letter-spacing:-.35px}
-main{max-width:990px;margin:auto;padding:22px clamp(16px,4vw,38px) 48px}
-header,.row,nav,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
-header{border-bottom:1px solid #dedfd4;padding-bottom:18px}
-.brand{font-size:23px;letter-spacing:-1px;font-weight:900;gap:8px}
-img{width:44px;height:35px}
-a,button,input{font:inherit;color:inherit;background:white;border:1px solid #d9dccf;border-radius:12px;padding:10px 15px;text-decoration:none;font-size:14px}
-button,a{cursor:pointer;font-weight:650}
-button:disabled{opacity:.45;cursor:default}
-button:enabled:hover,a:hover{background:#e7f5c4}
-h1,h2,p{margin:0}
-h1{font-size:clamp(25px,4vw,34px);letter-spacing:-1.5px}
-h2{font-size:21px}
-p,nav,small{font-size:13px;color:#5d6653}
-.intro{margin:32px 0 19px;flex-wrap:wrap}
-#status{margin-top:4px}
-#status::before{content:"";display:inline-block;width:8px;height:8px;background:#939989;border-radius:50%;margin-right:7px}
-#status.live::before{background:#4b902a}
-.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
-article,section{border:1px solid #e1e4d7;background:white;border-radius:20px;padding:22px}
-article{font-weight:650;font-size:14px}
-article:first-child{background:#deefac;border-color:#cfdf9c}
-article b{display:inline-block;margin:12px 5px 0 0;font-size:36px;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-1.5px}
-section{margin-top:25px}
-section .row{flex-wrap:wrap;margin-bottom:18px}
-input{min-width:0;width:235px;max-width:100%;background:#fafbf6}
-table{width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}
-th,td{padding:13px 15px;border-bottom:1px solid #eceee5}
-th{background:#f5f6ee;color:#58604f;font-size:13px}
-th:last-child{width:105px}
-td:first-child{overflow-wrap:anywhere;font-weight:600}
-td span{font-size:13px;background:#f2f3ed;border-radius:20px;padding:4px 10px}
+:root{--ink:#202c24;--muted:#637067;--line:#dfe5dc;--lime:#dbf39e;--green:#24573a;font:15px/1.5 system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;color:var(--ink);background:#f6f7f2;letter-spacing:-.35px;font-variant-numeric:tabular-nums}
+body,h1,h2,h3,p,dl,dd{margin:0}
+main,header{max-width:1192px;margin:auto;padding:0 32px}
+main{padding-bottom:56px}
+header,.flex,nav,.tools,.brand,.pair,.headline{display:flex;align-items:center;gap:12px}
+header,.flex,nav,.headline{justify-content:space-between}
+header{min-height:82px;border-bottom:1px solid var(--line)}
+.brand{font-size:25px;font-weight:900;letter-spacing:-1.3px;gap:8px}
+.brand img{width:44px}
+.brand small{border-left:1px solid #cdd5cb;padding-left:14px;margin-left:6px}
+small,p,dt,.sub{color:var(--muted);font-size:13px;letter-spacing:-.2px}
+a,input,select,button{color:inherit;font:inherit;letter-spacing:inherit;border:1px solid #d5dcd2;background:white;padding:9px 14px;border-radius:11px;font-size:14px;min-width:0}
+button,a{font-weight:650;text-decoration:none;cursor:pointer;white-space:nowrap}
+:focus-visible{outline:3px solid #669450;outline-offset:2px}
+button:hover:enabled,a:hover{background:#eef6db;color:var(--green)}
+button:disabled{opacity:.5;cursor:default}
+.dark,[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.plain{background:none;border:none;padding-inline:6px}
+.headline{margin:30px 0 20px;flex-wrap:wrap}
+h1{font-size:clamp(25px,3vw,32px);letter-spacing:-1.4px}
+h2{font-size:19px;letter-spacing:-.75px}
+h3{font-size:15px;margin-bottom:12px}
+.tools{flex-wrap:wrap;gap:8px}
+#status{margin-top:5px}
+#status:before{content:"";display:inline-block;width:8px;height:8px;background:#aeb7af;border-radius:50%;margin-right:7px}
+#status.live:before{background:#51a64f}
+#status.error,.danger,#feedback{color:#a43827}
+#warning,#notice{background:#fff0cc;border-radius:12px;padding:12px 16px;margin-bottom:14px;color:#784611}
+.grid,.cards,.split,.summary{display:grid;gap:16px}
+.cards{grid-template-columns:repeat(4,minmax(0,1fr))}
+article,section,dialog{border:1px solid var(--line);border-radius:20px;background:white;padding:23px;box-shadow:0 3px 5px #1b351603}
+article{font-weight:650;font-size:14px;padding:19px 22px}
+article:first-child{background:var(--lime);border-color:#cce996}
+article b{display:inline-block;margin:8px 5px 4px 0;font-size:36px;line-height:1.15;letter-spacing:-1.4px}
+article small{display:block;font-weight:500}
+article svg{height:22px;width:22px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.tabs{margin:23px 0 18px;display:flex;border-bottom:1px solid #d8dfd3;gap:25px}
+.tabs button{border:none;background:none;border-radius:0;font-size:16px;padding:12px 3px;color:var(--muted)}
+.tabs button[aria-pressed=true]{color:var(--green);box-shadow:inset 0 -3px var(--green);border:none}
+.split{grid-template-columns:minmax(0,2.2fr) minmax(280px,1fr)}
+section{min-width:0}
+section>.flex,section>.tools{margin-bottom:16px;flex-wrap:wrap}
+.summary{grid-template-columns:repeat(4,1fr);margin:18px 0 10px;gap:8px}
+.summary b{display:block;font-size:22px}
+.chart{height:180px;display:flex;align-items:stretch;gap:4px;padding:12px 0 0;background:repeating-linear-gradient(to top,transparent 0 44px,#e8ede5 44px 45px);border-bottom:1px solid var(--line)}
+.chart button{position:relative;display:flex;align-items:end;justify-content:center;flex:1;border:none;border-radius:6px 6px 0 0;background:none;padding:0;min-width:0}
+.chart i{display:block;width:min(68%,44px);background:#91bd83;border-radius:6px 6px 0 0;min-height:3px}
+.chart button[aria-pressed=true] i,.chart button:hover i{background:var(--green)}
+.chart span{position:absolute;font-size:12px;font-weight:650;color:var(--ink);padding-bottom:3px}
+#hours{height:112px}
+#hours i{background:#d4e999}
+#hours button[aria-pressed=true] i{background:#50763a}
+.axis{display:flex;justify-content:space-between;margin:6px 0 14px;font-size:12px;color:var(--muted)}
+.detail{background:#f3f6ee;padding:10px 12px;border-radius:10px;font-size:13px;color:#3e593e;min-height:40px}
+dl .flex{border-bottom:1px solid #ebeee9;padding:12px 0}
+dd{font-weight:680}
+dt{font-size:14px}
+#runtime{margin-top:17px}
+.tablebox{overflow-x:auto}
+table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap;font-size:14px}
+td,th{padding:12px;border-bottom:1px solid #ebeee9}
+th{font-size:13px;color:#566653;background:#f4f6f0}
+td:first-child{font-weight:650}
+td span{font-size:12px;background:#f2f3ed;border-radius:20px;padding:4px 10px}
 td .admin{background:#deefac;color:#35461d}
-nav{margin-top:20px}
+td button{font-size:13px;padding:6px 10px}
+nav{margin-top:16px}
 #empty{text-align:center;padding:30px 0}
-@media(max-width:650px){
-.cards{grid-template-columns:1fr 1fr;gap:9px}
-article,section{padding:16px}
-article b{font-size:31px}
-input{width:100%}
-.intro{margin-top:22px}
-th,td{padding:12px 8px}
-th:last-child{width:82px}
+label{display:grid;gap:6px;font-size:14px;font-weight:600}
+form{display:grid;gap:14px}
+dialog{width:min(420px,92vw);color:inherit}
+dialog::backdrop{background:#10251973}
+dialog .tools{justify-content:flex-end;margin-top:10px}
+#feedback:empty,.detail:empty{display:none}
+#notice{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);box-shadow:0 5px 22px #162a1930;width:max-content;max-width:90vw;z-index:3}
+footer{margin-top:18px}
+[hidden]{display:none!important}
+@media(max-width:900px){
+.split{grid-template-columns:1fr}
+.cards{grid-template-columns:repeat(2,minmax(0,1fr))}
+main,header{padding-inline:18px}
+}
+@media(max-width:600px){
+main,header{padding-inline:13px}
+header{min-height:65px}
+.brand{font-size:20px}.brand img{width:33px}
+.brand small,#actor{display:none}
+.headline{margin:19px 0 15px}
+.grid,.cards,.split{gap:10px}
+section,article{padding:15px;border-radius:16px}
+article b{font-size:30px}article small{font-size:12px}
+article svg{width:18px}
+.tabs{gap:17px;margin:16px 0}
+.tabs button{font-size:14px}
+.summary{grid-template-columns:repeat(2,1fr)}
+.summary>div{background:#f6f8f4;padding:9px;border-radius:10px}
+.tools{gap:6px}
+input,select,button,a{font-size:13px;padding:9px 10px}
+#query{width:100%}
+.chart{gap:2px;height:150px}
+#dates span:nth-child(even){display:none}
+td,th{padding:10px}
+#members td:first-child{position:sticky;left:0;background:white;white-space:normal;overflow-wrap:anywhere;min-width:110px;max-width:135px}
 }
 </style>
 </head>
 <body>
+<header>
+  <div class="brand"><img src="/cats/avatar.svg" alt="">flow cat <small>관리자</small></div>
+  <div class="tools"><b id="actor"></b><a href="/">홈으로</a><button class="plain" id="logout">로그아웃</button></div>
+</header>
 <main>
-<header><div class="brand"><img src="/cats/avatar.svg" alt="">flow cat</div><a href="/">홈으로 돌아가기</a></header>
-<div class="row intro">
-  <div><h1>서비스 현황</h1><p id="status" role="status">현황을 불러오는 중…</p></div>
-  <button id="refresh">↻ 새로고침</button>
-</div>
-<div class="cards">
-  <article>현재 접속자<br><b id="online">–</b>명</article>
-  <article>매칭 대기자<br><b id="waiting">–</b>명</article>
-  <article>진행 중인 채팅방<br><b id="rooms">–</b>개</article>
-  <article>전체 회원<br><b id="total">–</b>명</article>
-</div>
-<p>접속자는 비회원도 포함하며 같은 브라우저의 여러 탭은 한 명으로 계산합니다. 관리자 페이지 자체는 제외합니다.</p>
-<section>
-  <div class="row"><h2>회원 목록 <small id="count"></small></h2>
-    <input type="search" id="query" maxlength="20" aria-label="아이디 검색" placeholder="아이디 검색" autocomplete="off">
+  <div class="headline">
+    <div><h1>서비스 현황</h1><p id="status" role="status">현황을 불러오는 중…</p></div>
+    <div class="tools">
+      <select id="interval" aria-label="갱신 주기"><option value="5">5초마다</option><option value="15">15초마다</option><option value="60">1분마다</option><option value="0">수동 갱신</option></select>
+      <button id="refresh">↻ 새로고침</button>
+    </div>
   </div>
-  <table aria-label="회원 목록"><thead><tr><th>아이디</th><th>권한</th></tr></thead><tbody id="members"></tbody></table>
-  <p id="empty" hidden>검색 결과가 없습니다.</p>
-  <nav aria-label="회원 목록 페이지"><button id="prev" disabled>이전</button><span id="page"></span><button id="next" disabled>다음</button></nav>
-</section>
+  <p id="warning" hidden></p>
+  <div class="cards">
+    <article><div class="flex">현재 접속자<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a7 6 0 0114 0v2M16 4a4 4 0 010 8M18 15q4 1 4 6"/></svg></div><b id="online">–</b>명<small>비회원 포함 · 브라우저 기준</small></article>
+    <article><div class="flex">매칭 대기자<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></svg></div><b id="waiting">–</b>명<small id="waitTime">최장 대기 시간</small></article>
+    <article><div class="flex">진행 중인 채팅방<svg viewBox="0 0 24 24"><path d="M6 4h12a3 3 0 013 3v8a3 3 0 01-3 3H9l-6 4V7a3 3 0 013-3ZM8 9h8M8 13h5"/></svg></div><b id="rooms">–</b>개<small id="roomTime">최장 진행 시간</small></article>
+    <article><div class="flex">전체 회원<svg viewBox="0 0 24 24"><circle cx="10" cy="8" r="4"/><path d="M3 20a7 6 0 0114 0M16 11l2 2 4-5"/></svg></div><b id="total">–</b>명<small id="sessions">유효 로그인 세션</small></article>
+  </div>
+  <div class="tabs" aria-label="관리 메뉴">
+    <button data-view="overview" aria-pressed="true">이용 통계</button>
+    <button data-view="members" aria-pressed="false">회원 관리</button>
+    <button data-view="security" aria-pressed="false">계정 보안</button>
+  </div>
+  <div id="overview" class="grid">
+    <div class="split">
+      <section>
+        <div class="flex"><h2>일별 이용 추이</h2><div class="tools">
+          <select id="metric" aria-label="조회 지표"><option value="rooms">채팅방</option><option value="messages">메시지</option><option value="participants">참여자</option><option value="signups">신규 가입</option></select>
+          <select id="days" aria-label="조회 기간"><option value="7">최근 7일</option><option value="14">최근 14일</option><option value="30">최근 30일</option></select>
+        </div></div>
+        <div class="summary">
+          <div><small>오늘 채팅방</small><b id="todayRooms">–</b></div>
+          <div><small>오늘 메시지</small><b id="todayMessages">–</b></div>
+          <div><small>오늘 참여자</small><b id="todayPeople">–</b></div>
+          <div><small>오늘 신규 가입</small><b id="todaySignups">–</b></div>
+        </div>
+        <div class="chart" id="daily" aria-label="날짜별 막대 선택"></div>
+        <div class="axis" id="dates"></div>
+        <p class="detail" id="dayDetail" aria-live="polite"></p>
+      </section>
+      <section><div class="flex"><h2>실시간 운영 상태</h2><small id="mode"></small></div>
+        <dl>
+          <div class="flex"><dt>대화 중</dt><dd id="talking">–</dd></div>
+          <div class="flex"><dt>틱택토</dt><dd id="tic">–</dd></div>
+          <div class="flex"><dt>오목</dt><dd id="gomoku">–</dd></div>
+          <div class="flex"><dt>텔레파시</dt><dd id="balance">–</dd></div>
+          <div class="flex"><dt>서버 가동 시간</dt><dd id="uptime">–</dd></div>
+        </dl>
+        <p class="detail" id="runtime"></p>
+      </section>
+    </div>
+    <section>
+      <div class="flex"><h2>시간대별 매칭</h2><p id="peak"></p></div>
+      <div class="chart" id="hours" aria-label="시간대 선택"></div>
+      <div class="axis"><span>00시</span><span>06시</span><span>12시</span><span>18시</span><span>23시</span></div>
+      <p class="detail" id="hourDetail"></p>
+    </section>
+    <section>
+      <div class="flex"><h2>일별 상세 <small id="period"></small></h2><button id="export" disabled>↓ 통계 CSV 저장</button></div>
+      <div class="tablebox"><table><thead><tr><th>날짜</th><th>채팅방</th><th>참여자</th><th>메시지</th><th>평균 대화 시간</th><th>신규 가입</th></tr></thead><tbody id="history"></tbody></table></div>
+      <p style="margin-top:14px">한국 시간 기준 · 참여자는 매칭된 브라우저를 하루에 한 번 셉니다. 평균 시간은 해당 날짜에 시작해 종료된 방의 게임 시간을 포함합니다. 신규 가입은 기록 기능 적용 이후부터 집계합니다.</p>
+    </section>
+  </div>
+  <section id="members" hidden>
+    <div class="flex"><h2>회원 목록 <small id="count"></small></h2>
+      <div class="tools"><input type="search" id="query" maxlength="20" aria-label="아이디 검색" placeholder="아이디 검색" autocomplete="off">
+        <select id="filter" aria-label="회원 필터"><option value="all">모든 회원</option><option value="admin">관리자</option><option value="member">일반 회원</option><option value="active">유효 세션 보유</option></select>
+        <select id="sort" aria-label="정렬 기준"><option value="name">아이디순</option><option value="recent">최근 로그인순</option><option value="joined">최근 가입순</option><option value="sessions">세션 많은 순</option></select>
+      </div>
+    </div>
+    <div class="tablebox"><table><thead><tr><th>아이디</th><th>권한</th><th>가입일</th><th>최근 로그인</th><th>유효 세션</th><th>관리</th></tr></thead><tbody id="users"></tbody></table></div>
+    <p id="empty" hidden>조건에 맞는 회원이 없습니다.</p>
+    <nav><button id="prev" disabled>이전</button><span id="page"></span><button id="next" disabled>다음</button></nav>
+    <p>가입일과 최근 로그인 시각은 기록이 없으면 — 로 표시합니다. 유효 세션은 만료되지 않은 로그인 수로, 현재 접속자 수와 다를 수 있습니다.</p>
+  </section>
+  <div class="grid" id="security" hidden>
+    <section><div class="flex"><h2>내 관리자 계정</h2><button class="dark" id="change">비밀번호 변경</button></div>
+      <p>비밀번호를 변경하면 모든 기기에서 내 계정이 로그아웃됩니다. 관리자 권한 부여와 회수는 서버에서만 가능합니다.</p>
+    </section>
+    <section><div class="flex"><h2>관리 작업 기록</h2><small>최근 50건 · 한국 시간</small></div>
+      <div class="tablebox"><table><thead><tr><th>일시</th><th>실행자</th><th>작업</th><th>대상</th></tr></thead><tbody id="events"></tbody></table></div>
+      <p id="noEvents" hidden>기록된 관리 작업이 없습니다.</p>
+    </section>
+  </div>
+  <footer><p>관리자 페이지는 접속자 집계에서 제외합니다. 채팅 내용과 참여자 식별 정보는 이 화면에 표시하지 않습니다.</p></footer>
 </main>
-<script>
-const el = id => document.getElementById(id);
-const metrics = ["online","waiting","rooms","total"];
-let page = 1, timer, request;
-function clearData() {
-  el("members").replaceChildren();
-  for (const id of metrics) el(id).textContent = "–";
-  el("page").textContent = el("count").textContent = "";
-  el("prev").disabled = el("next").disabled = true;
-  el("empty").hidden = true;
-  el("status").className = "";
-}
-async function load() {
-  clearTimeout(timer);
-  request?.abort();
-  const current = request = new AbortController();
-  const params = new URLSearchParams({page, q: el("query").value.trim()});
-  try {
-    const response = await fetch("/api/auth/admin/stats?" + params, {signal:current.signal, cache:"no-store"});
-    if (response.status === 401 || response.status === 403) {
-      clearData();
-      location.replace("/");
-      return;
-    }
-    if (!response.ok) throw new Error();
-    const data = await response.json();
-    if (current !== request) return;
-    for (const id of metrics) el(id).textContent = data[id].toLocaleString();
-    el("members").replaceChildren(...data.members.map(member => {
-      const row = document.createElement("tr");
-      row.insertCell().textContent = member.username;
-      const role = document.createElement("span");
-      role.textContent = member.admin ? "관리자" : "회원";
-      if (member.admin) role.className = "admin";
-      row.insertCell().append(role);
-      return row;
-    }));
-    page = data.page;
-    el("count").textContent = data.count.toLocaleString() + "명";
-    el("page").textContent = page + " / " + data.pages;
-    el("prev").disabled = page <= 1;
-    el("next").disabled = page >= data.pages;
-    el("empty").hidden = data.count > 0;
-    el("status").className = "live";
-    el("status").textContent = new Date().toLocaleTimeString("ko-KR") + " 기준 · 5초마다 갱신";
-  } catch {
-    if (current.signal.aborted) return;
-    clearData();
-    el("status").textContent = "조회 실패 · 5초 후 다시 시도합니다.";
-  }
-  timer = setTimeout(load, 5000);
-}
-el("prev").onclick = () => { page--; load(); };
-el("next").onclick = () => { page++; load(); };
-el("refresh").onclick = load;
-el("query").oninput = () => {
-  request?.abort();
-  clearTimeout(timer);
-  page = 1;
-  timer = setTimeout(load, 250);
-};
-document.addEventListener("visibilitychange", () => {
-  if (!document.hidden) return load();
-  clearTimeout(timer);
-  request?.abort();
-  clearData();
-});
-load();
-</script>
+<dialog id="modal" aria-labelledby="title">
+  <form id="confirm">
+    <h2 id="title"></h2><p id="description"></p>
+    <div id="passwords" class="grid">
+      <label>현재 비밀번호<input id="current" type="password" autocomplete="current-password" maxlength="128" required></label>
+      <label>새 비밀번호 (12~128자)<input id="nextPass" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+      <label>새 비밀번호 확인<input id="again" type="password" autocomplete="new-password" maxlength="128" required></label>
+    </div>
+    <p id="feedback" role="alert"></p>
+    <div class="tools"><button type="button" id="cancel">취소</button><button class="dark" id="submit">확인</button></div>
+  </form>
+</dialog>
+<p id="notice" role="status" hidden></p>
+<script>/* admin-client */</script>
 </body>
 </html>

@@ -1,10 +1,11 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
-import { serveAdmin } from "./admin.mjs";
+import { serveAdmin, updateAdmin } from "./admin.mjs";
 
 const derive = promisify(scrypt);
 const hash = token => createHash("sha256").update(token).digest("hex");
 const lifetime = 7 * 24 * 3600;
+const passwordKey = (password, salt) => derive(password, salt, 32, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 ** 2 });
 
 async function readCredentials(req) {
   const chunks = [];
@@ -35,9 +36,10 @@ export function withAuth(db, fallback, getActivity) {
       res.end(JSON.stringify(body));
     }
     const fail = (status, error) => send(status, { error });
-    const admin = action === "admin" || action === "admin/stats";
+    const write = ["admin/revoke", "admin/password"].includes(action);
+    const admin = write || ["admin", "admin/stats", "admin/dashboard"].includes(action);
     if (!admin && !["signup", "login", "me", "logout"].includes(action)) return fail(404, "잘못된 경로예요.");
-    if (req.method !== (admin || action === "me" ? "GET" : "POST")) return fail(405, "잘못된 요청 방식이에요.");
+    if (req.method !== ((admin && !write) || action === "me" ? "GET" : "POST")) return fail(405, "잘못된 요청 방식이에요.");
     if (req.method === "POST" && !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) {
       return fail(415, "JSON 요청이 필요해요.");
     }
@@ -51,15 +53,49 @@ export function withAuth(db, fallback, getActivity) {
     try {
       if (!db) throw new Error("Database unavailable");
       if (action === "me" || admin) {
-        const session = token && db.prepare(`
+        if (write && (req.headers["x-flow-admin"] !== "1" ||
+            (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin"))) {
+          return fail(403, "관리자 페이지에서 요청해 주세요.");
+        }
+        const body = write ? await readCredentials(req) : null;
+        const getSession = () => token && db.prepare(`
           SELECT s.username, a.username IS NOT NULL AS is_admin
           FROM sessions s LEFT JOIN administrators a ON a.username = s.username
           WHERE s.token_hash = ? AND s.expires_at > ?`)
           .get(hash(token), Date.now());
+        const session = getSession();
         if (!admin) return send(200, { username: session?.username ?? null, ...(session?.is_admin && { isAdmin: true }) });
         if (!session) return fail(401, "로그인이 필요해요.");
         if (!session.is_admin) return fail(403, "관리자만 접근할 수 있어요.");
-        return serveAdmin({ db, req, res, action, send, getActivity });
+        const actor = session.username;
+        if (!write) return serveAdmin({ db, req, res, action, send, getActivity, actor });
+        if (action === "admin/revoke") {
+          if (typeof body?.username !== "string") return fail(400, "회원 아이디가 필요합니다.");
+          const member = db.prepare("SELECT username FROM accounts WHERE username = ? AND username NOT IN (SELECT username FROM administrators)").get(body.username);
+          if (!member) return fail(403, "일반 회원의 세션만 종료할 수 있습니다.");
+          return send(200, updateAdmin(db, actor, "revoke", member.username));
+        }
+        const { current, next } = body ?? {};
+        if (typeof current !== "string" || current.length > 128 || typeof next !== "string" ||
+            next.length < 12 || next.length > 128 || !next.trim() || next === current) {
+          return fail(400, "기존과 다른 12~128자 비밀번호를 입력하세요.");
+        }
+        if (!allowAttempt()) return fail(429, "잠시 후 다시 시도하세요.");
+        const account = db.prepare("SELECT salt, password_hash FROM accounts WHERE username = ?").get(actor);
+        active++;
+        try {
+          if (!timingSafeEqual(await passwordKey(current, account.salt), account.password_hash)) {
+            return fail(400, "현재 비밀번호가 일치하지 않습니다.");
+          }
+          const salt = randomBytes(16);
+          const key = await passwordKey(next, salt);
+          if (!getSession()?.is_admin) return fail(401, "다시 로그인해 주세요.");
+          const result = updateAdmin(db, actor, "password", actor, salt, key);
+          setCookie("", 0);
+          return send(200, result);
+        } finally {
+          active--;
+        }
       }
       if (action === "logout") {
         if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hash(token));
@@ -77,20 +113,24 @@ export function withAuth(db, fallback, getActivity) {
         return fail(400, `비밀번호는 8~${maxLength}자로 입력해 주세요.`);
       }
 
-      if (Date.now() >= resetAt) {
-        attempts.clear();
-        resetAt = Date.now() + 60000;
+      function allowAttempt() {
+        if (Date.now() >= resetAt) {
+          attempts.clear();
+          resetAt = Date.now() + 60000;
+        }
+        const ip = req.socket.remoteAddress;
+        const count = attempts.get(ip) ?? 0;
+        if (count >= 30 || active >= 4) return false;
+        attempts.set(ip, count + 1);
+        return true;
       }
-      const ip = req.socket.remoteAddress;
-      const count = attempts.get(ip) ?? 0;
-      if (count >= 30 || active >= 4) return fail(429, "잠시 후 다시 시도해 주세요.");
-      attempts.set(ip, count + 1);
+      if (!allowAttempt()) return fail(429, "잠시 후 다시 시도해 주세요.");
       const account = action === "login" && db.prepare("SELECT * FROM accounts WHERE username = ?").get(username);
       const salt = account?.salt ?? randomBytes(16);
       let key;
       active++;
       try {
-        key = await derive(password, salt, 32, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 ** 2 });
+        key = await passwordKey(password, salt);
       } finally {
         active--;
       }
@@ -102,6 +142,9 @@ export function withAuth(db, fallback, getActivity) {
       }
       if (!account || !timingSafeEqual(key, account.password_hash)) {
         return fail(401, "아이디 또는 비밀번호가 일치하지 않아요.");
+      }
+      if (!db.prepare("SELECT 1 FROM accounts WHERE username = ? AND password_hash = ?").get(username, key)) {
+        return fail(401, "비밀번호가 변경됐어요. 다시 로그인해 주세요.");
       }
       const next = randomBytes(32).toString("hex");
       db.prepare("DELETE FROM sessions WHERE expires_at <= ? OR token_hash = ?").run(Date.now(), hash(token ?? ""));

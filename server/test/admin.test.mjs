@@ -48,6 +48,14 @@ test("관리자 전용 페이지, 권한 변경, 검색 및 실시간 통계", {
   const c = await connectClient(t, app.url);
   await matchPair(app, a, b);
   await dispatch(app, c, "join_queue");
+  await dispatch(app, a, "game_action", { revision:0, action:"invite", kind:"tic" });
+  await dispatch(app, b, "game_action", { revision:1, action:"accept" });
+  const live = await (await get("admin/dashboard")).json();
+  assert.equal(live.games.tic, 1);
+  assert.ok(live.queuedAt && live.oldestRoom);
+  assert.equal(live.online, 3);
+  assert.equal(live.waiting, 1);
+  assert.equal(live.rooms, 1);
   const response = await get("admin/stats?q=OWN");
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.deepEqual(await response.json(), {
@@ -65,4 +73,75 @@ test("관리자 전용 페이지, 권한 변경, 검색 및 실시간 통계", {
   assert.equal((await get("admin/stats")).status, 401);
   cookie = await login();
   assert.equal((await get("admin")).status, 403);
+});
+
+test("한국 시간 자정 통계와 익명 참여자 중복 제거", async t => {
+  const { report } = await import("../admin.mjs");
+  const {store} = await startServer(t);
+  const db = store.database;
+  const midnight = Date.parse("2026-03-02T00:00:00+09:00");
+  for (const time of [midnight - 3000, midnight, midnight + 2000]) {
+    const id = db.prepare("INSERT INTO rooms(started_at) VALUES (?)").run(time).lastInsertRowid;
+    const user = db.prepare("INSERT INTO participants(room_id,client_id_hash,nickname) VALUES (?,?,?)")
+      .run(id, "a".repeat(64), "cat").lastInsertRowid;
+    db.prepare("INSERT INTO messages(room_id,participant_id,text,sent_at) VALUES (?,?,?,?)")
+      .run(id, user, "private", time + 10);
+    db.prepare("UPDATE rooms SET ended_at=? WHERE id=?").run(time + 1000, id);
+  }
+  const result = report(db, midnight + 5000, 7);
+  assert.equal(result.series.length, 7);
+  assert.equal(result.hours[23], 1);
+  assert.equal(result.hours[0], 2);
+  assert.equal(result.series.at(-2).date, "2026-03-01");
+  assert.deepEqual(result.series.at(-1), {
+    date:"2026-03-02", rooms:2, participants:1, messages:2, completed:2, duration:2000, signups:0,
+  });
+});
+
+test("관리자 통계, 회원 필터, 일반 회원 세션 종료 및 관리자 비밀번호 변경", {timeout:20000}, async t => {
+  const app = await startServer(t);
+  const db = app.store.database;
+  const base = app.url + "/api/auth/";
+  const credentials = {username:"operator", password:"only-for-testing"};
+  const person = {username:"ordinary", password:"only-for-testing"};
+  const post = (path, body, cookie="", custom="1") => fetch(base + path, {
+    method:"POST", headers:{"Content-Type":"application/json", cookie,"X-Flow-Admin":custom}, body:JSON.stringify(body),
+  });
+  const get = (params, cookie="") => fetch(base + "admin/dashboard?" + params, {headers:{cookie}});
+  const login = async info => (await post("login", info)).headers.get("set-cookie").split(";")[0];
+  await post("signup",credentials);
+  await post("signup",person);
+  db.exec("INSERT INTO administrators VALUES ('operator')");
+  const admin = await login(credentials);
+  const second = await login(credentials);
+  const user = await login(person);
+  assert.equal((await get("")).status,401);
+  assert.equal((await get("",user)).status,403);
+  assert.equal((await get("days=500",admin)).status,400);
+  assert.equal((await get("view=members&sort=bad",admin)).status,400);
+  const summary = await (await get("days=14",admin)).json();
+  assert.equal(summary.series.length,14);
+  assert.equal(summary.series.at(-1).signups,2);
+  assert.equal(summary.sessions,3);
+  const list = await (await get("view=members&filter=member&sort=joined",admin)).json();
+  assert.equal(list.count,1);
+  assert.equal(list.members[0].username, person.username);
+  assert.ok(list.members[0].last_login && list.members[0].registered_at);
+  assert.equal(list.members[0].sessions,1);
+  assert.doesNotMatch(JSON.stringify(list), /password|salt|token_hash|client_id_hash/);
+  assert.equal((await post("admin/revoke",person,user)).status,403);
+  assert.equal((await post("admin/revoke",person,admin,"")).status,403);
+  assert.equal((await post("admin/revoke",credentials,admin)).status,403);
+  assert.deepEqual(await (await post("admin/revoke",{username:person.username},admin)).json(),{removed:1});
+  assert.equal((await get("",user)).status,401);
+  const change = {current:credentials.password,next:"new-password-test-123"};
+  assert.equal((await post("admin/password",{...change,current:"bad"},admin)).status,400);
+  assert.equal((await post("admin/password",{...change,next:"short"},admin)).status,400);
+  assert.deepEqual(await (await post("admin/password",change,admin)).json(),{removed:2});
+  for (const cookie of [admin,second]) assert.equal((await get("",cookie)).status,401);
+  assert.equal((await post("login",credentials)).status,401);
+  const updated = await login({...credentials,password:change.next});
+  const log = await (await get("view=security",updated)).json();
+  assert.deepEqual(log.events.map(e=>e.action),["password","revoke"]);
+  assert.doesNotMatch(JSON.stringify(log),/new-password-test-123/);
 });
