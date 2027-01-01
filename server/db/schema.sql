@@ -1,5 +1,22 @@
 BEGIN IMMEDIATE;
 
+CREATE TABLE IF NOT EXISTS client_errors (
+  id INTEGER PRIMARY KEY,
+  created_at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  retry INTEGER NOT NULL,
+  build TEXT,
+  browser TEXT NOT NULL,
+  line INTEGER NOT NULL,
+  column_no INTEGER NOT NULL
+) STRICT;
+CREATE INDEX IF NOT EXISTS client_errors_time ON client_errors(created_at);
+CREATE TRIGGER IF NOT EXISTS trim_client_errors AFTER INSERT ON client_errors
+BEGIN
+  DELETE FROM client_errors WHERE id <= NEW.id - 5000 OR created_at < NEW.created_at - 604800000;
+END;
+DELETE FROM client_errors WHERE created_at < (unixepoch() - 604800) * 1000;
+
 CREATE TABLE IF NOT EXISTS accounts (
   username TEXT PRIMARY KEY COLLATE NOCASE,
   salt BLOB NOT NULL,

@@ -3,6 +3,7 @@ import { promisify } from "node:util";
 import { serveAdmin, updateAdmin } from "./admin.mjs";
 import { syncAlbum } from "./album.mjs";
 import { syncAchievements } from "./achievements.mjs";
+import { createErrorCollector } from "./clientErrors.mjs";
 
 const derive = promisify(scrypt);
 const hash = token => createHash("sha256").update(token).digest("hex");
@@ -25,12 +26,14 @@ async function readCredentials(req) {
 }
 
 export function withAuth(db, fallback, getActivity) {
+  const collect = createErrorCollector(db);
   const attempts = new Map();
   let resetAt = 0;
   let active = 0;
 
   return async (req, res) => {
     const path = req.url.split("?")[0];
+    if (path === "/api/client-errors") return collect(req, res);
     if (!path.startsWith("/api/auth/")) return fallback(req, res);
     const action = path.slice("/api/auth/".length);
     function send(status, body) {

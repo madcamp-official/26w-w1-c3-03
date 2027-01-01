@@ -37,6 +37,10 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 
 ## 관리자 페이지
 
+첫 화면은 모듈 또는 스타일 로드 실패, 앱 시작 오류, 20초 초과 시 온라인 상태에서 한 번만 다시 연다. 재시도 여부는 URL의 `flow_retry=1`로 구분하며 정상 렌더링 후 제거한다. 실행 중인 채팅은 자동 새로고침하지 않는다. 배포 시 새 HTML을 마지막에 교체하고 이전 assets 파일은 교체 후 48시간이 지난 다음 배포에서 정리한다.
+
+`POST /api/client-errors`는 로그인 없이 브라우저가 보고한 오류 유형, 재시도 여부, 번들 버전, 줄과 열을 받는다. 서버에서 수신 시간과 브라우저 종류·주 버전을 추가한다. 오류 본문과 스택은 받지 않는다. JSON 512바이트 이내, 전체 서버 분당 120건으로 제한한다. 최근 5천 건까지 저장하고 서버 시작 및 새 기록 추가 시 7일이 지난 항목을 정리한다. 네트워크 단절 등 전송할 수 없는 오류는 누락될 수 있다.
+
 사용할 계정으로 회원가입 후 서버의 프로젝트 루트에서 `node server/db/admin.mjs grant 아이디`를 실행한다. 실행 중인 서버와 같은 DB_PATH를 사용한다. 계정 소유자를 확인하고 권한을 부여한다. 권한 회수는 `node server/db/admin.mjs revoke 아이디`로 한다. 권한 변경 시 해당 계정의 세션을 모두 삭제하므로 다시 로그인해야 한다.
 
 관리자에게만 `GET /api/auth/me` 응답에 `isAdmin: true`가 추가되고 홈 하단에 관리자 링크가 표시된다. `GET /api/auth/admin`과 `GET /api/auth/admin/stats?page=1&q=cat`은 요청마다 세션과 권한을 확인한다. 비로그인은 401, 일반 회원은 403을 반환한다. 회원 목록은 아이디와 권한만 20명씩 제공한다.
@@ -50,6 +54,7 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 | GET /dashboard?view=overview&days=7 | 최근 7·14·30일 한국 시간 기준 일별 통계, 시간대별 매칭과 게임별 현재 방 수 |
 | GET /dashboard?view=members | 회원별 가입일, 최근 로그인, 유효 세션 수. q, page, filter(all/admin/member/active), sort(name/recent/joined/sessions) 지원 |
 | GET /dashboard?view=security | 최근 50건의 관리자 작업 기록 |
+| GET /dashboard?view=errors | 최근 24시간 유형별 집계 및 최근 7일 중 최신 100건의 브라우저 오류 |
 | POST /revoke | username에 해당하는 일반 회원의 모든 세션 종료. 관리자 대상은 거부하며 익명 채팅은 유지 |
 | POST /password | current 확인 후 본인의 비밀번호를 next(12~128자)로 변경하고 모든 세션 종료 |
 

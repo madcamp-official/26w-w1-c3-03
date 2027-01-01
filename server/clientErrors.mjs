@@ -1,0 +1,53 @@
+const types = new Set(["script", "style", "startup", "timeout", "runtime", "render", "promise", "session", "album"]);
+const fields = new Set(["kind", "retry", "build", "line", "column"]);
+const position = value => Number.isInteger(value) && value >= 0 && value <= 10000000;
+
+function browserFamily(agent) {
+  for (const [pattern, name] of [
+    [/Edg(?:A|iOS)?\/(\d{1,3})/, "Edge"], [/SamsungBrowser\/(\d{1,3})/, "Samsung"],
+    [/(?:Firefox|FxiOS)\/(\d{1,3})/, "Firefox"], [/(?:Chrome|CriOS)\/(\d{1,3})/, "Chrome"],
+    [/Version\/(\d{1,3}).*Safari/, "Safari"],
+  ]) {
+    const match = agent.match(pattern);
+    if (match) return name + " " + match[1];
+  }
+  return "기타";
+}
+
+// 브라우저가 보낸 비인증 진단 자료다. 메시지, 스택, 사용자 식별자, 전체 URL은 수집하지 않는다.
+export function createErrorCollector(db) {
+  let reset = 0, count = 0;
+  return async function collect(req, res) {
+    const end = status => res.writeHead(status, { "Cache-Control":"no-store" }).end();
+    if (req.method !== "POST") return end(405);
+    if (req.headers["sec-fetch-site"] && req.headers["sec-fetch-site"] !== "same-origin") return end(403);
+    if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) return end(415);
+    if (Date.now() >= reset) {
+      reset = Date.now() + 60000;
+      count = 0;
+    }
+    if (++count > 120) return end(429);
+    if (Number(req.headers["content-length"]) > 512) return end(413);
+    let value;
+    try {
+      let size = 0;
+      const chunks = [];
+      for await (const chunk of req) {
+        size += chunk.length;
+        if (size > 512) return end(413);
+        chunks.push(chunk);
+      }
+      value = JSON.parse(Buffer.concat(chunks).toString());
+    } catch { return end(400); }
+    if (!types.has(value?.kind) || Object.keys(value).some(key => !fields.has(key)) ||
+        typeof value.retry !== "boolean" || !position(value.line) || !position(value.column) ||
+        !(value.build === null || (typeof value.build === "string" && /^[A-Za-z0-9_-]{8}$/.test(value.build)))) return end(400);
+
+    try {
+      db.prepare(`INSERT INTO client_errors(created_at,kind,retry,build,browser,line,column_no)
+        VALUES(?,?,?,?,?,?,?)`).run(Date.now(), value.kind, Number(value.retry), value.build,
+          browserFamily(req.headers["user-agent"] ?? ""), value.line, value.column);
+      return end(204);
+    } catch { return end(503); }
+  };
+}

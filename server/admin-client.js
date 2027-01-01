@@ -135,6 +135,18 @@ function draw(data) {
   put("warning", warning);
   el("warning").hidden = !warning;
   if (view === "members") return drawMembers(data);
+  if (view === "errors") {
+    const names = { script:"JS 로드 실패", style:"CSS 로드 실패", startup:"앱 시작 실패", timeout:"첫 화면 지연",
+      runtime:"스크립트 실행", render:"화면 렌더링", promise:"비동기 처리", session:"로그인 상태 조회", album:"도감 동기화" };
+    const counts = data.errorCounts.map(({kind,n}) => names[kind] + " " + number(n) + "건");
+    put("errorCounts", "최근 24시간 · " + (counts.join(" · ") || "0건"));
+    el("errorRows").replaceChildren(...data.errors.map(e => row(
+      kst(e.created_at) + ":" + String(new Date(e.created_at).getSeconds()).padStart(2,"0"),
+      names[e.kind], e.browser, e.build ?? "—", e.line ? e.line + " · " + e.column_no : "—",
+      e.retry ? "자동 재시도 후" : "첫 시도")));
+    el("noErrors").hidden = data.errors.length > 0;
+    return;
+  }
   if (view === "security") {
     const names = {grant:"관리자 지정", demote:"권한 회수", revoke:"세션 종료", password:"비밀번호 변경"};
     el("events").replaceChildren(...data.events.map(e => row(kst(e.created_at), e.actor, names[e.action], e.target)));
@@ -150,6 +162,9 @@ function draw(data) {
   drawReport(data);
 }
 function clearPrivate() {
+  el("errorRows").replaceChildren();
+  put("errorCounts", "");
+  el("noErrors").hidden = true;
   latest = null;
   for (const id of ["users","events","history","daily","hours","actor","dayDetail","hourDetail","peak","period","runtime","count","page","warning","waitTime","roomTime","sessions","mode","dates"]) put(id,"");
   for (const id of ["online","waiting","rooms","total","todayRooms","todayMessages","todayPeople","todaySignups","uptime","talking","tic","gomoku","balance"]) put(id,"–");
