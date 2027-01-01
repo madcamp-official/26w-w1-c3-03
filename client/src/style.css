@@ -224,7 +224,6 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
   .top h1 { font-size: 17px; }
   .chat-timer { grid-template-columns: 22px 48px; column-gap: 4px; padding-inline: 6px; }
   .top .exit { width: 66px; font-size: 14px; }
-  .gaming .top .exit { width: 74px; font-size: 13px; }
 }
 .top > div > span { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--muted); font-size: 12px; }
 .partner-title {
