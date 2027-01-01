@@ -78,7 +78,7 @@ export function App() {
       return;
     }
     if (game.winner === game.mine) track("wins");
-    else track(game.kind === "tic" && game.winner === 0 ? "draw" : "loss");
+    else track(game.winner ? "loss" : game.kind === "tic" ? "draw" : "tie");
   }, [chat.game, chat.startedAt, track]);
   function newPair() {
     const next = randomPair(pair);

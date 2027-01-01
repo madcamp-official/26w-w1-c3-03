@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { socket } from "./socket";
 import {
   MAX_MESSAGE_LENGTH,
+  newGames,
   type Again,
   type MatchInfo,
   type Game,
@@ -68,7 +69,7 @@ export function useChat() {
     retryTimer.current = window.setTimeout(() => {
       if (joiningRef.current && socket.connected) socket.disconnect();
     }, 5000);
-    socket.emit("join_queue", { ...preference.current, canRepeat: true });
+    socket.emit("join_queue", { ...preference.current, games: newGames, canRepeat: true });
   }
 
   function stopRetry() {

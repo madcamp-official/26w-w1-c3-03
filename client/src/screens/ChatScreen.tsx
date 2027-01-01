@@ -21,25 +21,26 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
   game: ReturnType<typeof useChat>["game"];
   timer: ReturnType<typeof useChat>["clock"]; partnerNickname: string; partnerTitle?: string; onExit: () => void; gaming: boolean;
 }) {
-  const board = game.phase === "play" && "board" in game ? game : undefined;
-  const balance = game.phase === "play" && game.kind === "balance" ? game : undefined;
-  const turnEnd = board?.turnEndsAt ?? balance?.turnEndsAt;
+  const timed = game.phase === "play" && "turnRemainingMs" in game ? game : undefined;
+  const board = timed && "board" in timed ? timed : undefined;
+  const turnEnd = timed?.turnEndsAt;
   const paused = !timer.runningSince && !turnEnd;
 
   const remaining = useSecondsLeft(paused ? undefined : turnEnd ?? timer.runningSince + timer.remainingMs, timer.remainingMs);
-  const limit = balance ? catalog.turnSeconds.balance : board && turnEnd ? catalog.turnSeconds[board.kind] : CHAT_SECONDS;
+  const limit = timed && turnEnd ? catalog.turnSeconds[timed.kind] : CHAT_SECONDS;
   const preparing = !!board && !!turnEnd && remaining > limit;
   const seconds = preparing ? remaining - limit : remaining;
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
     .map(value => String(value).padStart(2, "0")).join(":");
-  const phase = preparing ? "turn" : turnEnd ? (seconds <= 3 ? "urgent" : "turn")
+  const phase = preparing ? "turn" : turnEnd ? (seconds <= (limit > 60 ? 10 : 3) ? "urgent" : "turn")
     : paused ? "paused" : seconds === 0 ? "elapsed" : seconds <= 10 ? "urgent" : seconds <= 30 ? "soon" : "normal";
   const fraction = preparing ? 1 : Math.min(1, seconds / limit);
   const showThirty = seconds <= 30 && seconds > 27;
   const showTen = seconds <= 10 && seconds > 7;
   const alert = !turnEnd && !paused && (showThirty || showTen);
-  const label = balance && turnEnd ? "선택 시간" : preparing ? "시작까지" : turnEnd && board ? (board.turn === board.mine ? "내 차례" : "상대 차례")
+  const label = preparing ? "시작까지" : timed && turnEnd
+    ? (board ? (board.turn === board.mine ? "내 차례" : "상대 차례") : timed.kind === "balance" ? "선택 시간" : "제한 시간")
     : paused ? "일시정지" : seconds === 0 ? "대화 종료" : showThirty ? "30초 남음" : showTen ? "10초 남음" : "남은 시간";
   const gomokuWarning = board?.kind === "gomoku" && board.turn === board.mine &&
     !!turnEnd && !preparing && seconds > 0 && seconds <= 2;
@@ -58,7 +59,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
         <path d={paused ? "M13 12v8m6-8v8" : "M16 9v7l5 3"} strokeWidth="2.5" strokeLinecap="round" />
       </svg>
       <small role="status" className={alert ? "time-warning" : undefined}>{label}</small>
-      <strong role="timer" aria-label={turnEnd ? label + " 남은 시간" : "남은 시간"}>{turnEnd ? seconds + "초" : clock}</strong>
+      <strong role="timer" aria-label={turnEnd ? label + " 남은 시간" : "남은 시간"}>{board && turnEnd ? seconds + "초" : clock}</strong>
     </div>
     {!gaming && <button className="exit" onClick={onExit}>나가기</button>}
   </header>;
@@ -152,9 +153,9 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   const { messages, myNickname, partnerNickname, typing, changeTopic, send: onSend } = chat;
   const [intro, setIntro] = useState(!chat.againId);
   const [gaming, setGaming] = useState(false);
-  const { game, play } = chat;
-  const panelChat = useMemo(() => ({ game, play, myNickname, partnerNickname }),
-    [game, play, myNickname, partnerNickname]);
+  const { game, play, games } = chat;
+  const panelChat = useMemo(() => ({ game, play, myNickname, partnerNickname, games }),
+    [game, play, myNickname, partnerNickname, games]);
   const [expanded, expand] = useState(false);
   const [menu, setMenu] = useState<number>();
   const [results, setResults] = useState<{ game: Game; index: number; kind: keyof typeof names; label: string }[]>([]);
@@ -263,8 +264,9 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     if (game.phase !== "over") return;
     const label = game.kind === "wheel" ? game.items[game.index!]
       : game.kind === "balance" ? "일치율 " + score(game)
+      : !game.winner ? "무승부"
       : game.reason === "timeout" ? (game.winner === game.mine ? "시간승" : "시간패")
-      : !game.winner ? "무승부" : game.winner === game.mine ? "승리!" : "패배";
+      : game.winner === game.mine ? "승리!" : "패배";
     setResults(prev => prev.at(-1)?.game.revision === game.revision ? prev :
       [...prev, { game, kind: game.kind, index: messages.length, label }]);
   }, [game, messages.length]);
@@ -417,7 +419,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       <AchievementScreen chat album={album} home={() => achievements.current?.close()} />
     </dialog>}
     {(gaming || game.phase === "play") &&
-      <GamePanel key={game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={panelChat} close={closePanel} startMenu={menu === game.revision} />}
+      <GamePanel key={"match" in game ? "match" + game.match : game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={panelChat} close={closePanel} startMenu={menu === game.revision} />}
     {notice && (!gaming || expanded) && <small className="invite-feedback" role="status">{notice}</small>}
     {gaming && <>
       <button type="button" className="chat-handle"

@@ -7,6 +7,9 @@ import { withAuth } from "../server/auth.mjs";
 import { assignClientIdentity } from "../server/identity.mjs";
 import { createChatStore } from "../server/db/store.mjs";
 import { createGameSession } from "../server/gameSession.mjs";
+import { sharedGames } from "../server/game.mjs";
+import { toJamo } from "../server/games/jamo.mjs";
+import { words } from "../server/games/words.mjs";
 
 import catalog from "../server/catalog.json" with { type: "json" };
 import { createConversation, names } from "../server/conversation.mjs";
@@ -15,6 +18,7 @@ import { createChatClock } from "../server/chatClock.mjs";
 const PORT = Number(process.env.PORT) || 3000;
 const MATCH_DELAY = 1000;
 const REPLY_DELAY = 800;
+const GUESS_DELAY = 5000;
 const MAX_MESSAGE_LENGTH = 500;
 
 const store = createChatStore({ databasePath: process.env.DB_PATH });
@@ -74,13 +78,15 @@ io.on("connection", (socket) => {
         reset();
         socket.emit("room_expired", clock.expiresAt);
       });
-      game = createGameSession(clock, (view, ms) => socket.emit("game_state", view(0), ms));
+      const games = sharedGames(preference?.games);
+      game = createGameSession(clock, (view, ms) => socket.emit("game_state", view(0), ms), games);
       socket.data.game = game;
       socket.emit("matched", {
         startedAt,
         topicOffset: conversation.topicOffset,
         myNickname: mine,
         partnerNickname: names[matchIndex++ % names.length],
+        ...(games.length > 0 && { games }),
       });
     }, MATCH_DELAY);
   });
@@ -95,9 +101,21 @@ io.on("connection", (socket) => {
     return true;
   }
 
+  // 가짜 상대는 한 판이 끝날 때까지 아무 답이나 낸다.
+  function keepGuessing(match) {
+    later(() => {
+      const view = game.view(1);
+      if (view.phase !== "play" || view.match !== match) return;
+      const text = view.kind === "word" ? toJamo(words[Math.floor(Math.random() * words.length)])
+        : [..."123456789"].sort(() => Math.random() - .5).slice(0, 3).join("");
+      play(1, { revision: view.revision, action: "guess", text });
+      keepGuessing(match);
+    }, GUESS_DELAY);
+  }
+
   socket.on("game_action", request => {
     if (!play(0, request)) return;
-    const { kind, phase, turn, revision, board, myPick } = game.view(1);
+    const { kind, phase, turn, revision, board, myPick, match } = game.view(1);
     if (kind === "wheel" && phase === "play") {
       later(() => play(1, { revision, action: "submitMenus", items: ["돈가스", "김밥", "초밥"] }), REPLY_DELAY);
       return;
@@ -108,10 +126,13 @@ io.on("connection", (socket) => {
       }, REPLY_DELAY);
       return;
     }
+    if (match !== undefined && phase === "play") return;
     if (phase !== "invite" && !(phase === "play" && turn === 2)) return;
     later(() => {
       const at = board?.findIndex(cell => !cell);
       play(1, { revision, action: phase === "invite" ? "accept" : "move", at });
+      const started = game.view(1).match;
+      if (phase === "invite" && started !== undefined) keepGuessing(started);
     }, REPLY_DELAY);
   });
 

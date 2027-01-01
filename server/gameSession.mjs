@@ -5,8 +5,9 @@ const INVITE_PAUSE = 10000;
 const AUTO_NEXT = 3000;
 
 // 실서버와 모의 서버에서 같은 시간 규칙을 사용한다. 타이머는 방을 닫을 때 해제한다.
-export function createGameSession(clock, emit) {
-  const game = createGame();
+// games는 두 사람의 화면이 모두 지원하는 새 게임 목록이다.
+export function createGameSession(clock, emit, games) {
+  const game = createGame(games);
   let timer;
   let inviteUntil = 0;
   let advanceAt = 0;
@@ -82,30 +83,29 @@ export function createGameSession(clock, emit) {
     }
     // Only the server timer can advance a revealed round.
     if (request?.action === "next") return false;
-    if (!game.update(player, request)) return false;
-    // 첫 답변은 상대에게 알리되 두 사람의 공통 마감 시각을 바꾸지 않는다.
-    if (request.action === "pick" && game.view(player).partnerPick === null) {
-      publish(now);
-      return true;
-    }
+    if (!game.update(player, request, now)) return false;
     clearTimeout(timer);
     if (inviteUntil && now >= inviteUntil) clock.sync(false, inviteUntil);
     inviteUntil = 0;
     advanceAt = 0;
     const state = game.view(player);
-    turnUntil = 0;
+    const revealed = state.phase === "play" && state.kind === "balance" && state.partnerPick !== null;
+    // 버전이 그대로면(오답 추측, 텔레파시의 첫 답변) 제한 시간을 새로 시작하지 않고 이어 간다.
+    const sameTurn = turnUntil && !revealed && state.revision === request.revision;
+    if (!sameTurn) turnUntil = 0;
     if (request.action === "spin") {
       timer = setTimeout(() => {
-        if (game.finishSpin()) publish(Date.now());
+        if (game.timeout()) publish(Date.now());
       }, 3400);
-    } else if (state.phase === "play" && state.board) {
+    } else if (revealed) {
+      startReview(state.revision);
+    } else if (sameTurn) {
+      timer = setTimeout(expireTurn, turnUntil - now);
+    } else if (state.phase === "play" && catalog.turnSeconds[state.kind]) {
       startTurn(state.kind, request.action === "accept");
     } else if (state.phase === "invite") {
       inviteUntil = now + INVITE_PAUSE;
       timer = setTimeout(resumeInvite, INVITE_PAUSE);
-    } else if (state.phase === "play" && state.kind === "balance") {
-      if (state.partnerPick === null) startTurn("balance");
-      else startReview(state.revision);
     }
     publish(now);
     return true;

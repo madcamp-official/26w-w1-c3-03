@@ -1,6 +1,6 @@
 .menu-picker { display: flex; flex-direction: column; width: 100%; min-height: 135px; }
 .menu-entry, .menu-count { display:flex; gap: 6px; align-items:center; justify-content:space-between; }
-.menu-entry input { flex:1; min-width:0; border-radius: 24px; background:white; color:var(--ink); border:1.5px solid; padding: 8px 14px; font-size:16px; }
+.menu-entry input { flex:1; min-width:0; border-radius: 24px; background:white; color:var(--ink); border:1.5px solid; padding: 8px 14px; font: 500 16px var(--text); }
 .menu-entry button { background:var(--green); border:1.5px solid; padding:0 18px; height:40px; }
 .menu-count { padding-inline: 6px; font-size:13px; color:var(--muted); }
 .menu-count button { min-height:34px; font-size:13px; text-decoration: underline; }

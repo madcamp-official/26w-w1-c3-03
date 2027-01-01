@@ -21,6 +21,7 @@ export function registerQueueHandlers(socket, context) {
 
     socket.data.cat = preference?.cat;
     socket.data.title = publicTitle(preference?.title);
+    socket.data.games = preference?.games;
     socket.data.queuedAt = Date.now();
     state.waitingQueue.add(socket.id);
     user.status = USER_STATUS.WAITING;
