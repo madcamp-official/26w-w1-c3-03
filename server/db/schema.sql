@@ -6,6 +6,10 @@ CREATE TABLE IF NOT EXISTS accounts (
   password_hash BLOB NOT NULL
 ) STRICT;
 
+CREATE TABLE IF NOT EXISTS administrators (
+  username TEXT PRIMARY KEY COLLATE NOCASE REFERENCES accounts(username) ON DELETE CASCADE
+) STRICT;
+
 CREATE TABLE IF NOT EXISTS sessions (
   token_hash TEXT PRIMARY KEY,
   username TEXT NOT NULL REFERENCES accounts(username) ON DELETE CASCADE,

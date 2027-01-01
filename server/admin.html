@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>관리자 · 몰입 냥이</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#fafaf3;color:#24291f;font:15px/1.5 system-ui,"Malgun Gothic",sans-serif;letter-spacing:-.35px}
+main{max-width:990px;margin:auto;padding:22px clamp(16px,4vw,38px) 48px}
+header,.row,nav,.brand{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{border-bottom:1px solid #dedfd4;padding-bottom:18px}
+.brand{font-size:23px;letter-spacing:-1px;font-weight:900;gap:8px}
+img{width:44px;height:35px}
+a,button,input{font:inherit;color:inherit;background:white;border:1px solid #d9dccf;border-radius:12px;padding:10px 15px;text-decoration:none;font-size:14px}
+button,a{cursor:pointer;font-weight:650}
+button:disabled{opacity:.45;cursor:default}
+button:enabled:hover,a:hover{background:#e7f5c4}
+h1,h2,p{margin:0}
+h1{font-size:clamp(25px,4vw,34px);letter-spacing:-1.5px}
+h2{font-size:21px}
+p,nav,small{font-size:13px;color:#5d6653}
+.intro{margin:32px 0 19px;flex-wrap:wrap}
+#status{margin-top:4px}
+#status::before{content:"";display:inline-block;width:8px;height:8px;background:#939989;border-radius:50%;margin-right:7px}
+#status.live::before{background:#4b902a}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px}
+article,section{border:1px solid #e1e4d7;background:white;border-radius:20px;padding:22px}
+article{font-weight:650;font-size:14px}
+article:first-child{background:#deefac;border-color:#cfdf9c}
+article b{display:inline-block;margin:12px 5px 0 0;font-size:36px;line-height:1.15;font-variant-numeric:tabular-nums;letter-spacing:-1.5px}
+section{margin-top:25px}
+section .row{flex-wrap:wrap;margin-bottom:18px}
+input{min-width:0;width:235px;max-width:100%;background:#fafbf6}
+table{width:100%;border-collapse:collapse;text-align:left;table-layout:fixed}
+th,td{padding:13px 15px;border-bottom:1px solid #eceee5}
+th{background:#f5f6ee;color:#58604f;font-size:13px}
+th:last-child{width:105px}
+td:first-child{overflow-wrap:anywhere;font-weight:600}
+td span{font-size:13px;background:#f2f3ed;border-radius:20px;padding:4px 10px}
+td .admin{background:#deefac;color:#35461d}
+nav{margin-top:20px}
+#empty{text-align:center;padding:30px 0}
+@media(max-width:650px){
+.cards{grid-template-columns:1fr 1fr;gap:9px}
+article,section{padding:16px}
+article b{font-size:31px}
+input{width:100%}
+.intro{margin-top:22px}
+th,td{padding:12px 8px}
+th:last-child{width:82px}
+}
+</style>
+</head>
+<body>
+<main>
+<header><div class="brand"><img src="/cats/avatar.svg" alt="">flow cat</div><a href="/">홈으로 돌아가기</a></header>
+<div class="row intro">
+  <div><h1>서비스 현황</h1><p id="status" role="status">현황을 불러오는 중…</p></div>
+  <button id="refresh">↻ 새로고침</button>
+</div>
+<div class="cards">
+  <article>현재 접속자<br><b id="online">–</b>명</article>
+  <article>매칭 대기자<br><b id="waiting">–</b>명</article>
+  <article>진행 중인 채팅방<br><b id="rooms">–</b>개</article>
+  <article>전체 회원<br><b id="total">–</b>명</article>
+</div>
+<p>접속자는 비회원도 포함하며 같은 브라우저의 여러 탭은 한 명으로 계산합니다. 관리자 페이지 자체는 제외합니다.</p>
+<section>
+  <div class="row"><h2>회원 목록 <small id="count"></small></h2>
+    <input type="search" id="query" maxlength="20" aria-label="아이디 검색" placeholder="아이디 검색" autocomplete="off">
+  </div>
+  <table aria-label="회원 목록"><thead><tr><th>아이디</th><th>권한</th></tr></thead><tbody id="members"></tbody></table>
+  <p id="empty" hidden>검색 결과가 없습니다.</p>
+  <nav aria-label="회원 목록 페이지"><button id="prev" disabled>이전</button><span id="page"></span><button id="next" disabled>다음</button></nav>
+</section>
+</main>
+<script>
+const el = id => document.getElementById(id);
+const metrics = ["online","waiting","rooms","total"];
+let page = 1, timer, request;
+function clearData() {
+  el("members").replaceChildren();
+  for (const id of metrics) el(id).textContent = "–";
+  el("page").textContent = el("count").textContent = "";
+  el("prev").disabled = el("next").disabled = true;
+  el("empty").hidden = true;
+  el("status").className = "";
+}
+async function load() {
+  clearTimeout(timer);
+  request?.abort();
+  const current = request = new AbortController();
+  const params = new URLSearchParams({page, q: el("query").value.trim()});
+  try {
+    const response = await fetch("/api/auth/admin/stats?" + params, {signal:current.signal, cache:"no-store"});
+    if (response.status === 401 || response.status === 403) {
+      clearData();
+      location.replace("/");
+      return;
+    }
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (current !== request) return;
+    for (const id of metrics) el(id).textContent = data[id].toLocaleString();
+    el("members").replaceChildren(...data.members.map(member => {
+      const row = document.createElement("tr");
+      row.insertCell().textContent = member.username;
+      const role = document.createElement("span");
+      role.textContent = member.admin ? "관리자" : "회원";
+      if (member.admin) role.className = "admin";
+      row.insertCell().append(role);
+      return row;
+    }));
+    page = data.page;
+    el("count").textContent = data.count.toLocaleString() + "명";
+    el("page").textContent = page + " / " + data.pages;
+    el("prev").disabled = page <= 1;
+    el("next").disabled = page >= data.pages;
+    el("empty").hidden = data.count > 0;
+    el("status").className = "live";
+    el("status").textContent = new Date().toLocaleTimeString("ko-KR") + " 기준 · 5초마다 갱신";
+  } catch {
+    if (current.signal.aborted) return;
+    clearData();
+    el("status").textContent = "조회 실패 · 5초 후 다시 시도합니다.";
+  }
+  timer = setTimeout(load, 5000);
+}
+el("prev").onclick = () => { page--; load(); };
+el("next").onclick = () => { page++; load(); };
+el("refresh").onclick = load;
+el("query").oninput = () => {
+  request?.abort();
+  clearTimeout(timer);
+  page = 1;
+  timer = setTimeout(load, 250);
+};
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) return load();
+  clearTimeout(timer);
+  request?.abort();
+  clearData();
+});
+load();
+</script>
+</body>
+</html>

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import { serveAdmin } from "./admin.mjs";
 
 const derive = promisify(scrypt);
 const hash = token => createHash("sha256").update(token).digest("hex");
@@ -20,7 +21,7 @@ async function readCredentials(req) {
   }
 }
 
-export function withAuth(db, fallback) {
+export function withAuth(db, fallback, getActivity) {
   const attempts = new Map();
   let resetAt = 0;
   let active = 0;
@@ -34,8 +35,9 @@ export function withAuth(db, fallback) {
       res.end(JSON.stringify(body));
     }
     const fail = (status, error) => send(status, { error });
-    if (!["signup", "login", "me", "logout"].includes(action)) return fail(404, "잘못된 경로예요.");
-    if (req.method !== (action === "me" ? "GET" : "POST")) return fail(405, "잘못된 요청 방식이에요.");
+    const admin = action === "admin" || action === "admin/stats";
+    if (!admin && !["signup", "login", "me", "logout"].includes(action)) return fail(404, "잘못된 경로예요.");
+    if (req.method !== (admin || action === "me" ? "GET" : "POST")) return fail(405, "잘못된 요청 방식이에요.");
     if (req.method === "POST" && !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) {
       return fail(415, "JSON 요청이 필요해요.");
     }
@@ -48,10 +50,16 @@ export function withAuth(db, fallback) {
 
     try {
       if (!db) throw new Error("Database unavailable");
-      if (action === "me") {
-        const session = token && db.prepare("SELECT username FROM sessions WHERE token_hash = ? AND expires_at > ?")
+      if (action === "me" || admin) {
+        const session = token && db.prepare(`
+          SELECT s.username, a.username IS NOT NULL AS is_admin
+          FROM sessions s LEFT JOIN administrators a ON a.username = s.username
+          WHERE s.token_hash = ? AND s.expires_at > ?`)
           .get(hash(token), Date.now());
-        return send(200, { username: session?.username ?? null });
+        if (!admin) return send(200, { username: session?.username ?? null, ...(session?.is_admin && { isAdmin: true }) });
+        if (!session) return fail(401, "로그인이 필요해요.");
+        if (!session.is_admin) return fail(403, "관리자만 접근할 수 있어요.");
+        return serveAdmin({ db, req, res, action, send, getActivity });
       }
       if (action === "logout") {
         if (token) db.prepare("DELETE FROM sessions WHERE token_hash = ?").run(hash(token));

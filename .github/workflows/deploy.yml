@@ -47,6 +47,7 @@ jobs:
       - name: EC2에 배포
         env:
           EC2_HOST: ${{ secrets.EC2_HOST }}
+          ADMIN_INIT: ${{ secrets.FLOW_ADMIN_INIT_92D8CE }}
           EC2_USER: ${{ secrets.EC2_USER }}
           EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
           EC2_KNOWN_HOSTS: ${{ secrets.EC2_KNOWN_HOSTS }}
@@ -159,3 +160,39 @@ jobs:
 
           main "$@" < /dev/null
           REMOTE
+          # 이번 배포에서만 기존 계정을 변경하지 않고 관리자 계정을 생성한다.
+          if [ -n "$ADMIN_INIT" ]; then
+            setup=$(cat <<'SETUP'
+          set -euo pipefail
+          cd "$1"
+          if [ -s "$HOME/.nvm/nvm.sh" ]; then
+            set +eu
+            . "$HOME/.nvm/nvm.sh"
+            set -eu
+          fi
+          node --input-type=module -e '
+            import {readFileSync, existsSync} from "node:fs";
+            import {DatabaseSync} from "node:sqlite";
+            import {DEFAULT_DB_PATH} from "./server/db/store.mjs";
+            const path = process.env.DB_PATH ?? DEFAULT_DB_PATH;
+            if (!existsSync(path)) throw Error("No deployment database");
+            const record = readFileSync(0,"utf8").trim();
+            if (!/^[0-9a-f]{96}$/.test(record)) throw Error("Invalid provisioning input");
+            const salt = Buffer.from(record.slice(0,32),"hex");
+            const key = Buffer.from(record.slice(32),"hex");
+            const db = new DatabaseSync(path);
+            try {
+              db.exec("PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; BEGIN IMMEDIATE");
+              const created = db.prepare("INSERT INTO accounts(username,salt,password_hash) VALUES(?,?,?) ON CONFLICT(username) DO NOTHING").run("admin",salt,key);
+              if (created.changes) db.prepare("INSERT INTO administrators(username) VALUES(?)").run("admin");
+              const confirmed = db.prepare("SELECT 1 FROM accounts JOIN administrators USING(username) WHERE username=? AND salt=? AND password_hash=?").get("admin",salt,key);
+              if (!confirmed) throw Error("Existing account preserved, no privileges changed");
+              db.exec("COMMIT");
+              console.log("Admin account verified");
+            } finally { db.close(); }
+          '
+          SETUP
+            )
+            remote=$(printf '%q ' bash -c "$setup" -- "$APP_DIR")
+            printf '%s\n' "$ADMIN_INIT" | ssh "${options[@]}" "$EC2_USER@$EC2_HOST" "$remote"
+          fi

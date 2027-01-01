@@ -175,8 +175,14 @@ export function useChat() {
     socket.on("new_message", onNewMessage);
     socket.on("room_expired", onExpired);
     socket.on("partner_left", onPartnerLeft);
+    // 홈 방문자도 접속 통계에 포함한다. 대기열 재시도와 별개로 유휴 연결만 복구한다.
+    socket.connect();
+    const presence = window.setInterval(() => {
+      if (!socket.connected && !joiningRef.current && statusRef.current !== "waiting") socket.connect();
+    }, 15000);
 
     return () => {
+      window.clearInterval(presence);
       stopRetry();
       window.clearTimeout(timeout);
       socket.off("game_state", onGame);

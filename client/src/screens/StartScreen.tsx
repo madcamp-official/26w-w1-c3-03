@@ -24,6 +24,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   const [screen, setScreen] = useState<"home" | "album" | "account" | "lunch">("home");
   const [dismissed, setDismissed] = useState(false);
   const [username, setUsername] = useState<string | null>(null);
+  const [isAdmin, setAdmin] = useState(false);
   const [accountError, setAccountError] = useState("");
   useEffect(() => {
     if (screen !== "home") return;
@@ -32,6 +33,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       .then(response => response.json())
       .then(data => {
         setUsername(data.username ?? null);
+        setAdmin(data.isAdmin === true);
         setAccountError(data.error ?? "");
       })
       .catch(() => {
@@ -47,6 +49,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       });
       if (!response.ok) throw new Error();
       setUsername(null);
+      setAdmin(false);
       setAccountError("");
     } catch {
       setAccountError("로그아웃하지 못했어요. 다시 시도해 주세요.");
@@ -84,7 +87,9 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <button className="primary" onClick={onStart} disabled={joining}>
       {joining ? <>연결 중<InlineDots /></> : "랜덤으로 연결하기　→"}
     </button>
-    <small role="status">{notice || accountError || (username ? `${username}님 · 대화는 서버에 저장돼요.` : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
+    <small role="status">{notice || accountError || (isAdmin
+      ? <a style={{ color: "inherit", fontWeight: 700 }} href="/api/auth/admin">{username}님 · 관리자 페이지 →</a>
+      : username ? `${username}님 · 대화는 서버에 저장돼요.` : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
   </main>;
 }
 

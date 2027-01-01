@@ -4,6 +4,7 @@
 import { Server } from "socket.io";
 import { createServer } from "node:http";
 import { withAuth } from "../server/auth.mjs";
+import { assignClientIdentity } from "../server/identity.mjs";
 import { createChatStore } from "../server/db/store.mjs";
 import { createGame } from "../server/game.mjs";
 
@@ -16,9 +17,17 @@ const REPLY_DELAY = 800;
 const MAX_MESSAGE_LENGTH = 500;
 
 const store = createChatStore({ databasePath: process.env.DB_PATH });
-const http = createServer(withAuth(store.database, (_, res) => res.writeHead(404).end()));
+const http = createServer(withAuth(store.database, (_, res) => res.writeHead(404).end(), () => {
+  const sockets = Array.from(io.sockets.sockets.values());
+  return {
+    online: new Set(sockets.map(s => s.data.clientIdHash)).size,
+    waiting: sockets.filter(s => s.data.status === "waiting").length,
+    rooms: sockets.filter(s => s.data.status === "chatting").length,
+  };
+}));
 http.on("close", () => store.close());
 const io = new Server(http);
+io.use(assignClientIdentity);
 http.listen(PORT);
 
 io.on("connection", (socket) => {
@@ -36,15 +45,15 @@ io.on("connection", (socket) => {
     clock?.stop();
     timers.forEach(clearTimeout);
     timers = [];
-    state = "idle";
+    state = socket.data.status = "idle";
   };
 
   socket.on("join_queue", preference => {
     if (state !== "idle") return;
-    state = "waiting";
+    state = socket.data.status = "waiting";
     socket.emit("waiting");
     later(() => {
-      state = "chatting";
+      state = socket.data.status = "chatting";
       conversation = createConversation();
       game = createGame();
       const mine = names[preference?.cat] ?? names[0];

@@ -59,7 +59,7 @@ export function AccountScreen({ home }: { home: () => void }) {
       <label htmlFor="username">아이디</label>
       <input id="username" name="username" type="text" autoComplete="username" autoCapitalize="none"
         spellCheck={false} required pattern="[A-Za-z0-9_]{4,20}" maxLength={20} readOnly={pending}
-        title="영문, 숫자, 밑줄(_) 4~20자" placeholder="영문, 숫자, 밑줄(_) 4~20자" />
+        title="영문, 숫자, 밑줄(_) 4~20자" placeholder="아이디 예시: flowcat_01" />
       <label htmlFor="password">비밀번호</label>
       <div className="password-field">
         <input id="password" autoComplete={signup ? "new-password" : "current-password"} type={visible ? "text" : "password"} required
@@ -73,7 +73,7 @@ export function AccountScreen({ home }: { home: () => void }) {
         <input id="confirm" autoComplete="new-password" readOnly={pending} type={visible ? "text" : "password"} required placeholder="한 번 더 입력해 주세요" />
       </>}
       <p role="status" className={signup && notice ? "account-notice" : ""}>
-        {notice || "아이디는 대소문자를 구분하지 않아요."}
+        {notice || (signup ? "아이디는 영문, 숫자, 밑줄(_) 4~20자로 입력해 주세요." : "아이디는 대소문자를 구분하지 않아요.")}
       </p>
     </form>
     <button className="primary" disabled={pending} type="submit" form="account-form">{pending ? "처리 중…" : title}</button>

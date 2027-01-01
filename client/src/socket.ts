@@ -2,7 +2,7 @@ import { io, type Socket } from "socket.io-client";
 import { getClientId } from "./clientId";
 import type { ClientToServerEvents, ServerToClientEvents } from "./types";
 
-// useChat에서 매칭 요청이 유효할 때만 재시도한다.
+// useChat에서 매칭 대기와 유휴 연결의 재시도 간격을 따로 관리한다.
 export const socket: Socket<ServerToClientEvents, ClientToServerEvents> = io({
   autoConnect: false,
   reconnection: false,
