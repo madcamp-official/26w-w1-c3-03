@@ -79,6 +79,7 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
   const gameNotice = !gaming && chat.game.phase !== "idle";
   const [introTaps, setIntroTaps] = useState(0);
   const [text, setText] = useState("");
+  const [sendingGreeting, setSendingGreeting] = useState(false);
   const [direct, setDirect] = useState(false);
   const [unread, setUnread] = useState(false);
   const follow = useRef(true);
@@ -224,8 +225,11 @@ export function ChatScreen({ chat, onLeave }: { chat: ReturnType<typeof useChat>
         <button className="plain" onClick={() => setDirect(false)}>추천 인사 다시 보기</button>
       </> : <>
       <h2 className="pen">첫마디가 어렵다면</h2>
-      <p>인사를 고르거나 직접 써 보세요.</p>
-      {greetings.map(s => <button key={s} onClick={() => { draft(s); input.current?.focus(); }}>{s}</button>)}
+      <p>인사를 누르면 바로 전송돼요.</p>
+      {greetings.map(s => <button key={s} type="button" disabled={sendingGreeting} onClick={() => {
+        setSendingGreeting(true);
+        onSend(s);
+      }}>{s}</button>)}
       <button className="plain" onClick={() => { setDirect(true); input.current?.focus(); }}>직접 쓰기</button>
       </>}
     </section> : <div className="log" ref={log} role="log" aria-label="대화 내역"
