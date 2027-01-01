@@ -72,12 +72,14 @@ export function AchievementButton({ album, open, disabled, chat = false }: {
   album: Album; open: () => void; disabled?: boolean; chat?: boolean;
 }) {
   const { counts, equipped } = album.achievements;
-  const earned = earnedCount(counts);
+  const earned = earnedCount(counts) + album.achievements.options.filter(item => item.id in secrets && item.earned).length;
+  const max = total + Object.keys(secrets).length;
   return <button type="button" className={chat ? "chat-achievements" : "achieve-open"}
     disabled={disabled} onClick={open} aria-haspopup={chat ? "dialog" : undefined}>
     <Trophy />
-    <span>{chat ? "내 업적" : "업적"} <b>{earned}/{total}</b></span>
-    {equipped && <small>{titles[equipped]}</small>}
+    <span>내 업적 <b>{earned}/{max}</b></span>
+    {!chat && <span className="achievement-meter" aria-hidden="true"><i style={{width: earned / max * 100 + "%"}} /></span>}
+    {chat && equipped && <small>{titles[equipped]}</small>}
     {chat && <span aria-hidden="true">›</span>}
   </button>;
 }
@@ -88,20 +90,25 @@ export function AchievementScreen({ album, home, chat = false }: { album: Album;
   const [tab, setTab] = useState<typeof tabs[number]>("기본");
   const touched = useRef(new Set<Goal>());
   const hidden = tab === "히든";
-  const items = tab === "기본" ? [] : hidden ? options.filter(item => item.id in secrets)
-    : [...options].sort((a, b) => Number(b.earned) - Number(a.earned));
+  const discoveries = options.filter(item => item.id in secrets);
+  const items = tab === "기본" ? [] : [...(hidden ? discoveries : options)].sort((a, b) => Number(b.earned) - Number(a.earned));
   const earned = earnedCount(counts);
-  const score = tab === "기본" ? earned : items.filter(item => item.earned).length;
-  const max = tab === "기본" ? total : items.length;
+  const scores = {
+    기본: [earned, total],
+    히든: [discoveries.filter(item => item.earned).length, discoveries.length],
+    칭호: [options.filter(item => item.earned).length, options.length],
+  };
   const Page = chat ? "section" : "main";
   return <Page className="page achievements">
     <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : "홈으로"}</button>
       {chat ? <span>대화 시간은 계속 흘러요</span> : <b>flow cat</b>}</header>
     <div className="achievement-heading"><h1>나의 업적</h1>
-      <strong aria-label={tab + " " + max + "개 중 " + score + "개 획득"}>★　{score} / {max}</strong>
+      <strong>★ 업적 {earned + scores.히든[0]} / {total + discoveries.length}</strong>
     </div>
     <div className="honor-tabs" role="group" aria-label="업적 종류">
-      {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>{name}</button>)}
+      {tabs.map(name => <button key={name} aria-pressed={tab === name} onClick={() => setTab(name)}>
+        {name} <b>{scores[name].join("/")}</b>
+      </button>)}
     </div>
     {tab === "기본" ? <ul>{ids.map(id => {
       const { title, detail, levels, unit } = goals[id];
@@ -133,8 +140,9 @@ export function AchievementScreen({ album, home, chat = false }: { album: Album;
     })}</ul> : <section key={tab} className="honor-panel" aria-label={tab}>
       {hidden ? <p>힌트를 따라 발견하면 같은 이름의 칭호를 얻어요.</p> :
         <div className="title-preview">
-          <strong>{equipped ? titles[equipped] : "칭호 미장착"}</strong>
-          <p>장착하면 다음 채팅 상대에게 보여요.</p>
+          <strong>{album.username ? "@" + album.username : "게스트"}</strong>
+          <span>{equipped ? "★ " + titles[equipped] : "칭호 미장착"}</span>
+          <p>칭호를 바꾸면 채팅 상대에게 바로 보여요.</p>
           {equipped && <button onClick={() => equip(null)}>해제</button>}
         </div>}
       <div className="honor-list">

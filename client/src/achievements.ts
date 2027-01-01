@@ -27,10 +27,19 @@ type Track = (event: Event, menu?: string) => void;
 function titleList(counts: Counts & { chats: number }, complete: boolean) {
   const regular = [
     ["first", "첫 대화 나누기", counts.chats >= 1],
+    ["social", "대화 5번 나누기", counts.chats >= 5],
     ["talk", "대화 10번 나누기", counts.chats >= 10],
+    ["radio", "대화 20번 나누기", counts.chats >= 20],
+    ["paw", "고양이 10번 누르기", counts.clicks >= 10],
     ["cat", "고양이 100번 누르기", counts.clicks >= 100],
+    ["purr", "고양이 300번 누르기", counts.clicks >= 300],
+    ["rookie", "오목이나 틱택토에서 첫 승리", counts.wins >= 1],
     ["master", "오목·틱택토 합계 10승", counts.wins >= 10],
+    ["champ", "오목·틱택토 합계 30승", counts.wins >= 30],
+    ["taster", "룰렛 10번 돌리기", counts.spins >= 10],
     ["chef", "룰렛 30번 돌리기", counts.spins >= 30],
+    ["allround", "기본 업적 12단계 모두 달성", (Object.keys(goals) as Goal[]).every(id =>
+      counts[id] >= Math.max(...goals[id].levels))],
     ["collector", "고양이 도감 완성하기", complete],
   ] as const;
   return [

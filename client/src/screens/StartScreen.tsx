@@ -1,3 +1,4 @@
+import titles from "../../../server/titles.json";
 import { useScreenBack } from "../useScreenBack";
 import { preloadLunch } from "../preload";
 import { LunchScreen } from "./LunchScreen";
@@ -68,7 +69,11 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   if (screen === "album") return <AlbumScreen album={album} home={() => setScreen("home")}
     start={() => { setScreen("home"); onStart(); }} />;
   return <main className="page home">
-    <header className="mast"><b>flow cat</b>
+    <header className="mast">
+      <div className="home-identity">
+        <b title={username || undefined}>{username ? "@" + username : "게스트"}</b>
+        {album.achievements.equipped && <span>★ {titles[album.achievements.equipped]}</span>}
+      </div>
       <button className="account-open" disabled={joining || busy} aria-haspopup={username ? "dialog" : undefined} onClick={openAccount}>{username ? "로그아웃" : "로그인"}</button>
       <AlbumButton album={album} disabled={joining || busy} open={() => setScreen("album")} />
     </header>
@@ -88,7 +93,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     </button>
     <small role="status">{notice || accountError || (isAdmin
       ? <a style={{ color: "inherit", fontWeight: 700 }} href="/api/auth/admin">{username}님 · 관리자 페이지 →</a>
-      : username ? `${username}님 · 대화는 서버에 저장돼요.` : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
+      : username ? "대화는 서버에 저장돼요." : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
     <dialog ref={logoutDialog} aria-labelledby="logout-title" aria-describedby="logout-description"
       onCancel={event => { if (loggingOut) event.preventDefault(); }}
       onClose={() => setConfirmingLogout(false)}>
