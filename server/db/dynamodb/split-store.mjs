@@ -8,7 +8,7 @@ import { createSplitAlbum } from "./split-album.mjs";
 import { createSplitBoard } from "./split-board.mjs";
 import { createSplitDaily } from "./split-daily.mjs";
 import { createSplitRooms } from "./split-rooms.mjs";
-import { splitDevelopmentTables, validateSplitTable } from "./sqlite-table-schema.mjs";
+import { splitDevelopmentTables, splitMigrationMarker, splitProductionTables, validateSplitTable } from "./sqlite-table-schema.mjs";
 import { parallel } from "./model.mjs";
 
 export async function createSplitStore({
@@ -16,10 +16,10 @@ export async function createSplitStore({
   environment = process.env.DYNAMODB_SPLIT_ENV ?? "dev",
   rawClient, client, logger = console, onFailure = () => {},
 } = {}) {
-  if (region !== "ap-southeast-2" || environment !== "dev") {
-    throw new Error("Split DynamoDB storage currently supports only ap-southeast-2 development tables");
+  const tables = { dev: splitDevelopmentTables, prod: splitProductionTables }[environment];
+  if (region !== "ap-southeast-2" || !tables) {
+    throw new Error("Split DynamoDB storage requires ap-southeast-2 and DYNAMODB_SPLIT_ENV dev or prod");
   }
-  const tables = splitDevelopmentTables;
   const raw = rawClient ?? new DynamoDBClient({ region, maxAttempts: 3,
     requestHandler: { connectionTimeout: 3000, requestTimeout: 10000, throwOnRequestTimeout: true },
   });
@@ -34,12 +34,18 @@ export async function createSplitStore({
   };
   try {
     const failures = await parallel(Object.keys(tables), async name => {
-      try { await validateSplitTable(raw, name); }
+      try { await validateSplitTable(raw, name, tables); }
       catch (error) { return error; }
     });
     const bad = failures.find(Boolean);
     if (bad) throw bad;
-    if (!await probe()) throw new Error("Unable to read the split DynamoDB development tables");
+    if (!await probe()) throw new Error("Unable to read the split DynamoDB tables");
+    if (environment === "prod") {
+      const { Item } = await storage.send(new GetCommand({ TableName: tables.rooms, Key: { ...splitMigrationMarker }, ConsistentRead: true }));
+      if (Item?.status !== "COMPLETE" || Item.source !== "flowcat-chat-prod") {
+        throw new Error("Split DynamoDB production migration is not complete");
+      }
+    }
   } catch (error) {
     raw.destroy();
     throw error;

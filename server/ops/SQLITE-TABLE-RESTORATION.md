@@ -67,7 +67,7 @@ node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-prod --refere
 
 ## 개발 환경 이전과 검증
 
-5단계 CLI의 쓰기 범위는 `flowcat-chat-dev`에서 개발용 분리 테이블로 한정된다. 테스트는 기존 데이터를 건드리지 않도록 임시 키 공간을 사용하며 종료 시 해당 키를 정리한다.
+대상은 원본에 따라 정해진다. `flowcat-chat-dev`는 개발용, `flowcat-chat-prod`는 운영용 분리 테이블에만 쓴다. 테스트는 기존 데이터를 건드리지 않도록 임시 키 공간을 사용하며 종료 시 해당 키를 정리한다.
 
 ```powershell
 $env:SPLIT_MIGRATION_INTEGRATION = "1"

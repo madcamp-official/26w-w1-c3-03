@@ -9,11 +9,12 @@ import { secretIds } from "../../achievements.mjs";
 import { boardEmojis, boardGroups, boardReactionLimit } from "../../community.mjs";
 import { conflict, retry } from "./client.mjs";
 import { parallel } from "./model.mjs";
-import { splitDevelopmentTables, sqliteTables, validateSplitTable } from "./sqlite-table-schema.mjs";
+import { splitDevelopmentTables, splitMigrationMarker as marker, splitProductionTables, sqliteTables, validateSplitTable } from "./sqlite-table-schema.mjs";
 import { equivalent, keyId, keyOf, migrationVersion, planSplitMigration, sourceProjection } from "./split-migration-plan.mjs";
 
 const region = "ap-southeast-2";
-const marker = { id: "SYSTEM#SPLIT_MIGRATION" };
+// Each source has one fixed destination, so development and production data cannot be crossed.
+const destinations = { "flowcat-chat-dev": splitDevelopmentTables, "flowcat-chat-prod": splitProductionTables };
 
 async function* scan(client, input) {
   let cursor;
@@ -25,7 +26,7 @@ async function* scan(client, input) {
 }
 
 export async function readSplitPlan(client, source, now, { namespace = "" } = {}) {
-  if (!["flowcat-chat-dev", "flowcat-chat-prod"].includes(source) ||
+  if (!Object.hasOwn(destinations, source) ||
       (namespace && (source !== "flowcat-chat-dev" || !/^TEST#[a-f0-9-]+#$/.test(namespace)))) {
     throw new Error("Unsupported migration source");
   }
@@ -51,9 +52,10 @@ export async function readSplitPlan(client, source, now, { namespace = "" } = {}
     boardEmojis, boardGroups, boardReactionLimit, catCount: catalog.cats.length, secretIds });
 }
 
-export function createSplitMigrationTarget(client, { namespace = "" } = {}) {
-  if (namespace && !/^TEST#[a-f0-9-]+#$/.test(namespace)) throw new Error("Invalid rehearsal namespace");
-  const names = splitDevelopmentTables;
+export function createSplitMigrationTarget(client, { source = "flowcat-chat-dev", namespace = "" } = {}) {
+  if (!Object.hasOwn(destinations, source)) throw new Error("Unsupported migration source");
+  if (namespace && (source !== "flowcat-chat-dev" || !/^TEST#[a-f0-9-]+#$/.test(namespace))) throw new Error("Invalid rehearsal namespace");
+  const names = destinations[source];
   function scoped(table, value) {
     const partition = sqliteTables[table][0];
     return namespace ? { ...value, [partition]: namespace + value[partition] } : value;
@@ -165,14 +167,11 @@ async function main() {
     "confirm-plan": { type: "string" }, quiesced: { type: "boolean" } } });
   const { source, action } = values;
   const now = Number(values["reference-time"]);
-  if (!["plan", "apply", "verify"].includes(action) || !["flowcat-chat-dev", "flowcat-chat-prod"].includes(source) ||
+  if (!["plan", "apply", "verify"].includes(action) || !Object.hasOwn(destinations, source) ||
       !/^\d+$/.test(values["reference-time"] ?? "") || !Number.isSafeInteger(now) || now <= 0 || now > Date.now()) {
     throw new Error("--source, --action and a fixed --reference-time in epoch milliseconds are required");
   }
   if (process.env.AWS_REGION && process.env.AWS_REGION !== region) throw new Error("Use ap-southeast-2");
-  if (action !== "plan" && source !== "flowcat-chat-dev") {
-    throw new Error("This stage allows production planning only; apply and verify require the development source and targets");
-  }
   if (action === "apply" && (!values.quiesced || !/^[a-f0-9]{64}$/.test(values["confirm-plan"] ?? ""))) {
     throw new Error("Apply requires --quiesced and --confirm-plan with the reviewed digest");
   }
@@ -198,8 +197,8 @@ async function main() {
     const plan = await read();
     if (action === "plan") { console.log(JSON.stringify(summarize(plan), null, 2)); return; }
     if (action === "apply" && plan.digest !== values["confirm-plan"]) throw new Error("Source plan digest changed");
-    await parallel(Object.keys(splitDevelopmentTables), name => validateSplitTable(raw, name));
-    const target = createSplitMigrationTarget(client);
+    await parallel(Object.keys(sqliteTables), name => validateSplitTable(raw, name, destinations[source]));
+    const target = createSplitMigrationTarget(client, { source });
     const result = action === "apply" ? await applySplitMigration(target, plan, { reread: read }) :
       { seen: await verifySplitMigration(target, plan) };
     console.log(JSON.stringify({ ...summarize(plan), ...result }, null, 2));

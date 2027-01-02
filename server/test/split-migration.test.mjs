@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { readSplitPlan } from "../db/dynamodb/migrate-to-split.mjs";
+import { applySplitMigration, createSplitMigrationTarget, readSplitPlan, verifySplitMigration } from "../db/dynamodb/migrate-to-split.mjs";
+import { splitProductionTables, sqliteTables } from "../db/dynamodb/sqlite-table-schema.mjs";
 import { planSplitMigration } from "../db/dynamodb/split-migration-plan.mjs";
 import { rules, splitMigrationFixture, privateChat } from "./split-migration-fixture.mjs";
 
@@ -42,6 +43,36 @@ test("the split plan preserves all 21 tables, credentials, board links, and coun
     assert.ok(!("text" in item));
   }
   assert.equal(plan.digest, planSplitMigration([...rows].reverse(), { source: "flowcat-chat-dev", now, ...rules }).digest);
+});
+
+test("production data is written only to production split tables and certified after a full comparison", async () => {
+  const { rows, now } = splitMigrationFixture();
+  const source = "flowcat-chat-prod", plan = planSplitMigration(rows, { source, now, ...rules });
+  const logical = new Map(Object.entries(splitProductionTables).map(([name, table]) => [table, name]));
+  const items = new Map();
+  const client = { async send({ constructor, input }) {
+    const name = logical.get(input.TableName);
+    assert.ok(name, "unexpected table " + input.TableName);
+    const id = key => input.TableName + JSON.stringify(sqliteTables[name].map(field => key[field]));
+    if (constructor.name === "PutCommand") {
+      if (items.has(id(input.Item))) throw Object.assign(new Error(), { name: "ConditionalCheckFailedException" });
+      items.set(id(input.Item), { table: input.TableName, item: structuredClone(input.Item) });
+      return {};
+    }
+    if (constructor.name === "GetCommand") return { Item: items.get(id(input.Key))?.item };
+    if (constructor.name === "UpdateCommand") { items.get(id(input.Key)).item.status = input.ExpressionAttributeValues[":complete"]; return {}; }
+    return { Items: [...items.values()].filter(row => row.table === input.TableName).map(row => row.item) };
+  } };
+  const target = createSplitMigrationTarget(client, { source });
+  await assert.rejects(verifySplitMigration(target, plan), /Missing destination item/);
+  const { written } = await applySplitMigration(target, plan, { reread: async () => plan });
+  assert.equal(written, Object.values(plan.targetCounts).reduce((a, b) => a + b, 0));
+  await verifySplitMigration(target, plan);
+  assert.equal((await target.get("rooms", { id: "SYSTEM#SPLIT_MIGRATION" })).source, source);
+  // Another plan must not reuse a destination that is already certified.
+  await assert.rejects(applySplitMigration(target, { ...plan, digest: "0".repeat(64) }, { reread: async () => plan }), /different source/);
+  assert.throws(() => createSplitMigrationTarget(client, { source, namespace: "TEST#a#" }), /Invalid rehearsal namespace/);
+  assert.throws(() => createSplitMigrationTarget(client, { source: "other" }), /Unsupported migration source/);
 });
 
 test("plan rejects an unknown entity, missing room message metadata, or inconsistent derived data", () => {

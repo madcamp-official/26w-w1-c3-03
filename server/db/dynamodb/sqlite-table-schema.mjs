@@ -50,6 +50,8 @@ const tableNames = environment => Object.freeze(Object.fromEntries(
 ));
 export const splitDevelopmentTables = tableNames("dev");
 export const splitProductionTables = tableNames("prod");
+// Written to the rooms table by migrate-to-split.mjs. Production storage starts only when it is COMPLETE.
+export const splitMigrationMarker = Object.freeze({ id: "SYSTEM#SPLIT_MIGRATION" });
 
 // Only these tables hold items with ttlExpiresAt. Rooms, participants, posts and comments never expire.
 export const expiringTables = Object.freeze(["sessions", "album_encounters", "board_entries", "client_errors", "album_error_details"]);

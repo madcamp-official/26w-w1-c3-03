@@ -36,9 +36,26 @@ node server/db/dynamodb/prepare-split-production.mjs --action verify --expected-
 
 ## 전환 전에 남은 작업
 
-1. 서버와 이전 도구는 아직 개발용 분리 테이블만 허용한다. 운영 테이블을 선택하는 설정과 이전 완료 표시 확인을 추가한다.
-2. 운영 데이터로 읽기 전용 이전 계획을 실행해 집계 불일치를 확인한다.
-3. 이전 전에는 운영용 분리 테이블에 쓰지 않는다. 이전 도구는 대상이 비어 있어야 시작한다.
+- 이전 도구와 서버는 운영용 분리 테이블을 지원한다. 서버는 `DYNAMODB_SPLIT_ENV=prod`일 때 운영 원본의 이전 완료 표시를 확인하고, 없으면 시작하지 않는다.
+- 2027-01-02 서비스 운영 중에 실행한 읽기 전용 계획은 모든 집계·관계 검사를 통과했다. 메시지 1,212개는 본문 없이 건수로 보존된다.
+- 이전 전에는 운영용 분리 테이블에 쓰지 않는다. 이전 도구는 대상이 비어 있어야 시작한다.
+
+## 최종 이전과 전환 순서
+
+이전한 뒤 기존 테이블에 쓰기가 생기면 사본이 오래된 데이터가 된다. 이전과 전환은 서비스를 멈춘 한 번의 작업 시간에 이어서 한다.
+
+1. 분리 저장소 코드를 main에 병합해 먼저 배포한다. 설정은 `DB_DRIVER=dynamodb`로 유지한다. 이때부터 새 채팅 본문은 저장되지 않는다.
+2. 팀원과 정한 시간에 배포를 막고 `campfire.service`를 중지한다. 기존 테이블에 새 쓰기가 없는지 확인한다.
+3. 기준 시각을 고정해 `plan`을 실행하고, 출력된 digest로 `apply`와 `verify`를 실행한다.
+4. 통과하면 `DB_DRIVER=dynamodb-split`, `DYNAMODB_SPLIT_ENV=prod`로 바꾸고 서비스를 시작한다. 실패하면 기존 설정으로 다시 시작한다.
+5. 로그인·게시판·채팅·관리자 통계를 확인한다.
+
+```powershell
+$ref = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-prod --reference-time $ref
+node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-prod --reference-time $ref --action apply --expected-project $project --confirm-plan $digest --quiesced
+node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-prod --reference-time $ref --action verify --expected-project $project
+```
 
 ## 되돌리기
 
