@@ -294,11 +294,11 @@ export function BoardScreen({ home }: { home: () => void }) {
     setBody(draft);
   }
   function openPost(id: number) {
-    if (saving || processing || editingReply || writing || view === id) return;
+    if (saving || processing || writing || view === id) return;
     const open = () => {
       setPost(undefined); setError(""); restoreComment(id); change(id);
     };
-    if (wide) open();
+    if (wide) leaveReply(open);
     else go("forward", open);
   }
   function editPost(item: Post) {
@@ -606,7 +606,7 @@ export function BoardScreen({ home }: { home: () => void }) {
       {!writing && writeButton}
     </header>}
     <div className="board-layout" data-writing={writing}>
-    <section hidden={!showFeed} inert={locked} className="board-feed">
+    <section hidden={!showFeed} inert={navigationLocked || writing} className="board-feed">
       <div className="feed-heading">
         {!wide && <button onClick={home}>←　홈으로</button>}
         <h1>몰캠 게시판</h1>
@@ -616,7 +616,7 @@ export function BoardScreen({ home }: { home: () => void }) {
       {feedError && <div role="alert">목록을 불러오지 못했어요. <button onClick={() => reload(v => v + 1)}>다시 시도</button></div>}
       <div className="board-scroll" ref={list}>
 
-        {category === "전체" && <button className="project-intro promo-shortcut" onClick={() => writePost("홍보")}>
+        {category === "전체" && <button className="project-intro promo-shortcut" onClick={() => leaveReply(() => writePost("홍보"))}>
           <BoardCat index={4} /><span><b>{wide ? "프로젝트 홍보하기" : "우리 팀 프로젝트 홍보하기"}</b>{!wide && "프로젝트 이름과 TMI를 적어 보세요"}</span><span aria-hidden="true">›</span>
         </button>}
         {!wide && category === "홍보" && posts.length > 0 && <div className="project-intro">
@@ -637,7 +637,7 @@ export function BoardScreen({ home }: { home: () => void }) {
             <BoardCat index={categoryCats[category]} />
             {!posts.length && <h2>{category === "홍보" ? "프로젝트를 소개해요" : "아직 글이 없어요"}</h2>}
             <p>{posts.length && category === "전체" ? "몰캠 친구들에게 어떤 이야기를 들려줄까요?" : prompts[category]}</p>
-            <button className="board-action" onClick={() => writePost()}>{category === "홍보" ? "프로젝트 홍보하기" : posts.length ? "새 글 쓰기" : "첫 글 쓰기"}</button>
+            <button className="board-action" onClick={() => leaveReply(() => writePost())}>{category === "홍보" ? "프로젝트 홍보하기" : posts.length ? "새 글 쓰기" : "첫 글 쓰기"}</button>
           </div>)}
       </div>
       {!wide && writeButton}
