@@ -15,8 +15,6 @@
 :is(.waiting-game, .solo-games) :is(.fish, .gold, .cucumber) > path:last-child { fill: none; }
 
 .waiting-game {
-  --text: "Flow Hangul", var(--fallback);
-  --ui: Jua, var(--text);
   font-family: var(--text);
   display: flex; flex-direction: column; align-items: center;
 }
