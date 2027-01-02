@@ -15,6 +15,7 @@
     background: #f8f7ed; border-radius: 0; color: var(--brown);
 
     &:has(> .game-picker) > :is(.chat-handle, .match-heading), & .game-picker :is(.pen, .pair, .picker-original) { display: none; }
+    &:has(> .turn-picker) > .match-heading { display: none; }
     & > .game-picker {
       grid-area: 1 / 1 / -1; display: grid;
       grid-template: "title fold" auto "hint fold" auto "cards cards" minmax(0, 1fr) / 1fr auto;
@@ -123,6 +124,8 @@
       & .game-ticket b { font-size: 30px; }
       & .game-ticket { font-size: 17px; }
     }
+    & > .game-panel.turn-picker { grid-area: 1 / 1 / -1; }
+    & > .turn-picker ~ .chat-handle { position: relative; z-index: 1; }
     & > .top {
       grid-area: 1 / 2; height: auto; min-height: min(14.45cqh, 112px); gap: 1.1cqw;
       padding: 8px var(--side-gap); border-bottom-color: #b9c98e;

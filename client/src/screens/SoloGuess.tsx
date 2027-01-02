@@ -1,11 +1,14 @@
 import { useContext } from "react";
 import { SoloDesktop, DesktopGuess } from "./SoloPC";
 import { useEffect, useState } from "react";
+import catalog from "../../../server/catalog.json";
 import rules from "../../../server/games/rules.json";
 import { colorMarks, toJamo } from "../../../server/games/jamo.mjs";
 import { requestJson } from "../request";
 import type { Guess, GuessKind } from "../types";
 import { Answer, BaseballRules, Records, useGuess } from "./GuessGame";
+import { Countdown } from "./Countdown";
+import { useSecondsLeft } from "./useSecondsLeft";
 import type { RankProps } from "./RankingScreen";
 import { SoloResult } from "./SoloResult";
 import { formatTime, saveRecord, useRankingAtEnd } from "./soloRecords";
@@ -19,13 +22,13 @@ async function requestWord(): Promise<string> {
 }
 
 type Round = { answer: string; startedAt: number };
-const startRound = (answer: string): Round => ({ answer, startedAt: Date.now() });
-const drawBaseball = () => startRound(drawDigits(rules.baseball.length));
 
-// rank가 있으면 걸린 시간을 재고 최고 기록과 랭킹을 남긴다. 대기 화면에서는 시간을 재지 않는다.
+// rank가 있으면 3초를 센 뒤 걸린 시간을 재고 최고 기록과 랭킹을 남긴다. 대기 화면에서는 바로 시작하고 시간을 재지 않는다.
 export function SoloGuess({ kind, rank }: { kind: GuessKind; rank?: RankProps }) {
   const timed = !!rank;
   const word = kind === "word";
+  const startRound = (answer: string): Round => ({ answer, startedAt: Date.now() + (timed ? catalog.prepareSeconds * 1000 : 0) });
+  const drawBaseball = () => startRound(drawDigits(rules.baseball.length));
   const [round, setRound] = useState(() => word ? undefined : drawBaseball());
   const [failed, fail] = useState(false);
   const [guesses, setGuesses] = useState<Guess[]>([]);
@@ -41,7 +44,9 @@ export function SoloGuess({ kind, rank }: { kind: GuessKind; rank?: RankProps })
     return () => { active = false; };
   }, [round, failed]);
 
-  const guess = useGuess({ kind, guesses, active: !!round && !finished, onSubmit(text) {
+  const countdown = useSecondsLeft(timed ? round?.startedAt : undefined);
+  const locked = timed && (!round || countdown > 0);
+  const guess = useGuess({ kind, guesses, locked, active: !!round && !finished, onSubmit(text) {
     if (!round) return;
     const marks = word ? colorMarks(text, toJamo(round.answer)) : judgeDigits(text, round.answer);
     setGuesses([...guesses, { text, marks }]);
@@ -63,7 +68,7 @@ export function SoloGuess({ kind, rank }: { kind: GuessKind; rank?: RankProps })
     <div className="game-actions"><button onClick={() => fail(false)}>다시 시도</button></div>
   </section>;
 
-  if (desktop && timed) return <DesktopGuess kind={kind} guesses={guesses} guess={guess} busy={!round}
+  if (desktop && timed) return <DesktopGuess kind={kind} guesses={guesses} guess={guess} busy={locked} countdown={countdown}
     clock={!finished && round && <Stopwatch since={round.startedAt} />} reveal={() => finish({})}>
     {finished && <div className="pc-answer">
       <h2>{solved ? guesses.length + "번 만에 맞혔다냥!" : "다음엔 맞혀 보자냥!"}</h2>
@@ -75,7 +80,8 @@ export function SoloGuess({ kind, rank }: { kind: GuessKind; rank?: RankProps })
   return <section className={"game-panel guess-game " + kind}>
     <div className="game-title">{timed && !finished && <p className="pen" role="timer">{round ? <Stopwatch since={round.startedAt} /> : "준비 중"}</p>}
       <h2 role="status">{solved ? guesses.length + "번 만에 맞혔다냥!" : finished ? "다음엔 맞혀 보자냥!"
-        : word ? "단어를 맞혀라냥!" : "숫자 3개를 맞혀라냥!"}</h2></div>
+        : countdown ? "곧 시작해요!" : word ? "단어를 맞혀라냥!" : "숫자 3개를 맞혀라냥!"}</h2></div>
+    <Countdown seconds={countdown}>시작하면 <b>시간을</b> 재요</Countdown>
     {finished ? <Answer text={round!.answer} /> : <>
       <p role="status">{guess.warning ?? guess.copy.hint}</p>
       {!word && <BaseballRules />}
@@ -84,7 +90,7 @@ export function SoloGuess({ kind, rank }: { kind: GuessKind; rank?: RankProps })
     {!finished ? <>
       {guess.pad}
       <div className="game-actions">
-        {timed && <button disabled={!round} onClick={() => finish({})}>정답 보기</button>}
+        {timed && <button disabled={locked} onClick={() => finish({})}>정답 보기</button>}
         <button disabled={!guess.ready} onClick={guess.submit}>{guess.copy.submit}</button>
       </div>
     </> : timed ? result

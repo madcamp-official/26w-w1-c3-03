@@ -34,7 +34,7 @@ function play(t) {
   const act = (player, action, text, revision = game.view(player).revision) =>
     game.update(player, { action, text, kind: "baseball", revision });
   const tick = ms => t.mock.timers.tick(ms);
-  const start = () => { assert.ok(act(1, "invite")); assert.ok(act(0, "accept")); };
+  const start = () => { assert.ok(act(1, "invite")); assert.ok(act(0, "accept")); tick(3000); };
   const guess = player => text => {
     tick(700);
     assert.ok(act(player, "guess", text));

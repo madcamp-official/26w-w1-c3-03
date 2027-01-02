@@ -48,7 +48,7 @@ export type BoardKind = "tic" | "gomoku";
 export const newGames = ["baseball", "word", "profile", "darts", "yacht"] as const;
 export type NewGameKind = typeof newGames[number];
 export type GameKind = BoardKind | "balance" | "wheel" | NewGameKind;
-export type GameAction = { action: "invite"; kind: GameKind }
+export type GameAction = { action: "invite"; kind: GameKind; turnSeconds?: number } // turnSeconds는 오목만 쓴다.
   | { action: "move" | "pick"; at: number }
   | { action: "submitMenus"; items: string[] }
   | { action: "guess"; text: string }
@@ -66,9 +66,9 @@ export type GameResult = { game: Game; index: number; kind: GameKind; label: str
 export type Game = { revision: number } & (
   { phase: "idle"; reason?: "cancel" | "decline" | "wheelTimeout" } |
   { mine: 1 | 2 } & (
-    { phase: "invite"; kind: GameKind; invitePaused?: boolean; pauseLeftMs?: number; resumeAt?: number } |
+    { phase: "invite"; kind: GameKind; turnSeconds?: number; invitePaused?: boolean; pauseLeftMs?: number; resumeAt?: number } |
     { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;
-      turnRemainingMs?: number; turnEndsAt?: number;
+      turnSeconds?: number; turnRemainingMs?: number; turnEndsAt?: number;
       winner?: number; line?: number[]; reason?: "resign" | "timeout" } |
     SharedWheelGame | BalanceGame | GuessGame | ProfileGame | DartsGame | YachtGame
   )

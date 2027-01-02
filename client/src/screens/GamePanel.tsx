@@ -1,3 +1,4 @@
+import { Countdown, TurnPicker, turnLimit, useCountdown } from "./Countdown";
 import { useSecondsLeft } from "./useSecondsLeft";
 import catalog from "../../../server/catalog.json";
 import { SoloDesktop } from "./SoloPC";
@@ -20,7 +21,7 @@ export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파�
 const choices: GameKind[] = ["tic", "gomoku", "balance", "wheel", ...newGames];
 const pickerHints: Record<GameKind, string> = {
   tic: `한 수에 ${catalog.turnSeconds.tic}초 · 세 칸 잇기`,
-  gomoku: `한 수에 ${catalog.turnSeconds.gomoku}초 · 다섯 돌 잇기`,
+  gomoku: `한 수에 ${catalog.gomokuSeconds.join("·")}초 · 다섯 돌 잇기`,
   balance: `${catalog.turnSeconds.balance}초 안에 취향 고르기`,
   wheel: "3개씩 골라 같이 돌리기", baseball: "숫자 3개 먼저 맞히기",
   word: "자음과 모음으로 단어 찾기", profile: "대화로 상대 알아내기",
@@ -29,7 +30,7 @@ const pickerHints: Record<GameKind, string> = {
 const isNew = (kind: GameKind) => (newGames as readonly GameKind[]).includes(kind);
 export const taglines = {
   tic: `한 수에 ${catalog.turnSeconds.tic}초 · 시간 초과 시 패배`,
-  gomoku: `한 수에 ${catalog.turnSeconds.gomoku}초 · 시간 초과 시 패배`,
+  gomoku: `한 수에 ${catalog.gomokuSeconds.join("·")}초 · 시간 초과 시 패배`,
   wheel: "음식과 놀거리 중 3개씩 골라요",
   baseball: "숫자 3개를 먼저 맞히면 승리",
   word: "자음·모음으로 단어 찾기",
@@ -175,8 +176,7 @@ type Props = { chat: Pick<ReturnType<typeof useChat>, "game" | "play" | "myNickn
 export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archived, hidden, notice }: Props) {
   const desktopSolo = useContext(SoloDesktop);
   const { game, play, myNickname, partnerNickname } = chat;
-  const countdown = useSecondsLeft(game.phase === "play" && "board" in game && game.turnEndsAt
-    ? game.turnEndsAt - catalog.turnSeconds[game.kind] * 1000 : undefined);
+  const countdown = useCountdown(game.phase === "play" && "board" in game ? game : undefined);
   const [at, select] = useState<number>();
   const lastTap = useRef(0);
   const [resigning, resign] = useState(false);
@@ -187,6 +187,17 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     }
   }, [hidden]);
   const [menu, showMenu] = useState(startMenu && game.phase === "over");
+  const [timing, setTiming] = useState(false);
+  function invite(kind: GameKind, turnSeconds?: number) {
+    setTiming(false);
+    showMenu(false);
+    play({ action: "invite", kind, turnSeconds });
+  }
+
+  if (timing && (game.phase === "idle" || menu)) return <TurnPicker pick={seconds => invite("gomoku", seconds)}>
+    <small role="status">{notice ?? `시간을 고르면 ${partnerNickname}님에게 초대를 보내요.`}</small>
+    <button className="turn-back" onClick={() => setTiming(false)}>다른 게임 고르기</button>
+  </TurnPicker>;
 
   if (game.phase === "idle" || menu) return <section className="game-panel lobby game-picker">
     <div className="picker-title"><p className="pen">{partnerNickname}님과 함께</p><h2>뭐 하고 놀까냥?</h2></div>
@@ -194,7 +205,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     <CatPair />
     <div className="game-choices">
       {choices.filter(kind => !isNew(kind) || (chat.games as GameKind[] | undefined)?.includes(kind)).map(kind =>
-        <button key={kind} data-game={kind} onClick={() => { showMenu(false); play({ action: "invite", kind }); }}>
+        <button key={kind} data-game={kind} onClick={() => kind === "gomoku" ? setTiming(true) : invite(kind)}>
           <GameSticker kind={kind} />
           <span><b>{names[kind]}</b><span className="picker-original">{taglines[kind]}</span>
             <span className="picker-hint">{pickerHints[kind]}</span></span>
@@ -211,6 +222,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
         <h2>{sent ? "답을 기다리고 있어요" : name + " 한 판 할래?"}</h2></div>
       <CatPair />
       <div className="game-ticket" data-game={game.kind}><GameSticker kind={game.kind} /><Preview kind={game.kind} /><b>{name}</b>
+        {game.turnSeconds && <span>한 수에 {game.turnSeconds}초</span>}
         <InviteTime game={game} /></div>
       <div className="game-actions">
         <button onClick={() => { play({ action: "cancel" }); close(); }}>{sent ? "초대 취소" : "다음에 할래"}</button>
@@ -268,10 +280,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     </div>
     <div className="board-space">
     <div className={"board " + game.kind} role="group" aria-label={name + " 게임판"}>
-      {countdown > 0 && <div className="gomoku-countdown">
-        <span>한 수에 <b>{catalog.turnSeconds[game.kind]}초</b></span>
-        <strong aria-hidden="true" key={countdown}>{countdown}</strong>
-      </div>}
+      <Countdown seconds={countdown}>한 수에 <b>{turnLimit(game)}초</b></Countdown>
       {game.board.map((v,i) => {
         const selected = at === i && !v;
         const win = game.line?.includes(i);
@@ -304,7 +313,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     {!archived && <div className="game-actions">
       {over ? <>
         <button onClick={() => showMenu(true)}>게임 선택</button>
-        <button onClick={() => play({ action: "invite", kind: game.kind })}>한 판 더</button>
+        <button onClick={() => play({ action: "invite", kind: game.kind, turnSeconds: game.turnSeconds })}>한 판 더</button>
       </> : <>
         <button onClick={() => resign(false)}>계속하기</button>
         <button onClick={() => play({ action: "resign" })}>기권하기</button>

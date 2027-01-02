@@ -3,6 +3,8 @@ import { createGame } from "./game.mjs";
 
 const INVITE_PAUSE = 10000;
 const AUTO_NEXT = 3000;
+// 수락한 뒤 3초를 세고 시작하는 게임
+const prepared = ["tic", "gomoku", "baseball", "word"];
 
 // 실서버와 모의 서버에서 같은 시간 규칙을 사용한다. 타이머는 방을 닫을 때 해제한다.
 // games는 두 사람의 화면이 모두 지원하는 새 게임 목록이다.
@@ -36,11 +38,12 @@ export function createGameSession(clock, emit, games) {
     publish(Date.now());
   }
 
-  function startTurn({ kind, stage }, opening) {
-    const preparation = opening && (kind === "gomoku" || kind === "tic") ? 3000 : 0;
+  function startTurn({ kind, stage, turnSeconds }, opening) {
+    const preparation = opening && prepared.includes(kind) ? catalog.prepareSeconds * 1000 : 0;
     const now = Date.now();
     readyAt = now + preparation;
-    const duration = catalog.turnSeconds[stage === "setup" ? "profileSetup" : kind] * 1000 + preparation;
+    const limit = turnSeconds ?? catalog.turnSeconds[stage === "setup" ? "profileSetup" : kind];
+    const duration = limit * 1000 + preparation;
     turnUntil = now + duration;
     timer = setTimeout(expireTurn, duration);
   }
@@ -85,7 +88,7 @@ export function createGameSession(clock, emit, games) {
       clearTimeout(timer);
       resumeInvite();
     }
-    if (turnUntil && now < readyAt && request?.action === "move") return false;
+    if (turnUntil && now < readyAt && ["move", "guess"].includes(request?.action)) return false;
     if (now >= clock.expiresAt) return false;
     // 이벤트 루프가 바빠 만료 콜백보다 요청이 먼저 도착해도 마감은 같다.
     if (turnUntil && now >= turnUntil) {
