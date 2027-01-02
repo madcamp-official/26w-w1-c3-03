@@ -40,7 +40,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => closeSheet(menu.current);
   const hasNew = !!album.sessionId && album.closet.fresh.length > 0;
-  function visit(next: "records" | "closet" | "lunch" | "solo") {
+  function visit(next: "records" | "closet") {
     // Keep the history guard until the destination takes over on the next frame.
     go("forward", () => {
       setMenuOpen(false);
@@ -92,10 +92,13 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     start={() => go("forward", () => { changeScreen("home"); onStart(); })} />;
   return <main className="page home">
     <header className="mast">
-      <div className="home-identity">
-        <b title={username || undefined}>{username ? "@" + username : "게스트"}</b>
-        {album.achievements.equipped && <span>★ {titles[album.achievements.equipped]}</span>}
-      </div>
+      <button className="profile-open" disabled={joining || busy} aria-haspopup="dialog" onClick={() => {
+        menu.current?.showModal();
+        setMenuOpen(true);
+      }}>
+        <img src={closetImage("master")} alt="" />프로필
+        {hasNew && <span role="img" aria-label="새 옷 있음" className="home-new" />}
+      </button>
       <button className="account-open" disabled={joining || busy} aria-haspopup={username ? "dialog" : undefined} onClick={openAccount}>{username ? "로그아웃" : "로그인"}</button>
       <AlbumButton album={album} disabled={joining || busy} open={() => setScreen("album")} />
     </header>
@@ -107,12 +110,12 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <button className="primary" onClick={onStart} disabled={joining || busy}>
       {joining ? <>연결 중<InlineDots /></> : "랜덤으로 연결하기　→"}
     </button>
+    <button className="board-main" disabled={joining || busy} onClick={() => setScreen("board")}>
+      몰캠 게시판　<span aria-hidden="true">→</span>
+    </button>
     <nav className="home-shortcuts" aria-label="홈 바로가기">
-      <button disabled={joining || busy} onClick={() => setScreen("board")}>몰캠 게시판</button>
-      <button disabled={joining || busy} aria-haspopup="dialog" onClick={() => {
-        menu.current?.showModal();
-        setMenuOpen(true);
-      }}>더보기{hasNew && <span aria-label="새 옷 있음" className="home-new" />}</button>
+      <button onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>메뉴 룰렛</button>
+      <button disabled={joining || busy} onClick={() => setScreen("solo")}>미니게임</button>
     </nav>
     <dialog className="home-menu" ref={menu} aria-labelledby="home-menu-title"
       onClose={() => setMenuOpen(false)}
@@ -122,19 +125,17 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
         const rect = event.currentTarget.getBoundingClientRect();
         if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeMenu();
       }}>
-      <header><h2 id="home-menu-title">더보기</h2><button aria-label="닫기" onClick={closeMenu}>×</button></header>
+      <header><h2 id="home-menu-title">내 프로필</h2><button aria-label="닫기" onClick={closeMenu}>×</button></header>
+      <div className="home-identity">
+        <b title={username || undefined}>{username ? "@" + username : "게스트"}</b>
+        {album.achievements.equipped && <span>★ {titles[album.achievements.equipped]}</span>}
+      </div>
       <div className="home-options">
         <AchievementButton album={album} disabled={joining || busy} open={() => visit("records")} />
         <button disabled={joining || busy} onClick={() => visit("closet")}>
           <span className="menu-icon"><img src={closetImage(album.sessionId ? "master" : "lock")} alt="" /></span>
           냥이 옷장
           {(!album.sessionId || hasNew) && <small>{hasNew ? "NEW" : "로그인"}</small>}
-        </button>
-        <button onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => visit("lunch")}>
-          <span className="menu-icon chef"><img draggable={false} src="/lunch/chef.svg" alt="" /></span>메뉴 룰렛
-        </button>
-        <button disabled={joining || busy} onClick={() => visit("solo")}>
-          <span className="menu-icon games"><img src={closetImage("gamepad")} alt="" /></span>혼자 하는 미니게임
         </button>
       </div>
     </dialog>
