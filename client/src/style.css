@@ -212,7 +212,9 @@ main { border-radius: 17px; overflow: hidden; height: 100%; background: var(--pa
 }
 .chef .cat-speech { bottom: 100%; font-size: 16px; }
 .pick-heading .cat-speech { left: auto; right: 110%; translate: none; bottom: -18%; }
-.pick-heading:has(.cat-speech > span) .pen { visibility: hidden; }
+@media (width < 800px) {
+  .pick-heading:has(.cat-speech > span) .pen { visibility: hidden; }
+}
 .pick-heading .cat-speech > span { padding-block: 3px; }
 .hub .cat-speech { bottom: 119%; }
 .plate .cat-speech { left: auto; right: 80%; bottom: 5%; translate: none; }
