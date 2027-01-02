@@ -321,6 +321,19 @@ export function BoardScreen({ home }: { home: () => void }) {
       setError(""); change("write");
     });
   }
+  function canLeaveEditor() {
+    if (!writing) return true;
+    if (!post) return !(photo || postTitle || body.trim() || link.trim()) || window.confirm("작성 중인 글을 지울까요?");
+    const original = post.category === "홍보" ? splitProject(post.body) : undefined;
+    const changed = photo !== post.photo || title !== post.title || body !== (original?.text ?? post.body) ||
+      link !== (original?.url?.href ?? "") || draftCategory !== post.category;
+    return !changed || window.confirm("수정한 내용을 저장하지 않고 이동할까요?");
+  }
+  function navigateBoard(next: string) {
+    if (!canLeaveEditor()) return;
+    setPhoto(undefined); setTitle(""); setLink("");
+    filter(next);
+  }
   function back() {
     if (saving || processing) return;
     if (viewer.current?.open) return viewer.current.close();
@@ -332,14 +345,12 @@ export function BoardScreen({ home }: { home: () => void }) {
       } else { editReply(undefined); setError(""); }
       return;
     }
+    if (!canLeaveEditor()) return;
     if (writing && post) {
-      if ((photo !== post.photo || postTitle !== post.title || postBody !== post.body || draftCategory !== post.category) &&
-        !window.confirm("수정한 내용을 저장하지 않고 돌아갈까요?")) return;
       leaveEditor(post.id);
       return;
     }
     if (view === null || (wide && !writing)) return home();
-    if (writing && (photo || postTitle || body.trim() || link.trim()) && !window.confirm("작성 중인 글을 지울까요?")) return;
     go("back", () => {
       setPhoto(undefined); change(null); setTitle(""); setBody(""); setError(""); setPost(undefined);
       setLink("");
@@ -393,10 +404,10 @@ export function BoardScreen({ home }: { home: () => void }) {
     return () => { active = false; };
   }, [view, revision]);
 
-  const showFeed = wide || view === null;
+  const showFeed = !writing && (wide || view === null);
   const oldestId = useEffectEvent(() => posts.at(-1)?.id);
   useEffect(() => {
-    if (!showFeed || writing) return;
+    if (!showFeed) return;
     let active = true;
     let busy = false;
     let retry: number | undefined;
@@ -461,7 +472,7 @@ export function BoardScreen({ home }: { home: () => void }) {
       socket.off("connect", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [showFeed, category, revision, before, writing]);
+  }, [showFeed, category, revision, before]);
   useEffect(() => {
     if (post && newReply.current) {
       const row = thread.current?.querySelector('[data-comment="' + newReply.current + '"]');
@@ -570,7 +581,8 @@ export function BoardScreen({ home }: { home: () => void }) {
       </div>}
     </div>;
   }
-  const locked = saving || processing || writing || !!editingReply;
+  const navigationLocked = saving || processing || !!editingReply;
+  const locked = navigationLocked || writing;
   const writeButton = <button className="board-action write-post" disabled={locked}
     onClick={() => writePost()}>＋　{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
   return <main className="community" data-wide={wide}>
@@ -581,10 +593,10 @@ export function BoardScreen({ home }: { home: () => void }) {
         </button>
         <span className="board-location">몰캠 게시판</span>
       </div>
-      <div inert={locked}><Filters value={category} select={filter} /></div>
-      {writeButton}
+      <div inert={navigationLocked}><Filters value={category} select={navigateBoard} /></div>
+      {!writing && writeButton}
     </header>}
-    <div className="board-layout">
+    <div className="board-layout" data-writing={writing}>
     <section hidden={!showFeed} inert={locked} className="board-feed">
       <div className="feed-heading">
         {!wide && <button onClick={home}>←　홈으로</button>}

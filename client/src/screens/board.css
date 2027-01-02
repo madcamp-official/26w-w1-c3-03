@@ -211,6 +211,7 @@ dialog.board-confirm {
   .board-desktop .write-post { margin:0 0 0 auto; min-height:44px; padding-inline:22px; background:var(--green); color:var(--ink); font-size:15px }
   .board-desktop .write-post:hover { background:#cfe88a }
   .board-layout { display:grid; width:min(94%,1200px); grid-template-columns:minmax(0,1fr) minmax(0,3fr); grid-template-rows:minmax(0,1fr); gap:24px; padding-block:min(3.6cqh,32px) }
+  .board-layout[data-writing=true] { width:min(94%,882px); grid-template-columns:minmax(0,1fr) }
   .board-feed,.board-panel { border-radius:24px; --gutter:clamp(20px,3cqw,44px) }
   .board-panel { border:1px solid #e8e9e1; box-shadow:0 4px 16px #24271a06 }
   .board-feed { --gutter:4px; background:none; border-radius:0 }
