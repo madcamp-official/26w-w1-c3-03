@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
 import rules from "../../../server/games/rules.json";
 import { CatArt } from "../Cats";
 import type { Guess } from "../types";
-import { Records } from "./GuessGame";
+import { Records, useKeypad } from "./GuessGame";
 import { clampCat, drawDigits, field, judgeDigits, startFish, stepFish, type Falling } from "./waitingGames";
 import "./waitingGame.css";
 
@@ -158,10 +158,22 @@ function SoloBaseball() {
     setGuesses([]);
     setEntry("");
   }
+  const ready = entry.length === length && !repeated;
   function submit() {
+    if (!ready) return;
     setGuesses([...guesses, { text: entry, marks: judgeDigits(entry, answer) }]);
     setEntry("");
   }
+  function blocked(key: string, value = entry) {
+    return value.length === length || value.includes(key);
+  }
+  function append(key: string) {
+    setEntry(current => blocked(key, current) ? current : current + key);
+  }
+  function erase() {
+    setEntry(current => current.slice(0, -1));
+  }
+  const keypad = useKeypad({ kind: "baseball", active: !solved, append, erase, submit });
 
   return <section className="game-panel guess-game baseball">
     <div className="game-title"><h2 role="status">{solved ? guesses.length + "번 만에 맞혔다냥!" : "숫자 3개를 맞혀라냥!"}</h2></div>
@@ -178,13 +190,13 @@ function SoloBaseball() {
       <div className="guess-entry" role="img" aria-label={"입력한 숫자 " + (entry || "없음")}>
         {Array.from({ length }, (_, i) => <span key={i} className={entry[i] ? "filled" : ""}>{entry[i]}</span>)}
       </div>
-      <div className="guess-keys" role="group" aria-label="숫자 자판">
-        {[..."123456789"].map(key => <button key={key} disabled={entry.length === length || entry.includes(key)}
-          onClick={() => setEntry(entry + key)}>{key}</button>)}
-        <button aria-label="지우기" disabled={!entry} onClick={() => setEntry(entry.slice(0, -1))}>⌫</button>
+      <div ref={keypad} className="guess-keys" role="group" aria-label="숫자 자판">
+        {[..."123456789"].map(key => <button key={key} disabled={blocked(key)}
+          onClick={() => append(key)}>{key}</button>)}
+        <button aria-label="지우기" disabled={!entry} onClick={erase}>⌫</button>
       </div>
       <div className="game-actions">
-        <button disabled={entry.length < length || repeated} onClick={submit}>던지기</button>
+        <button disabled={!ready} onClick={submit}>던지기</button>
       </div>
     </>}
   </section>;

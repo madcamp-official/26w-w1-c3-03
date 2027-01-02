@@ -27,6 +27,38 @@ function typedDigit({ key, code }: KeyboardEvent) {
   return (key === "Process" ? code : key).match(/^(?:Digit|Numpad)?([1-9])$/)?.[1];
 }
 
+// 화면 자판을 키보드로도 누르게 한다. 돌려준 ref를 자판에 붙인다.
+export function useKeypad({ kind, active, append, erase, submit }: {
+  kind: GuessKind; active: boolean; append: (key: string) => void; erase: () => void; submit: () => void;
+}) {
+  const keypad = useRef<HTMLDivElement>(null);
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const keys = keypad.current;
+    // 채팅을 펼치면 게임판은 화면에서만 숨겨진다.
+    if (!keys?.getClientRects().length || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.closest("textarea, input, select, [contenteditable]")) return;
+    if (event.key === "Enter") {
+      if (event.target !== document.body && !keys.contains(event.target as Node)) return;
+      event.preventDefault();
+      if (!event.repeat) submit();
+    } else if (event.key === "Backspace") {
+      event.preventDefault();
+      erase();
+    } else {
+      const key = kind === "word" ? typedJamo(event) : typedDigit(event);
+      if (!key) return;
+      event.preventDefault();
+      if (!event.repeat) append(key);
+    }
+  });
+  useEffect(() => {
+    if (!active) return;
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [active]);
+  return keypad;
+}
+
 const labels = {
   baseball: {
     keys: "123456789", submit: "던지기", count: "번 던졌어요.", entry: "입력한 숫자 ",
@@ -81,7 +113,6 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
   const [entry, setEntry] = useState("");
   const [cooling, setCooling] = useState(false);
   const [resigning, resign] = useState(false);
-  const keypad = useRef<HTMLDivElement>(null);
   const { kind, guesses, partnerCount } = game;
   const word = kind === "word";
   const { length } = rules[kind];
@@ -118,30 +149,7 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
     setEntry(current => current.slice(0, -1));
   }
 
-  const onKey = useEffectEvent((event: KeyboardEvent) => {
-    const keys = keypad.current;
-    // 채팅을 펼치면 게임판은 화면에서만 숨겨진다.
-    if (!keys?.getClientRects().length || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.target instanceof Element && event.target.closest("textarea, input, select, [contenteditable]")) return;
-    if (event.key === "Enter") {
-      if (event.target !== document.body && !keys.contains(event.target as Node)) return;
-      event.preventDefault();
-      if (!event.repeat) submit();
-    } else if (event.key === "Backspace") {
-      event.preventDefault();
-      erase();
-    } else {
-      const key = word ? typedJamo(event) : typedDigit(event);
-      if (!key) return;
-      event.preventDefault();
-      if (!event.repeat) append(key);
-    }
-  });
-  useEffect(() => {
-    if (game.phase !== "play" || resigning) return;
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [game.phase, resigning]);
+  const keypad = useKeypad({ kind, active: game.phase === "play" && !resigning, append, erase, submit });
 
   if (game.phase === "over") {
     const won = game.winner === game.mine;
