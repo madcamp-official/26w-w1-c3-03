@@ -120,6 +120,12 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
       <DuoTurn duo={duo} selected={canPick ? category : undefined} round={round} />
       <DuoScores duo={duo} row={row} />
     </> : <div className="yacht-card" role="group" aria-label="점수판" data-seats={scores.length}>
+      {names && !over && <div className="yacht-duo-score">
+        <span>{round}/{COUNT}턴</span>
+        {sums.map(({ total }, seat) => <div key={seat} data-now={seat === now || undefined}>
+          <small>{names[seat]}</small><strong>{total}점</strong>
+        </div>)}
+      </div>}
       <div className="yacht-head">
         <span><small>턴</small><strong>{round}/{COUNT}</strong></span>
         {columns.map(seat => <div key={seat} data-now={seat === now || undefined} data-seat={seat + 1}>
