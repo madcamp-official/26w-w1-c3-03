@@ -101,11 +101,14 @@
   & .duo-sum span { padding-left: 1.25cqw; text-align: left; }
   & .duo-sum b { font-weight: 400; }
   & .duo-scores p { align-self: center; font: 500 max(11px,1.42cqw) var(--text); color: #716859; }
-  & .duo-scores .yacht-row { height: 100%; border: 0; border-radius: 1cqw; box-shadow: none; animation: none; }
+  & .duo-scores .yacht-row { height: 100%; border: 0; border-radius: 1cqw; }
   & .yacht-row:nth-child(even) { background: #faf8f2; }
   & .yacht-row:enabled:hover { background: #fff4cc; }
+  & .yacht-row[data-glow] { background: #fff3b8; }
   & .yacht-row[aria-pressed=true] { background: #ffec9f; outline: 2px solid; outline-offset: -2px; }
-  & .duo-scores .yacht-row > span { background: none; animation: none; padding-left: 1.2cqw; gap: 1.1cqw; }
+  & .duo-scores .yacht-row > span { padding-left: 1.2cqw; gap: 1.1cqw; }
+  /* 완성한 족보는 빛이 지나가는 배경을 그대로 쓴다. */
+  & .duo-scores .yacht-row:is(:not([data-glow]), [aria-pressed=true]) > span { background: none; }
   & .yacht-row :is(.die,.yacht-mark) { width: 2.15cqw; height: 2.15cqw; }
   & .yacht-row .die rect { fill: var(--paper); stroke: var(--ink); }
   & .yacht-row .die circle { fill: var(--ink); }
