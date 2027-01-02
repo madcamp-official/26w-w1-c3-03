@@ -357,10 +357,10 @@ export function BoardScreen({ home, initialDraft }: { home: () => void; initialD
     }
     next?.();
   }
-  function navigateBoard(next: string) {
+  function navigateBoard(next: () => void) {
     if (!canLeaveEditor()) return;
     setPhoto(undefined); setTitle(""); setLink("");
-    filter(next);
+    leaveReply(next);
   }
   function back() {
     if (saving || processing) return;
@@ -610,10 +610,10 @@ export function BoardScreen({ home, initialDraft }: { home: () => void; initialD
     onClick={() => leaveReply(() => writePost())}>{wide ? <BoardIcon name="edit" /> : "＋　"}{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
   return <main className="community" data-wide={wide}>
     {wide && <header className="board-desktop">
-      <button type="button" className="board-home" disabled={navigationLocked || writing} onClick={() => leaveReply(home)} aria-label="몰입 냥이 홈으로" title="홈으로">
+      <button type="button" className="board-home" disabled={navigationLocked} onClick={() => navigateBoard(home)} aria-label="몰입 냥이 홈으로" title="홈으로">
         <BoardCat index={2} /><b>몰입 냥이</b>
       </button>
-      <div inert={navigationLocked}><Filters icons value={category} select={next => leaveReply(() => navigateBoard(next))} /></div>
+      <div inert={navigationLocked}><Filters icons value={category} select={next => navigateBoard(() => filter(next))} /></div>
       {!writing && writeButton}
     </header>}
     <div className="board-layout" data-writing={writing}>
