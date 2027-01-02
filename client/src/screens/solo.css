@@ -91,6 +91,7 @@
   .solo > header { min-height: 64px; padding-inline: 28px 20px; }
   .solo > header p { font-size: 24px; }
   .solo > header button { font-size: 18px; }
+  .solo > .solo-heading { max-width: 1080px; padding: 20px 28px 0; }
   .waiting-game.solo > :is(section, .solo-status, .solo-result) { max-width: 1080px; }
   .solo > .solo-status { padding-inline: 28px; font-size: 21px; }
   .waiting-game > .solo-result { padding-inline: 28px; }
