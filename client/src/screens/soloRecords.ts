@@ -1,9 +1,9 @@
 // 홈에서 혼자 하는 게임의 목록과 최고 기록. 기록은 이 브라우저에만 저장한다.
-export const soloKinds = ["tic", "gomoku", "baseball", "word", "darts"] as const;
+export const soloKinds = ["tic", "gomoku", "baseball", "word", "darts", "yacht"] as const;
 export type SoloKind = typeof soloKinds[number];
 
 const units: Record<SoloKind, "판" | "점" | "시간"> = {
-  tic: "판", gomoku: "판", baseball: "시간", word: "시간", darts: "점",
+  tic: "판", gomoku: "판", baseball: "시간", word: "시간", darts: "점", yacht: "점",
 };
 export const goals: Record<SoloKind, string> = {
   tic: "질 때까지 몇 판 이길까?",
@@ -11,6 +11,7 @@ export const goals: Record<SoloKind, string> = {
   baseball: "숫자 3개를 빨리 맞히기",
   word: "자음·모음으로 빨리 맞히기",
   darts: "9발 던져 점수 모으기",
+  yacht: "족보 12개로 점수 모으기",
 };
 
 const KEY = "campfire.solo";

@@ -5,6 +5,7 @@ import { names, Preview } from "./GamePanel";
 import { SoloBoard } from "./SoloBoard";
 import { SoloDarts } from "./SoloDarts";
 import { SoloGuess } from "./SoloGuess";
+import { SoloYacht } from "./SoloYacht";
 import { bestRecord, formatRecord, goals, soloKinds, type SoloKind } from "./soloRecords";
 import "./game.css";
 import "./newGames.css";
@@ -21,7 +22,7 @@ export function SoloScreen({ home }: { home: () => void }) {
   if (kind) return <main className="waiting-game solo">
     <header><p>{names[kind]}</p><button onClick={close}>그만하기</button></header>
     {kind === "tic" || kind === "gomoku" ? <SoloBoard kind={kind} />
-      : kind === "darts" ? <SoloDarts /> : <SoloGuess kind={kind} timed />}
+      : kind === "darts" ? <SoloDarts /> : kind === "yacht" ? <SoloYacht /> : <SoloGuess kind={kind} timed />}
   </main>;
 
   return <main className="waiting-game solo">
