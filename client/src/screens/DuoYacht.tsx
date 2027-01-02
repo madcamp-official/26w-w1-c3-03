@@ -38,7 +38,7 @@ function equation(index: number, dice: number[]) {
 
 // 고른 족보와 직전 기록을 보여 주는 줄. 보여 줄 것이 없으면 children을 안내로 쓴다.
 export function TurnDetail({ dice, selected, last, by, children }: {
-  dice: number[]; selected?: number; last?: YachtGame["last"]; by: string; children: ReactNode;
+  dice: number[]; selected?: number; last?: YachtGame["last"]; by?: string; children: ReactNode;
 }) {
   return <div className="duo-detail" role="status">
     {selected !== undefined ? <>

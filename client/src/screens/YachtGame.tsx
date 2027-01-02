@@ -85,7 +85,7 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
     const expected = open ? points(dice) : 0;
     // 상대 차례에는 상대가 완성한 족보를 함께 본다. 주사위가 멈춘 뒤에 보여 준다.
     const theirs = now !== undefined && now !== mine && rolled && !settling && scores[now][i] === null;
-    const newest = last?.category === i && !rolled ? last.player - 1 : undefined;
+    const newest = !over && last?.category === i && !rolled ? last.player - 1 : undefined;
     const say = (seat: number) => names[seat] + " " +
       (scores[seat][i] !== null ? scores[seat][i] + "점" : seat === mine && open ? "예상 " + expected + "점" : "빈칸");
     // 조건을 갖춰야 점수가 나는 족보가 지금 주사위로 완성됐으면 빛나게 한다.
@@ -100,6 +100,15 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
     </button>;
   }
 
+  // 둘이 할 때는 아래 버튼 줄에, 혼자 할 때는 주사위 판 오른쪽 위에 둔다.
+  const toggle = <button className="yacht-toggle" aria-expanded={expanded} disabled={settling}
+    onClick={() => setExpanded(open => !open)}>
+    {expanded ? "족보 접기" : "족보 보기"}
+    <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
+      <path d={expanded ? "M4.5 7.5 10 13l5.5-5.5" : "M4.5 12.5 10 7l5.5 5.5"} />
+    </svg>
+  </button>;
+
   return <div className={"yacht-table" + (over ? " over" : "")}><div className="yacht-layout" data-expanded={over || expanded}>
     {!over && <>
       <YachtDice dice={dice} kept={kept} held={held} move={move} rolled={rolled}
@@ -107,28 +116,27 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
         canRoll={canRoll} canHold={canPick && rolls < ROLLS}
         onHold={at => choose({ move, category, held: held.map((keep, n) => n === at ? !keep : keep) })}
         onRoll={roll} />
+      {scores.length === 1 && toggle}
       <div className="game-actions">
         <button disabled={!canRoll} onClick={() => roll(false)}>
-          {!rolled ? "주사위 굴리기" : rolls === ROLLS ? "다 굴렸어요" : <>다시 굴리기 <small>{ROLLS - rolls}번 남음</small></>}</button>
-        <button className="yacht-toggle" aria-expanded={expanded} disabled={settling}
-          onClick={() => setExpanded(open => !open)}>
-          {expanded ? "족보 접기" : "족보 보기"} <span aria-hidden="true">{expanded ? "⌄" : "⌃"}</span>
-        </button>
+          {!rolled ? "주사위 굴리기" : rolls === ROLLS ? "다 굴렸어요" : <>다시 굴리기 {scores.length > 1 && <small>{ROLLS - rolls}번 남음</small>}</>}</button>
+        {scores.length > 1 && toggle}
         <button disabled={!canPick || category === undefined} onClick={() => category !== undefined && onScore(category)}>
           {canPick && category !== undefined ? categories[category].points(dice) + "점 기록" : "기록하기"}</button>
       </div>
     </>}
     {duo && <DuoTurn duo={duo} selected={canPick ? category : undefined} round={round} />}
-    {wide && !over && scores.length === 1 && <TurnDetail dice={dice} selected={canPick ? category : undefined} last={last} by="내가">
+    {wide && !over && scores.length === 1 && <TurnDetail dice={dice} selected={canPick ? category : undefined}>
       족보를 선택하면 점수가 여기에 보여요.
     </TurnDetail>}
     <div className="yacht-card" role="group" aria-label="점수판" data-seats={scores.length}>
-      <div className="yacht-score">
+      {/* 혼자 할 때 턴은 주사위 판 위에, 총점은 요트 아래에 보여 준다. */}
+      {scores.length > 1 && <div className="yacht-score">
         <span>{round}/{COUNT}턴</span>
         {sums.map(({ total }, seat) => <div key={seat} data-now={seat === now || undefined}>
           <small>{names[seat]}</small><strong>{total}점</strong>
         </div>)}
-      </div>
+      </div>}
       <div className="yacht-block">{categories.slice(0, UPPER).map((_, i) => row(i))}</div>
       <div className="yacht-sum">
         <span>소계</span>
@@ -141,13 +149,14 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
       </div>
       <div className="yacht-block">{row(CHOICE)}</div>
       <div className="yacht-block">{categories.slice(CHOICE + 1).map((_, i) => row(CHOICE + 1 + i))}</div>
+      {scores.length === 1 && <div className="yacht-sum yacht-total"><span>총점</span><b data-done={sums[0].bonus > 0 || undefined}>{sums[0].total}</b></div>}
     </div>
   </div></div>;
 }
 
 export function yachtHint(rolls: number) {
-  return !rolls ? "컵을 옮겨 놓으면 굴리고, 제자리에 놓으면 취소해요." : rolls === ROLLS ? "족보를 골라 기록해 주세요."
-    : "남길 주사위나 기록할 족보를 눌러요.";
+  return !rolls ? "컵을 잡고 흔들다 옆에 놓으면 굴러가요." : rolls === ROLLS ? "족보를 골라 기록해 주세요."
+    : "주사위를 남기고 컵을 흔들거나 족보를 골라요.";
 }
 
 export function YachtGame({ name, game, play, partnerNickname, archived, hidden, menu }: {

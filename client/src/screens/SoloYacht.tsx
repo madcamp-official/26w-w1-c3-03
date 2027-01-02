@@ -33,6 +33,6 @@ export function SoloYacht(rank: RankProps) {
       onScore={score} />
     {over ? <SoloResult kind="yacht" value={total} rank={{ ...rank, scores: scores as number[] }}
       again={() => { setGame(start()); setBest(false); reportPlay("yacht"); }} />
-      : <p className="yacht-hint" role="status">{yachtHint(rolls)}<span>굴림 {rolls} / {ROLLS}</span></p>}
+      : <p className="yacht-hint" role="status"><span>{scores.filter(score => score !== null).length + 1}/{scores.length}턴</span>{yachtHint(rolls)}<span>굴림 {rolls} / {ROLLS}</span></p>}
   </section>;
 }
