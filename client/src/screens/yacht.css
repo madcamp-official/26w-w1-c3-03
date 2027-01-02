@@ -118,21 +118,44 @@
 }
 .keep-label { position: absolute; top: 5px; left: 0; width: 54cqw; color: white; font: 12px/1.2 var(--ui); text-align: center; white-space: nowrap; pointer-events: none; }
 .cube, .cube i, .die-shadow { position: absolute; inset: 0; }
-.cube { transform-style: preserve-3d; transition: scale .14s; }
-.cube i {
-  --edge: calc(var(--die) / 2); display: block; backface-visibility: hidden; border-radius: 16%; overflow: hidden;
-  background: linear-gradient(rgb(40 32 20 / var(--shade, 0)) 0 0), var(--side, #fffdf6); box-shadow: inset 0 0 0 1.5px rgb(25 27 21 / .55);
+.cube {
+  --ivory: #fff9e5;
+  --rim: #f3bf69;
+
+  transform-style: preserve-3d; transition: scale .14s;
 }
-.cube svg { display: block; fill: var(--ink); }
+.cube i {
+  --edge: calc(var(--die) / 2);
+  display: block; backface-visibility: hidden; border-radius: 23%;
+  transform-style: preserve-3d;
+  background: radial-gradient(ellipse at 44% 38%, var(--ivory) 42%, #ffe6ae 89%);
+  box-shadow: inset 0 1px 1px #fff, inset 0 -2px 2px var(--rim), inset 0 0 0 1px #ffdc94;
+}
+/* 둥근 모서리 뒤를 채워 굴릴 때 주사위 사이로 바닥이 비치지 않게 한다. */
+.cube i::before, .cube i::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+}
+.cube i::before {
+  transform: translateZ(calc(var(--die) * -.055)) scale(.985);
+  background: var(--rim); border-radius: 17%;
+}
+.cube i::after {
+  background: rgb(154 83 20 / var(--shade, 0));
+}
+.cube svg {
+  display: block; width: 100%; height: 100%; position: relative;
+  fill: #222c49; stroke: #101934; stroke-width: .45;
+  filter: drop-shadow(0 1px .3px #fff);
+}
+.cube .paw-print, .cup-die .paw-print { fill: #e8514f; stroke: #c7383b; stroke-width: .5; }
 .cube [data-face="1"] { transform: translateZ(var(--edge)); }
-.cube [data-face="1"] circle { fill: #d8402a; r: 6.5px; }
 .cube [data-face="2"] { transform: rotateX(-90deg) translateZ(var(--edge)); }
 .cube [data-face="3"] { transform: rotateY(90deg) translateZ(var(--edge)); }
 .cube [data-face="4"] { transform: rotateY(-90deg) translateZ(var(--edge)); }
 .cube [data-face="5"] { transform: rotateX(90deg) translateZ(var(--edge)); }
 .cube [data-face="6"] { transform: rotateY(180deg) translateZ(var(--edge)); }
-.die-slot[aria-pressed="true"] .cube { --side: #d9f08f; }
-.die-slot[data-old] .cube { --side: #b9c7ac; }
+.die-slot[aria-pressed="true"] .cube { --ivory: #e0f8ad; --rim: #99c669; }
+.die-slot[data-old] .cube { --ivory: #d7d5c7; --rim: #b3ae9a; }
 .die-shadow { border-radius: 24%; background: #16331a; filter: blur(4px); opacity: 0; pointer-events: none; }
 .die-slot[data-away] > * { visibility: hidden; }
 .die-slot[data-in-cup] .cube { scale: 0; }
@@ -151,8 +174,8 @@
 .cup-band { fill: #ffd95e; }
 .cup-dice { visibility: hidden; }
 .yacht-cup:is([data-loaded], [data-full]) .cup-dice { visibility: visible; }
-.cup-die rect { fill: #fffdf6; stroke-width: 2; }
-.cup-die circle { fill: var(--ink); stroke: none; }
+.cup-die rect { fill: #fff6dc; stroke: #d99c4b; stroke-width: 1.5; }
+.cup-die circle { fill: #222c49; stroke: none; }
 @media (prefers-reduced-motion: no-preference) {
   .yacht-cup[data-ready]:not([data-held]) svg { animation: cup-nudge 2.6s ease-in-out infinite; }
 }
