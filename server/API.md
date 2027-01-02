@@ -367,7 +367,7 @@ node server/index.mjs
 | 요청 | 입력 | 응답 |
 | --- | --- | --- |
 | GET /api/auth/board | 선택 쿼리 `category`, `before` (마지막 글 ID) | `cat`, 최신순 `posts` 최대 20개, `more` |
-| POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
+| POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담, 홍보), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
 | GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments` |
 | POST /api/auth/board?id=글ID | JSON `body` 1~200자 | 201 및 부모 글 `id` |
 

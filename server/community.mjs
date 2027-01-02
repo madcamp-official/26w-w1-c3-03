@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import catalog from "./catalog.json" with { type: "json" };
 import { boardRepository } from "./db/board.mjs";
 
-export const boardGroups=["같이해요","질문","잡담"];
+export const boardGroups=["같이해요","질문","잡담","홍보"];
 const clean=value=>typeof value==="string"?value.trim():"";
 const publicEntry=(entry,owner)=>({id:entry.id,category:entry.category,title:entry.title,body:entry.body,
   cat:entry.cat,created:entry.created,mine:Number(entry.author===owner)});
