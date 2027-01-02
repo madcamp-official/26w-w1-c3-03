@@ -205,9 +205,21 @@ function groupComments(comments: Entry[]) {
   return Array.from(groups, ([id, group]) => ({ id, ...group }));
 }
 
-function Filters({ value, select, writing = false }: { value: string; select: (s: string) => void; writing?: boolean }) {
+const categoryIcons: Record<string, string> = {
+  홍보: "M4 8h4l10-4v15L8 15H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2ZM8 8v7m-3 0 1 6h4l-1-5m12-6v3",
+  전체: "M4 3h5q1 0 1 1v5q0 1-1 1H4q-1 0-1-1V4q0-1 1-1ZM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+  같이해요: "M14 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM2 20q0-6 8-6t8 6M17 5a3.5 3.5 0 0 1 0 7m2 3q3 1 3 5",
+  질문: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM9 9a3 3 0 1 1 5 2.2Q12 12.5 12 14m0 3v.2",
+  잡담: "M21 11c0 5-4 8-9 8l-3-.4L4 21l1-5a8 8 0 0 1-2-5c0-5 4-8 9-8s9 3 9 8ZM8 11h.2m3.8 0h.2m3.8 0h.2",
+};
+
+function Filters({ value, select, writing = false, icons = false }: { value: string; select: (s: string) => void; writing?: boolean; icons?: boolean }) {
   return <nav aria-label="게시글 분류">{(writing ? writingCategories : categories).map(c =>
-    <button type="button" key={c} data-kind={c} aria-pressed={value === c} onClick={() => select(c)}>{c}</button>)}</nav>;
+    <button type="button" key={c} data-kind={c} aria-pressed={value === c} onClick={() => select(c)}>
+      {icons && <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none"
+        stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={categoryIcons[c]} /></svg>}
+      {c}
+    </button>)}</nav>;
 }
 
 const prompts: Record<string, string> = {
@@ -593,16 +605,13 @@ export function BoardScreen({ home }: { home: () => void }) {
   const navigationLocked = saving || processing;
   const locked = navigationLocked || writing || !!editingReply;
   const writeButton = <button className="board-action write-post" disabled={navigationLocked || writing}
-    onClick={() => leaveReply(() => writePost())}>＋　{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
+    onClick={() => leaveReply(() => writePost())}>{wide ? <BoardIcon name="edit" /> : "＋　"}{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
   return <main className="community" data-wide={wide}>
     {wide && <header className="board-desktop">
-      <div className="board-brand">
-        <button type="button" className="board-home" disabled={navigationLocked || writing} onClick={() => leaveReply(home)} aria-label="몰입 냥이 홈으로" title="홈으로">
-          <BoardCat index={2} /><b>몰입 냥이</b>
-        </button>
-        <span className="board-location">몰캠 게시판</span>
-      </div>
-      <div inert={navigationLocked}><Filters value={category} select={next => leaveReply(() => navigateBoard(next))} /></div>
+      <button type="button" className="board-home" disabled={navigationLocked || writing} onClick={() => leaveReply(home)} aria-label="몰입 냥이 홈으로" title="홈으로">
+        <BoardCat index={2} /><b>몰입 냥이</b>
+      </button>
+      <div inert={navigationLocked}><Filters icons value={category} select={next => leaveReply(() => navigateBoard(next))} /></div>
       {!writing && writeButton}
     </header>}
     <div className="board-layout" data-writing={writing}>
