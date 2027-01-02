@@ -225,7 +225,7 @@ export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pen
       {Array.from({ length: DICE }, (_, i) => {
         const value = dice[i] ?? 0;
         const keep = rolled && !!held[i];
-        return <button key={i} className="die-slot" disabled={!canHold} aria-pressed={keep} data-old={!rolled || undefined}
+        return <button key={i} className="die-slot" disabled={!canHold} aria-pressed={keep}
           data-in-cup={gathered && !keep || undefined}
           aria-label={value && !rolling ? "주사위 " + value : "굴리기 전 주사위"} onClick={() => onHold(i)}>
           <span className="die-shadow" /><Cube />
@@ -235,7 +235,7 @@ export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pen
     {grabbed && <CupHome />}
     <div className="yacht-cup" ref={cup} aria-hidden="true" data-ready={canRoll || undefined} data-held={grabbed || undefined}
       data-returning={grabbed && returning || undefined}
-      data-loaded={gathered || (!rolled && !dice.length) || undefined}
+      data-loaded={gathered || !rolled || undefined}
       onPointerDown={event => {
         if (!canRoll || hand.current || event.button) return;
         event.currentTarget.setPointerCapture(event.pointerId);

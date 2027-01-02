@@ -225,7 +225,6 @@
   }
   & .yacht-card .yacht-row [data-expected] { background: transparent; color: #79664d; }
   & .yacht-row [data-expected]:empty::before { content: "–"; color: #ad9f89; }
-  & .yacht-row [data-expected]:not(:empty)::before { content: "예상"; font: 12px/1.1 var(--ui); }
   & .yacht-card .yacht-row:enabled:hover { border-color: var(--ink); filter: none; }
   & .yacht-card .yacht-row[data-glow] { background: #e4f5e4; border-color: #8cc2a8; box-shadow: none; animation: none; }
   & .yacht-card .yacht-row[aria-pressed=true] { background: #ffec9f; border-color: var(--ink); outline: 1px solid; box-shadow: 0 2px var(--ink); }

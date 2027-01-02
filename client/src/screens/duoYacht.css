@@ -101,11 +101,14 @@
   & .duo-sum span { padding-left: 1.25cqw; text-align: left; }
   & .duo-sum b { font-weight: 400; }
   & .duo-scores p { align-self: center; font: 500 max(11px,1.42cqw) var(--text); color: #716859; }
-  & .duo-scores .yacht-row { height: 100%; border: 0; border-radius: 1cqw; box-shadow: none; animation: none; }
+  & .duo-scores .yacht-row { height: 100%; border: 0; border-radius: 1cqw; }
   & .yacht-row:nth-child(even) { background: #faf8f2; }
   & .yacht-row:enabled:hover { background: #fff4cc; }
+  & .yacht-row[data-glow] { background: #fff3b8; }
   & .yacht-row[aria-pressed=true] { background: #ffec9f; outline: 2px solid; outline-offset: -2px; }
-  & .duo-scores .yacht-row > span { background: none; animation: none; padding-left: 1.2cqw; gap: 1.1cqw; }
+  & .duo-scores .yacht-row > span { padding-left: 1.2cqw; gap: 1.1cqw; }
+  /* 완성한 족보는 빛이 지나가는 배경을 그대로 쓴다. */
+  & .duo-scores .yacht-row:is(:not([data-glow]), [aria-pressed=true]) > span { background: none; }
   & .yacht-row :is(.die,.yacht-mark) { width: 2.15cqw; height: 2.15cqw; }
   & .yacht-row .die rect { fill: var(--paper); stroke: var(--ink); }
   & .yacht-row .die circle { fill: var(--ink); }
@@ -113,11 +116,9 @@
   & .duo-scores .yacht-row > b { border: none; background: none; color: #387661; font: 1.14em var(--ui); display: flex; justify-content: center; align-items: center; gap: 1cqw; }
   & .duo-scores .yacht-row > b:last-child { color: #375b7e; }
   & .duo-scores .yacht-row > b:empty::before { content: "–"; color: #b2aa99; }
-  & .duo-scores .yacht-row [data-expected]:not(:empty) { color: var(--ink); }
-  & .yacht-row [data-expected]:not(:empty)::before { content: "예상"; font-size: .65em; }
+  & .duo-scores .yacht-row [data-expected]:not(:empty) { color: #62665e; }
   & .duo-scores .yacht-row[aria-pressed=true] [data-expected]:not(:empty) {
     background: var(--ink); color: white; border-radius: 1cqw; margin-inline: .9cqw; height: 76%;
-    &::before { content: "선택"; }
   }
 }
 .duo-yacht:is([data-my-turn=false],[data-confirming]) .yacht-layout > .game-actions { display: none; }
