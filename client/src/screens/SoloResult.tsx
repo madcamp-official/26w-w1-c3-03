@@ -9,6 +9,15 @@ export function YachtSummary({ total, title }: { total: number; title: string })
   </div>;
 }
 
+// PC에서 점수를 겨루는 게임이 끝났을 때 보여 주는 상자. previous는 이번 판 전의 최고 기록이다.
+export function Trophy({ total, fresh, previous, done }: { total: number; fresh: boolean; previous?: number; done: string }) {
+  return <div className="pc-trophy" role="status">
+    <h2>{fresh ? previous ? "최고 기록을 깼다냥!" : "첫 기록이다냥!" : done}</h2>
+    <strong>{total}점</strong>
+    {previous !== undefined && <p>{fresh ? "이전 최고 기록보다 " + (total - previous) + "점 높아요" : "최고 기록 " + previous + "점"}</p>}
+  </div>;
+}
+
 // 1인용 게임이 끝났을 때의 기록과 다시 하기 버튼. value가 없으면 기록하지 않은 판이다.
 // 랭킹이 있는 게임은 이번 판의 점수를 rank로 받는다.
 export function SoloResult({ kind, value, fresh, again, rank }: {

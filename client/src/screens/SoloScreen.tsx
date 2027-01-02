@@ -41,8 +41,7 @@ export function SoloScreen({ home }: { home: () => void }) {
   const open = (next: SoloKind | "daily") => go("forward", () => setKind(next));
   useScreenBack(ranking ? () => showRanking(null) : kind ? close : home);
 
-  const desktopScale = useSoloScale();
-  const scale = kind === "yacht" ? 0 : desktopScale;
+  const scale = useSoloScale();
   // 하던 판을 이어서 할 수 있게 랭킹을 보는 동안 게임 화면은 숨기기만 한다.
   if (kind) return <><main hidden={!!ranking} style={scale ? { zoom: scale } : undefined} className={scale ? "solo-pc" : "waiting-game solo solo-play"} data-kind={kind}>
     <SoloDesktop.Provider value={!!scale}>

@@ -4,7 +4,7 @@ import rules from "../../../server/games/rules.json";
 import { Dartboard, useFlight, useThrow } from "./DartsGame";
 import type { RankProps } from "./RankingScreen";
 import { useSoloScale } from "./SoloPC";
-import { SoloResult } from "./SoloResult";
+import { SoloResult, Trophy } from "./SoloResult";
 import { bestRecord, reportPlay, saveRecord, useRankingAtEnd } from "./soloRecords";
 
 const ROUNDS = rules.darts.soloRounds; // 둘이 할 때처럼 3발씩 세 번 던진다.
@@ -51,11 +51,7 @@ export function SoloDarts(rank: RankProps) {
       {board}
       {result && <div className="pc-last">마지막 세 발　{scores.slice(-perRound).join(" + ")}</div>}
       <aside className={result ? "pc-final" : ""}>
-        {result ? <div className="pc-trophy" role="status">
-          <h2>{fresh ? previous ? "최고 기록을 깼다냥!" : "첫 기록이다냥!" : "모두 던졌다냥!"}</h2>
-          <strong>{total}점</strong>
-          {previous !== undefined && <p>{fresh ? "이전 최고 기록보다 " + (total - previous) + "점 높아요" : "최고 기록 " + previous + "점"}</p>}
-        </div> : <>
+        {result ? <Trophy total={total} fresh={fresh} previous={previous} done="모두 던졌다냥!" /> : <>
           <h2>가운데를 노려라냥!</h2><p>{count}발을 던져 점수를 모아요.</p>
           <div className="pc-score">
             <span>현재 점수<strong>{total}점</strong></span>

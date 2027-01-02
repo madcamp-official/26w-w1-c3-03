@@ -42,9 +42,9 @@ function Mark({ category }: { category: number }) {
 
 // 주사위와 점수판. 둘이 하는 게임과 1인용 게임이 함께 쓴다. 다음 행동을 정하면 onRoll과 onScore로 알린다.
 // scores는 1P, 2P 순서이고 혼자 하면 하나뿐이다. mine과 turn은 그 안에서의 자리다.
-export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, last, ready, over, hidden, onRoll, onScore }: {
+export function YachtTable({ duo, pc, dice, kept, rolls, scores, mine, turn, names, last, ready, over, hidden, onRoll, onScore }: {
   dice: number[]; kept: boolean[]; rolls: number; scores: YachtScores[]; mine: number; turn?: number; names: string[];
-  duo?: Duo;
+  duo?: Duo; pc?: boolean; // pc는 혼자 하는 게임의 PC 화면이다. 족보를 접지 않고 늘 옆에 둔다.
   last?: YachtGameState["last"]; ready: boolean; over: boolean; hidden?: boolean;
   onRoll: (keep: boolean[]) => void; onScore: (category: number) => void;
 }) {
@@ -100,20 +100,20 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
     </button>;
   }
 
-  return <div className={"yacht-table" + (over ? " over" : "")}><div className="yacht-layout" data-expanded={over || expanded}>
+  return <div className={"yacht-table" + (over ? " over" : "")}><div className="yacht-layout" data-expanded={over || pc || expanded}>
     {!over && <>
       <YachtDice dice={dice} kept={kept} held={held} move={move} rolled={rolled}
         rolling={settling && rolled} shaken={shaken.current} pending={pending === move && !active}
         canRoll={canRoll} canHold={canPick && rolls < ROLLS}
         onHold={at => choose({ move, category, held: held.map((keep, n) => n === at ? !keep : keep) })}
         onRoll={roll} />
-      <button className="yacht-toggle" aria-label={expanded ? "족보 접기" : "족보 보기"} aria-expanded={expanded} disabled={settling}
+      {!pc && <button className="yacht-toggle" aria-label={expanded ? "족보 접기" : "족보 보기"} aria-expanded={expanded} disabled={settling}
         onClick={() => setExpanded(open => !open)}>
         족보<span> {expanded ? "접기" : "보기"}</span>
         <svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
           <path d={expanded ? "M4.5 7.5 10 13l5.5-5.5" : "M4.5 12.5 10 7l5.5 5.5"} />
         </svg>
-      </button>
+      </button>}
       <div className="game-actions">
         <button disabled={!canRoll} onClick={() => roll(false)}>
           {!rolled ? "주사위 굴리기" : rolls === ROLLS ? "다 굴렸어요" : "다시 굴리기"}</button>
@@ -122,9 +122,7 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
       </div>
     </>}
     {duo && <DuoTurn duo={duo} selected={canPick ? category : undefined} />}
-    {wide && !over && scores.length === 1 && <TurnDetail dice={dice} selected={canPick ? category : undefined}>
-      족보를 선택하면 점수가 여기에 보여요.
-    </TurnDetail>}
+    {pc && !over && <TurnDetail dice={dice} selected={canPick ? category : undefined}>{yachtHint(rolls)}</TurnDetail>}
     <div className="yacht-card" role="group" aria-label="점수판" data-seats={scores.length}>
       {/* 둘이 할 때는 양쪽 점수 열 위에 이름을 붙인다. 이름은 족보 버튼에서도 읽어 준다. */}
       {scores.length > 1 && ["left", "right"].map(side => <div key={side} className="yacht-names" data-side={side} aria-hidden="true">

@@ -2,8 +2,9 @@ import { useEffect, useState } from "react";
 import { categories, emptyScores, roll, ROLLS, totals } from "../../../server/games/yachtRules.mjs";
 import type { YachtGame, YachtScores } from "../types";
 import type { RankProps } from "./RankingScreen";
-import { SoloResult, YachtSummary } from "./SoloResult";
-import { reportPlay, saveRecord, useRankingAtEnd } from "./soloRecords";
+import { useSoloScale } from "./SoloPC";
+import { SoloResult, Trophy, YachtSummary } from "./SoloResult";
+import { bestRecord, reportPlay, saveRecord, useRankingAtEnd } from "./soloRecords";
 import { roundOf, yachtHint, YachtTable } from "./YachtGame";
 
 const one = () => Math.floor(Math.random() * 6) + 1;
@@ -12,7 +13,9 @@ const start = () => ({ ...fresh, scores: emptyScores() as YachtScores, last: und
 
 // 혼자서는 승패 없이 합계만 기록한다.
 export function SoloYacht(rank: RankProps) {
+  const pc = !!useSoloScale();
   const [game, setGame] = useState(start);
+  const [previous, setPrevious] = useState(() => bestRecord("yacht"));
   const [best, setBest] = useState(false);
   const { dice, kept, rolls, scores, last } = game;
   const over = !scores.includes(null);
@@ -26,13 +29,18 @@ export function SoloYacht(rank: RankProps) {
     if (!next.includes(null)) setBest(saveRecord("yacht", totals(next).total));
   }
 
-  return <section className={"game-panel yacht-game" + (over ? " over" : "")}>
-    {over && <YachtSummary total={total} title={best ? "최고 기록 갱신!" : scores.length + "턴 완료!"} />}
-    <YachtTable dice={dice} kept={kept} rolls={rolls} scores={[scores]} names={["나"]} last={last} mine={0} turn={0} ready={!over} over={over}
+  const pills = [roundOf([scores]) + "/" + scores.length + "턴", "굴림 " + rolls + " / " + ROLLS]
+    .map(text => <span key={text} className="yacht-pill">{text}</span>);
+  const done = scores.length + "턴 완료!";
+  return <section className={(pc ? "pc-yacht" : "game-panel") + " yacht-game" + (over ? " over" : "")}>
+    {over ? pc ? <Trophy total={total} fresh={best} previous={previous} done={done} />
+      : <YachtSummary total={total} title={best ? "최고 기록 갱신!" : done} />
+      : pc && <div className="pc-turn"><h2>족보를 채워라냥!</h2>{pills}</div>}
+    <YachtTable pc={pc} dice={dice} kept={kept} rolls={rolls} scores={[scores]} names={["나"]} last={last} mine={0} turn={0} ready={!over} over={over}
       onRoll={keep => { const next = roll(dice, rolls, keep, one); if (next) setGame({ dice: next, kept: rolls ? keep : [], rolls: rolls + 1, scores, last }); }}
       onScore={score} />
     {over ? <SoloResult kind="yacht" value={total} rank={{ ...rank, scores: scores as number[] }}
-      again={() => { setGame(start()); setBest(false); reportPlay("yacht"); }} />
-      : <p className="yacht-hint" role="status"><span className="yacht-pill">{roundOf([scores])}/{scores.length}턴</span>{yachtHint(rolls)}<span className="yacht-pill">굴림 {rolls} / {ROLLS}</span></p>}
+      again={() => { setPrevious(bestRecord("yacht")); setGame(start()); setBest(false); reportPlay("yacht"); }} />
+      : !pc && <p className="yacht-hint" role="status">{pills[0]}{yachtHint(rolls)}{pills[1]}</p>}
   </section>;
 }

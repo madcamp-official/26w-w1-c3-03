@@ -22,8 +22,7 @@ const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "
 export function RankingScreen({ game, scores, total, onRegistered, again, close }: {
   game: RankedGame; scores?: number[]; total?: number; onRegistered: () => void; again: () => void; close: () => void;
 }) {
-  const desktopScale = useSoloScale();
-  const scale = game === "yacht" ? 0 : desktopScale;
+  const scale = useSoloScale();
   const started = useRef(false);
   const [data, setData] = useState<Ranking>();
   const [busy, setBusy] = useState(false);
@@ -80,7 +79,7 @@ export function RankingScreen({ game, scores, total, onRegistered, again, close 
       <button onClick={close}><span aria-hidden="true">‹</span> {game === "yacht" && ended ? "족보 보기" : "돌아가기"}</button>
     </header>
     <section className="game-panel ranking-panel">
-      {game === "yacht" && ended ? <YachtSummary total={total} title={title} /> :
+      {game === "yacht" && ended && !scale ? <YachtSummary total={total} title={title} /> :
         <div className="game-title">{ended && <p className="pen">이번 {isTimed(game) ? "기록" : "점수"} {formatRecord(game, total)}</p>}<h2 role="status">{title}</h2></div>}
       {total === 0 ? <p>0점은 랭킹에 올라가지 않아요.</p>
         : ended && data?.admin ? <p>관리자는 랭킹에 올라가지 않아요.</p>

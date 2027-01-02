@@ -461,26 +461,6 @@
     & .yacht-total b { font-size: 24px; }
   }
 }
-/* 배경은 다른 1인용 게임과 같게, PC에서는 화면 전체를 한 색으로 둔다. */
-@media (min-width: 960px) and (any-pointer: fine) {
-  body:has(> #root > .solo-play[data-kind="yacht"]), .solo-play[data-kind="yacht"] { background: var(--paper); }
-}
-/* PC에서는 둘이 할 때처럼 화면을 가득 쓰고, 고른 족보와 점수를 버튼 아래에 보여 준다. */
-@media (min-width: 960px) and (min-height: 580px) and (any-pointer: fine) {
-  #root:has(> .solo-play[data-kind="yacht"]) { width: min(100%, 1440px); height: min(100%, 900px); }
-  .solo-play[data-kind="yacht"] { border-radius: 0; }
-  .solo-play[data-kind="yacht"] > .yacht-game:not(.over) { padding-block: 6px 14px; }
-  .solo-play .yacht-game:not(.over) .yacht-table > .yacht-layout {
-    --panel: var(--first-tint);
-    grid-template-rows: minmax(0, 1fr) 44px 30px;
-    font: clamp(15px, 2.5cqw, 18px) var(--ui);
-    & > .duo-detail { grid-area: 3 / 1; }
-    &[data-expanded="true"] {
-      grid-template-rows: minmax(0, 1fr) min(365px, max(274px, 100cqh - 240px)) 44px 30px;
-      & > .duo-detail { grid-row: 4; }
-    }
-  }
-}
 .solo-play[data-kind="yacht"] {
   & .yacht-game > .yacht-hint {
     display: flex; gap: 10px; align-items: center; justify-content: space-between;
