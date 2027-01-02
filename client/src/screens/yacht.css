@@ -29,7 +29,7 @@
 .yacht-block { min-height: 0; display: flex; flex-direction: column; flex: 1 1 0; background: var(--paper); }
 .yacht-block:has(> :nth-child(5)) { flex-grow: 5; }
 .yacht-block:has(> :nth-child(6)) { flex-grow: 6; }
-.yacht-row, .yacht-total {
+.yacht-row {
   display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: var(--seat); grid-auto-flow: column;
 }
 .yacht-row {
@@ -44,7 +44,7 @@
 .yacht-row .die circle { fill: white; r: 5px; }
 .yacht-row em { font-style: normal; letter-spacing: -.02em; }
 .yacht-row small { display: none; }
-.yacht-row > b, .yacht-total b { border-left: 1px solid var(--ink); }
+.yacht-row > b { border-left: 1px solid var(--ink); }
 .yacht-row > b { display: grid; place-items: center; font-size: 17px; font-variant-numeric: tabular-nums; }
 .yacht-card [data-now] { background: var(--now); }
 .yacht-row [data-expected] { color: #8a6a1c; font-size: 15px; }
@@ -75,10 +75,6 @@
 .yacht-sum b { display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--ink); background: #77756d; font-size: 15px; font-variant-numeric: tabular-nums; }
 .yacht-sum b i { font-style: normal; font-size: 12px; opacity: .85; }
 .yacht-sum b[data-done] { background: var(--green); color: var(--ink); }
-.yacht-note { display: none; }
-.yacht-total { flex: 1.15 1 0; min-height: 0; border: var(--line); background: #45443f; color: white; }
-.yacht-total span { display: flex; align-items: center; justify-content: center; font-size: 16px; }
-.yacht-total b { display: grid; place-items: center; background: var(--paper); color: var(--ink); font-size: 20px; font-variant-numeric: tabular-nums; }
 
 /* 주사위를 굴리는 판. 세로로 길면 주사위를 세로로 놓고 통을 아래에 둔다. */
 .yacht-tray {
@@ -195,8 +191,6 @@
   .yacht-sum { font-size: 16px; }
   .yacht-sum b { font-size: 18px; }
   .yacht-sum b i { font-size: 14px; }
-  .yacht-total span { font-size: 20px; }
-  .yacht-total b { font-size: 26px; }
 }
 
 /* 채팅을 함께 보여 주는 동안에는 차례를 점수판의 노란 칸과 아래 안내로 알린다. */
@@ -216,10 +210,9 @@
 /* 낮은 화면에서는 점수판만 스크롤하고 굴리기와 결과 버튼은 남긴다. */
 @container yacht (height < 320px) {
   .yacht-card { overflow-y: auto; scrollbar-width: thin; }
-  .yacht-block, .yacht-sum, .yacht-total { flex: none; }
+  .yacht-block, .yacht-sum { flex: none; }
   .yacht-row { flex: none; height: 24px; }
   .yacht-sum { height: 36px; }
-  .yacht-total { height: 26px; }
   .yacht-game .yacht-layout > .game-actions button { height: 36px; font-size: 14px; }
 }
 @container (height < 650px) {
@@ -245,7 +238,7 @@
   & > .yacht-card { display: none; }
   &[data-expanded="false"] > .game-actions button:last-child { display: none; }
   &[data-expanded="true"] {
-    grid-template-rows: minmax(0, 1fr) min(max(59cqh, 260px), 385px, calc(100cqh - 150px)) auto;
+    grid-template-rows: minmax(0, 1fr) min(max(64cqh, 277px), 390px, calc(100cqh - 144px)) auto;
     @container yacht (width >= 550px) and (height < 340px) {
       grid-template-rows: minmax(0, 1fr) 132px auto;
     }
@@ -255,11 +248,10 @@
       overscroll-behavior: contain; overflow-anchor: none; padding: 3px; gap: 4px;
       --seat: clamp(46px, 16cqw, 75px);
     }
-    & .yacht-block, & .yacht-sum, & .yacht-total { flex: none; }
+    & .yacht-block, & .yacht-sum { flex: none; }
     & .yacht-row { flex: none; height: 40px; }
-    & .yacht-total { height: 34px; }
     & .yacht-sum { height: 42px; }
-    & .yacht-row small, & .yacht-note { display: none; }
+    & .yacht-row small { display: none; }
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -291,19 +283,18 @@
 .yacht-game .yacht-table > .yacht-layout[data-expanded="true"] > .yacht-card[data-seats] {
   --seat: clamp(23px, 7.3cqw, 34px);
   display: grid; grid-auto-flow: column;
-  grid-template: 38px repeat(6, minmax(32px, 1fr)) 27px / minmax(0, 44fr) minmax(0, 56fr);
+  grid-template: 38px repeat(6, minmax(40px, 1fr)) / minmax(0, 46.5fr) minmax(0, 53.5fr);
   gap: 5px 7px; padding: 3px; scroll-padding-top: 40px;
   font-size: clamp(13px, 4cqw, 17px);
-  & .yacht-total { display: none; }
   & .yacht-score {
     grid-area: 1 / 1 / 2 / -1; display: grid; align-items: stretch;
-    grid-template-columns: auto 1fr 1fr; gap: 6px; background: var(--paper);
+    grid-template-columns: auto; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; background: var(--paper);
     position: sticky; top: -2px; z-index: 3;
     & > span { align-self: center; padding: 0 4px; }
     & > div {
       display: flex; align-items: center; justify-content: space-between; min-width: 0;
       padding: 0 8px; gap: 5px; border-radius: 12px; background: var(--first-tint); color: var(--first);
-      &:last-child { background: var(--second-tint); color: var(--second); }
+      &:nth-of-type(2) { background: var(--second-tint); color: var(--second); }
       &[data-now] { box-shadow: inset 0 0 0 2px currentColor; }
     }
     & small { font: inherit; color: inherit; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -330,17 +321,13 @@
     }
   }
   & .yacht-sum {
-    grid-area: 8 / 1 / 9 / -1; height: auto; border: none; border-radius: 8px;
+    border: none; border-radius: 8px; overflow: hidden;
     background: #f0efdf; color: var(--ink);
-    grid-template-columns: auto 1fr 1fr auto .7fr .7fr; overflow: hidden;
-    & span { justify-content: center; padding: 0 6px; }
     & b { border: none; font-size: 14px; }
   }
-  &[data-seats="2"] {
+  &[data-seats] {
     --seat: clamp(36px, 11.5cqw, 48px);
     --sum-height: 40px;
-    grid-template-columns: minmax(0, 46.5fr) minmax(0, 53.5fr);
-    grid-template-rows: 38px repeat(6, minmax(40px, 1fr));
 
     /* 숫자 족보 바로 아래에 같은 점수 열로 소계와 보너스를 잇는다. */
     & .yacht-score + .yacht-block {
@@ -350,7 +337,7 @@
     }
     & .yacht-sum {
       grid-area: 2 / 1 / -1; align-self: end; height: var(--sum-height); padding: 3px 4px;
-      grid-template-columns: minmax(0, 1fr) repeat(2, var(--seat)); gap: 2px;
+      grid-template-columns: minmax(0, 1fr) repeat(var(--seats, 1), var(--seat)); gap: 2px;
       & span { justify-content: start; padding-left: 3px; }
       & b { position: relative; padding-bottom: 6px; border-radius: 6px; }
       & small { position: absolute; top: calc(50% + 4px); font: 10px/1 var(--ui); }
@@ -377,36 +364,19 @@
     }
   }
   &[data-seats="1"] {
-    --seat: clamp(31px, 10cqw, 56px);
-    & .yacht-score > div:last-child { background: var(--first-tint); color: var(--first); }
-    & .yacht-sum {
-      grid-column: 1; grid-template-columns: auto 1fr auto 1fr;
-      & b:nth-of-type(2) { background: var(--first-tint); color: var(--first); }
-      & b[data-done] { background: var(--first-fill); color: var(--first); }
-    }
-    & .yacht-total {
-      display: grid; grid-area: 8 / 2; height: auto; border: 0;
-      grid-auto-columns: 35%; background: var(--ink); border-radius: 9px;
-      & b { background: var(--green); color: var(--ink); font-size: 18px; }
-    }
-    @container yacht (width < 510px) {
-      grid-template-rows: 32px repeat(6, minmax(26px, 1fr)) 42px;
-      gap: 3px 5px;
-      & .yacht-row { padding: 2px; }
-      & .yacht-sum {
-        grid-template: 1fr 1fr / auto 1fr;
-        & span { white-space: nowrap; padding-inline: 4px; font-size: 12px; }
-        & b, & i { font-size: 12px; }
-      }
-      & .yacht-total { grid-auto-columns: 48%; }
-    }
+    --seat: clamp(44px, 13cqw, 64px);
+    /* 가로로 눕힌 휴대폰에서는 족보 12개를 네 열로 한 번에 보여 준다. */
     @container yacht (width >= 550px) and (height < 340px) {
+      --seat: 40px; font-size: 14px;
       grid-template: 26px repeat(3, minmax(29px, 1fr)) / 1fr 1fr 1.35fr 1.35fr;
-      --seat: 32px; font-size: 14px;
       & .yacht-score { grid-column: 1 / 3; }
-      & .yacht-sum { grid-area: 1 / 3; }
-      & .yacht-sum span { font-size: 12px; padding-inline: 2px; }
-      & .yacht-total { grid-area: 1 / 4; }
+      & .yacht-score + .yacht-block { display: contents; }
+      & .yacht-sum {
+        grid-area: 1 / 3 / 2 / -1; align-self: stretch; height: auto; padding: 0 0 0 4px;
+        grid-template-columns: minmax(0, 1fr) auto;
+        & b { padding: 0 8px; }
+        & small { position: static; margin-left: 5px; font-size: 12px; }
+      }
     }
   }
   @container yacht (width < 350px) {
@@ -414,21 +384,35 @@
     & .yacht-score > div { padding: 0 6px; }
   }
   @container yacht (height < 510px) {
-    grid-template-rows: 32px repeat(6, minmax(29px, 1fr)) 24px;
     gap: 3px 5px;
   }
   @container yacht (height < 625px) and (width >= 450px) {
-    grid-template-rows: 32px repeat(6, minmax(27px, 1fr)) 24px;
     gap: 3px 5px; font-size: 15px;
     & .yacht-row { padding: 2px; }
   }
   @container yacht (height < 399px) and (width < 450px) {
-    &[data-seats="2"] { grid-template-rows: 32px repeat(6, max(34px, calc((100cqh - 190px) / 3))); }
+    &[data-seats] { grid-template-rows: 32px repeat(6, max(34px, calc((100cqh - 190px) / 3))); }
   }
 }
 @media (min-width: 960px) {
   .gaming .yacht-game.over {
     background: linear-gradient(115deg, #fff1b2aa, var(--paper) 46%, #d8f1ceaa);
+  }
+}
+/* PC에서는 둘이 할 때처럼 화면을 가득 쓰고, 고른 족보와 점수를 버튼 아래에 보여 준다. */
+@media (min-width: 960px) and (min-height: 580px) and (any-pointer: fine) {
+  #root:has(> .solo-play[data-kind="yacht"]) { width: min(100%, 1440px); height: min(100%, 900px); }
+  .solo-play[data-kind="yacht"] { border-radius: 0; }
+  .solo-play[data-kind="yacht"] > .yacht-game:not(.over) { padding-block: 6px 14px; }
+  .solo-play .yacht-game:not(.over) .yacht-table > .yacht-layout {
+    --panel: var(--first-tint);
+    grid-template-rows: minmax(0, 1fr) 44px 30px;
+    font: clamp(15px, 2.5cqw, 18px) var(--ui);
+    & > .duo-detail { grid-area: 3 / 1; }
+    &[data-expanded="true"] {
+      grid-template-rows: minmax(0, 1fr) min(365px, max(274px, 100cqh - 240px)) 44px 30px;
+      & > .duo-detail { grid-row: 4; }
+    }
   }
 }
 .solo-play[data-kind="yacht"] {
@@ -456,7 +440,7 @@
   grid-template: minmax(0, 1fr) / minmax(0, 720px);
   justify-content: center;
   & > .yacht-card { grid-area: 1 / 1; }
-  & > .yacht-card[data-seats="2"] {
+  & > .yacht-card[data-seats] {
     grid-template-rows: 32px repeat(6, minmax(32px, 1fr));
     gap: 4px 6px;
   }

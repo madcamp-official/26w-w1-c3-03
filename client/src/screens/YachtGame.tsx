@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { CatArt } from "../Cats";
-import { categories, DICE, ROLLS, totals, UPPER_BONUS, UPPER_GOAL } from "../../../server/games/yachtRules.mjs";
+import { categories, DICE, ROLLS, totals, UPPER_GOAL } from "../../../server/games/yachtRules.mjs";
 import type { GameAction, YachtGame as YachtGameState, YachtScores } from "../types";
 import { Die, rollTime, YachtDice } from "./YachtDice";
 import "./yacht.css";
-import { DuoTurn, useWideYacht, type Duo } from "./DuoYacht";
+import { DuoTurn, TurnDetail, useWideYacht, type Duo } from "./DuoYacht";
 
 const SETTLE = 450; // 기록한 직후 잠시 막아 두 번 눌러도 한 번만 처리한다.
 const RETRY = 1500;
@@ -42,7 +42,7 @@ function Mark({ category }: { category: number }) {
 // 주사위와 점수판. 둘이 하는 게임과 1인용 게임이 함께 쓴다. 다음 행동을 정하면 onRoll과 onScore로 알린다.
 // scores는 1P, 2P 순서이고 혼자 하면 하나뿐이다. mine과 turn은 그 안에서의 자리다.
 export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, last, ready, over, hidden, onRoll, onScore }: {
-  dice: number[]; kept: boolean[]; rolls: number; scores: YachtScores[]; mine: number; turn?: number; names?: string[];
+  dice: number[]; kept: boolean[]; rolls: number; scores: YachtScores[]; mine: number; turn?: number; names: string[];
   duo?: Duo;
   last?: YachtGameState["last"]; ready: boolean; over: boolean; hidden?: boolean;
   onRoll: (keep: boolean[]) => void; onScore: (category: number) => void;
@@ -68,7 +68,6 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
   const wide = useWideYacht();
   const [expanded, setExpanded] = useState(wide || scores.length === 1);
   const sums = scores.map(totals);
-  const paired = scores.length === 2;
   const round = Math.min(COUNT, Math.min(...counts) + 1);
   const columns = scores.map((_, seat) => seat);
   const now = over ? undefined : turn;
@@ -87,7 +86,7 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
     // 상대 차례에는 상대가 완성한 족보를 함께 본다. 주사위가 멈춘 뒤에 보여 준다.
     const theirs = now !== undefined && now !== mine && rolled && !settling && scores[now][i] === null;
     const newest = last?.category === i && !rolled ? last.player - 1 : undefined;
-    const say = (seat: number) => (names ? names[seat] + " " : "") +
+    const say = (seat: number) => names[seat] + " " +
       (scores[seat][i] !== null ? scores[seat][i] + "점" : seat === mine && open ? "예상 " + expected + "점" : "빈칸");
     // 조건을 갖춰야 점수가 나는 족보가 지금 주사위로 완성됐으면 빛나게 한다.
     return <button key={name} className="yacht-row" disabled={!open} aria-pressed={category === i && open}
@@ -120,35 +119,28 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
       </div>
     </>}
     {duo && <DuoTurn duo={duo} selected={canPick ? category : undefined} round={round} />}
+    {wide && !over && scores.length === 1 && <TurnDetail dice={dice} selected={canPick ? category : undefined} last={last} by="내가">
+      족보를 선택하면 점수가 여기에 보여요.
+    </TurnDetail>}
     <div className="yacht-card" role="group" aria-label="점수판" data-seats={scores.length}>
       <div className="yacht-score">
         <span>{round}/{COUNT}턴</span>
-        {names ? sums.map(({ total }, seat) => <div key={seat} data-now={seat === now || undefined}>
+        {sums.map(({ total }, seat) => <div key={seat} data-now={seat === now || undefined}>
           <small>{names[seat]}</small><strong>{total}점</strong>
-        </div>) : <>
-          <div><small>숫자</small><strong>{sums[0].upper}점</strong></div>
-          <div><small>조합</small><strong>{sums[0].total - sums[0].upper - sums[0].bonus}점</strong></div>
-        </>}
+        </div>)}
       </div>
       <div className="yacht-block">{categories.slice(0, UPPER).map((_, i) => row(i))}</div>
       <div className="yacht-sum">
         <span>소계</span>
         {sums.map(({ upper, bonus }, seat) => <b key={seat} data-done={upper >= UPPER_GOAL || undefined}
-          aria-label={(names ? names[seat] + " " : "") + "에이스부터 식스까지 " + upper + "점, 목표 " + UPPER_GOAL + "점"
-            + (paired && bonus ? ", 보너스 " + bonus + "점" : "")}>
+          aria-label={names[seat] + " 에이스부터 식스까지 " + upper + "점, 목표 " + UPPER_GOAL + "점"
+            + (bonus ? ", 보너스 " + bonus + "점" : "")}>
           {upper}<i>/{UPPER_GOAL}</i>
-          {paired && bonus > 0 && <small>+{bonus}</small>}
+          {bonus > 0 && <small>+{bonus}</small>}
         </b>)}
-        {!paired && <>
-          <span>보너스 +{UPPER_BONUS}</span>
-          {sums.map(({ bonus }, seat) => <b key={seat} data-done={!!bonus || undefined}>{bonus ? "+" + bonus : "–"}</b>)}
-        </>}
       </div>
-      <p className="yacht-note">에이스~식스의 합이 {UPPER_GOAL}점 이상이면 보너스</p>
       <div className="yacht-block">{row(CHOICE)}</div>
       <div className="yacht-block">{categories.slice(CHOICE + 1).map((_, i) => row(CHOICE + 1 + i))}</div>
-      <div className="yacht-total"><span>합계</span>
-        {sums.map(({ total }, seat) => <b key={seat} data-now={seat === now || undefined}>{total}</b>)}</div>
     </div>
   </div></div>;
 }

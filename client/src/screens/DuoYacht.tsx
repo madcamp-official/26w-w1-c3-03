@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import catalog from "../../../server/catalog.json";
 import { categories, ROLLS } from "../../../server/games/yachtRules.mjs";
 import type { YachtGame } from "../types";
@@ -36,6 +36,21 @@ function equation(index: number, dice: number[]) {
   return categories[index].name === "풀하우스" ? groups.map(([v, count]) => v + " × " + count).join(" + ") : categories[index].hint;
 }
 
+// 고른 족보와 직전 기록을 보여 주는 줄. 보여 줄 것이 없으면 children을 안내로 쓴다.
+export function TurnDetail({ dice, selected, last, by, children }: {
+  dice: number[]; selected?: number; last?: YachtGame["last"]; by: string; children: ReactNode;
+}) {
+  return <div className="duo-detail" role="status">
+    {selected !== undefined ? <>
+      <span>선택</span><b>{categories[selected].name}</b>
+      <small>{equation(selected, dice)}</small><strong>{categories[selected].points(dice)}점</strong>
+    </> : last ? <>
+      <span>직전 턴</span><b>{categories[last.category].name}</b>
+      <small>{by} 기록한 점수</small><strong>+{last.points}점</strong>
+    </> : children}
+  </div>;
+}
+
 export function DuoTurn({ duo, selected, round }: { duo: Duo; selected?: number; round: number }) {
   const { game, partner, resigning, resign, confirm } = duo;
   const { mine, turn, last, rolls, dice } = game;
@@ -53,15 +68,10 @@ export function DuoTurn({ duo, selected, round }: { duo: Duo; selected?: number;
       <TurnClock game={game} />
     </div>
     <p className="duo-hint">{hint}</p>
-    <div className="duo-detail" role="status">
-      {resigning ? "기권하면 이번 판은 패배로 끝나요." : selected !== undefined ? <>
-        <span>선택</span><b>{categories[selected].name}</b>
-        <small>{equation(selected, dice)}</small><strong>{categories[selected].points(dice)}점</strong>
-      </> : last ? <>
-        <span>직전 턴</span><b>{categories[last.category].name}</b>
-        <small>{last.player === mine ? "내가" : "상대가"} 기록한 점수</small><strong>+{last.points}점</strong>
-      </> : myTurn ? "족보를 선택하면 점수가 여기에 보여요." : "먼저 굴린 주사위를 함께 볼 수 있어요."}
-    </div>
+    {resigning ? <div className="duo-detail" role="status">기권하면 이번 판은 패배로 끝나요.</div>
+      : <TurnDetail dice={dice} selected={selected} last={last} by={last?.player === mine ? "내가" : "상대가"}>
+        {myTurn ? "족보를 선택하면 점수가 여기에 보여요." : "먼저 굴린 주사위를 함께 볼 수 있어요."}
+      </TurnDetail>}
     {resigning && <div className="duo-prompt">
       <button onClick={() => resign(false)}>계속하기</button><button onClick={confirm}>기권하기</button>
     </div>}

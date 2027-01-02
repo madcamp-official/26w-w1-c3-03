@@ -1,5 +1,8 @@
 .duo-badge { display: none; }
 
+/* 길이로 등록해 접기 버튼과 제목 줄이 같은 값을 쓴다. 등록하지 않으면 cqw를 쓰는 곳마다 다시 계산해 버튼이 겹친다. */
+@property --fold { syntax: "<length>"; inherits: true; initial-value: 143px; }
+
 /* The live match uses the same desktop breakpoint as the game picker. */
 .chat.gaming:not(.expanded)[data-inline-chat="yacht"]:has(> .duo-yacht) {
   --chat-layout: split;
@@ -15,7 +18,7 @@
   }
   & .duo-badge svg { width: 2em; height: 2em; }
   & > .chat-handle {
-    width: var(--fold); margin-right: 2.08cqw; z-index: 2; align-self: start; margin-top: calc(6cqh - 1.16em);
+    width: var(--fold); margin-right: 2.08cqw; z-index: 2; align-self: start; margin-top: calc(5.39cqh - 1.16em);
     min-height: 0; height: 2.32em; gap: .4em; font-size: clamp(16px,1.39cqw,20px);
   }
   & > .game-panel.duo-yacht {
@@ -58,12 +61,8 @@
   & .duo-clock i { display: block; height: 100%; border-radius: inherit; background: var(--bar); }
   & .yacht-tray { grid-area: 3 / 1; }
   & .duo-hint { grid-area: 3 / 1; align-self: end; color: white; z-index: 1; pointer-events: none; font-size: 15px; margin-bottom: 10px; }
-  & .duo-detail, & .duo-prompt {
-    display: flex; align-items: center; justify-content: center; gap: 12px;
-  }
   & .duo-detail { grid-area: 6 / 1; font-size: .9em; }
-  & .duo-detail span { background: var(--panel); padding: 4px 12px; border-radius: 16px; }
-  & .duo-detail strong { color: #205947; }
+  & .duo-prompt { display: flex; align-items: center; justify-content: center; gap: 12px; }
   & .duo-prompt, & > .game-actions { grid-area: 5 / 1; }
   &[data-expanded="true"] .duo-hint { display: none; }
   & .duo-prompt button { flex: 1; height: 42px; border: 2px solid; border-radius: 14px; }
@@ -72,5 +71,10 @@
   @container yacht (height < 650px) {
     &[data-expanded="true"] { --sheet: min(305px, calc(89cqh - 255px)); }
   }
+}
+.duo-detail {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  & span { background: var(--panel); padding: 4px 12px; border-radius: 16px; }
+  & strong { color: #205947; }
 }
 .game-panel.duo-yacht[data-confirming] .yacht-layout > .game-actions { display: none; }
