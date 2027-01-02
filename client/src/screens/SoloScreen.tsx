@@ -5,6 +5,7 @@ import { useScreenBack } from "../useScreenBack";
 import { DailyWord } from "./DailyWord";
 import { names } from "./GamePanel";
 import { GameSticker } from "./GameSticker";
+import { RankingDialog, type RankedGame } from "./RankingDialog";
 import { SoloBoard } from "./SoloBoard";
 import { SoloDarts } from "./SoloDarts";
 import { SoloGuess } from "./SoloGuess";
@@ -26,18 +27,25 @@ const desktopGoals: Record<SoloKind, string> = {
 // 홈에서 혼자 하는 게임. 고르는 화면과 게임 화면을 오간다.
 export function SoloScreen({ home }: { home: () => void }) {
   const [kind, setKind] = useState<SoloKind | "daily" | null>(null);
+  // 열린 랭킹 창. 게임이 끝나고 열면 등록할 점수가 있다.
+  const [ranking, setRanking] = useState<{ game: RankedGame; scores?: number[]; total?: number } | null>(null);
+  const [registered, setRegistered] = useState<number[]>();
+  const rank = (game: RankedGame) => ({ registered,
+    onRank: (scores: number[], total: number) => setRanking(scores === registered ? { game } : { game, scores, total }) });
   const close = () => go("back", () => setKind(null));
   const open = (next: SoloKind | "daily") => go("forward", () => setKind(next));
-  useScreenBack(kind ? close : home);
+  useScreenBack(ranking ? () => setRanking(null) : kind ? close : home);
 
   if (kind) return <main className="waiting-game solo solo-play" data-kind={kind}>
     <header>
       <h1><GameSticker kind={kind} />{kind === "daily" ? "오늘의 단어" : names[kind]}</h1>
       <span className="play-goal">{kind === "daily" ? "하루 한 번, 모두 같은 단어에 도전해요" : desktopGoals[kind]}</span>
+      {(kind === "darts" || kind === "yacht") && <button className="rank-open" onClick={() => setRanking({ game: kind })}>랭킹</button>}
       <button onClick={close}><span aria-hidden="true">‹</span> 그만하기</button>
     </header>
     {kind === "daily" ? <DailyWord /> : kind === "tic" || kind === "gomoku" ? <SoloBoard kind={kind} />
-      : kind === "darts" ? <SoloDarts /> : kind === "yacht" ? <SoloYacht /> : <SoloGuess kind={kind} timed />}
+      : kind === "darts" ? <SoloDarts {...rank("darts")} /> : kind === "yacht" ? <SoloYacht {...rank("yacht")} /> : <SoloGuess kind={kind} timed />}
+    {ranking && <RankingDialog {...ranking} onRegistered={() => setRegistered(ranking.scores)} onClose={() => setRanking(null)} />}
   </main>;
 
   return <main className="waiting-game solo solo-menu">

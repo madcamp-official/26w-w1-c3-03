@@ -1,0 +1,43 @@
+/* 혼자 하는 다트와 요트 다이스의 랭킹 창. */
+.solo > header .rank-open { margin-left: auto; }
+dialog.ranking-dialog {
+  width: min(460px, 100%); height: min(680px, 92dvh); padding: 18px 18px max(18px, env(safe-area-inset-bottom));
+  text-align: left; overflow: hidden;
+}
+.ranking-dialog[open] { display: flex; flex-direction: column; gap: 12px; }
+.ranking-dialog > header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ranking-dialog h2 { font-size: 26px; }
+.ranking-dialog button {
+  flex: none; min-height: 44px; padding: 0 16px; border: 2px solid; border-radius: 16px; background: white; font: 16px var(--ui);
+}
+.ranking-dialog p { margin: 0; line-height: 1.4; word-break: keep-all; }
+.ranking-form, .ranking-dialog > :is(.ranking-result, .ranking-notice) { flex: none; padding: 12px 14px; border-radius: 16px; background: var(--accent); }
+.ranking-form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ranking-form > :is(p:first-child, small) { flex: 1 0 100%; }
+.ranking-form p, .ranking-result { font: 17px var(--ui); }
+.ranking-form p b, .ranking-result b { font-size: 24px; font-weight: 400; }
+.ranking-form input {
+  flex: 1; min-width: 0; height: 46px; padding: 0 14px; border: 2px solid; border-radius: 16px;
+  background: white; color: inherit; font: 16px var(--text);
+}
+.ranking-form .ranking-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ranking-form .ranking-name b { font-size: 18px; }
+.ranking-form button { background: var(--ink); color: white; }
+.ranking-form button:disabled { background: #eae7df; color: #736c65; }
+.ranking-form small { color: inherit; font-size: 13px; word-break: keep-all; }
+.ranking-dialog > .ranking-result { text-align: center; }
+.ranking-dialog > .ranking-notice { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #ffe3d6; font-size: 15px; }
+.ranking-dialog .daily-ranking {
+  flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden;
+  border: 2px solid; border-radius: 20px; background: white;
+}
+.ranking-dialog .daily-ranking li .guest { background: #eae7df; color: #5f5851; }
+
+/* 좁은 휴대폰에서도 제목과 버튼 두 개를 한 줄에 놓는다. */
+@media (max-width: 399px) {
+  .solo-play > header:has(.rank-open) { gap: 6px; }
+  .solo-play > header:has(.rank-open) button { padding: 0 10px; }
+}
+@media (max-width: 359px) {
+  .solo-play > header:has(.rank-open) .game-sticker { display: none; }
+}

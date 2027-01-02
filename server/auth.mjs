@@ -8,6 +8,7 @@ import { createErrorCollector } from "./clientErrors.mjs";
 import { accountRepository } from "./db/accounts.mjs";
 import { community } from "./community.mjs";
 import { daily } from "./daily.mjs";
+import { ranking } from "./ranking.mjs";
 import { words } from "./games/words.mjs";
 
 const derive = promisify(scrypt);
@@ -73,16 +74,16 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
     if (action === "word") {
       return req.method === "GET" ? send(200, { word: words[randomInt(words.length)] }) : fail(405, "잘못된 요청 방식이에요.");
     }
-    if (action === "daily") {
+    if (action === "daily" || action === "ranking") {
       if (!["GET", "POST"].includes(req.method)) return fail(405, "잘못된 요청 방식이에요.");
       if (req.method === "POST" && !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415, "JSON 요청이 필요해요.");
       try {
         const body = req.method === "POST" ? await readCredentials(req) : null;
         const username = token ? await accounts.owner(hash(token), Date.now()) : null;
         const admin = !!username && !await accounts.member(username);
-        return await daily(db, req, res, body, send, fail, username, admin);
+        return await (action === "daily" ? daily : ranking)(db, req, res, body, send, fail, username, admin);
       } catch (error) {
-        health.record("db", "daily", error);
+        health.record("db", action, error);
         return fail(503, "잠시 후 다시 시도해 주세요.");
       }
     }

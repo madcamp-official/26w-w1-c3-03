@@ -219,3 +219,14 @@ CREATE TABLE IF NOT EXISTS daily_plays (
   PRIMARY KEY (day, browser)
 ) STRICT, WITHOUT ROWID;
 CREATE UNIQUE INDEX IF NOT EXISTS daily_plays_account ON daily_plays(day, username) WHERE username IS NOT NULL;
+
+-- 혼자 하는 게임의 랭킹. owner는 account:아이디 또는 browser:쿠키의 해시:이름이고 기록마다 최고 점수 하나만 남긴다.
+CREATE TABLE IF NOT EXISTS game_scores (
+  game TEXT NOT NULL,
+  owner TEXT NOT NULL,
+  name TEXT NOT NULL COLLATE NOCASE,
+  member INTEGER NOT NULL,
+  score INTEGER NOT NULL CHECK (score > 0),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (game, owner)
+) STRICT, WITHOUT ROWID;

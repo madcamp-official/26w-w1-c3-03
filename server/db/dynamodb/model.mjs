@@ -29,3 +29,8 @@ export const dailyAccountSK = username => accountKey(username);
 export const dailyPlay = ({ day, browser, username, startedAt, guessedAt, solvedAt, guesses, version }) => ({
   entityType: "DAILY_PLAY", day, browser, username: username ?? null, startedAt, guessedAt: guessedAt ?? null,
   solvedAt: solvedAt ?? null, guesses: guesses ?? [], version: version ?? 1 });
+
+// 혼자 하는 게임의 랭킹. SK는 계정이나 브라우저와 이름이다.
+export const rankingPK = game => "RANKING#" + game;
+export const rankingSK = owner => "SCORE#" + owner;
+export const gameScore = ({ name, member, score, createdAt }) => ({ entityType: "GAME_SCORE", name, member, score, createdAt });
