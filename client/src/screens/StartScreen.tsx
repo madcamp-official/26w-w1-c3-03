@@ -9,7 +9,8 @@ import { LunchScreen } from "./LunchScreen";
 import { SoloScreen } from "./SoloScreen";
 import { AccountScreen } from "./AccountScreen";
 import { AchievementButton } from "./AchievementScreen";
-import { BoardCat, BoardScreen } from "./BoardScreen";
+import "./homeMenu.css";
+import { BoardScreen } from "./BoardScreen";
 import type { useAlbum } from "../useAlbum";
 import { AlbumButton, AlbumScreen } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
@@ -35,6 +36,17 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
+  const menu = useRef<HTMLDialogElement>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = () => closeSheet(menu.current);
+  const hasNew = !!album.sessionId && album.closet.fresh.length > 0;
+  function visit(next: "records" | "closet" | "lunch" | "solo") {
+    // Keep the history guard until the destination takes over on the next frame.
+    go("forward", () => {
+      setMenuOpen(false);
+      changeScreen(next);
+    });
+  }
   const logoutDialog = useRef<HTMLDialogElement>(null);
   const [confirmingLogout, setConfirmingLogout] = useState(""); // 창이 닫히는 동안에도 보여 줄 아이디
   const [loggingOut, setLoggingOut] = useState(false);
@@ -57,7 +69,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     }
   }
   useScreenBack(screen === "home" && (!notice || dismissed)
-    ? confirmingLogout ? cancelLogout : null
+    ? menuOpen ? closeMenu : confirmingLogout ? cancelLogout : null
     : undefined);
   const [showHint, setHint] = useState(() => {
     try { return !localStorage.getItem("catline.played"); } catch { return true; }
@@ -91,29 +103,41 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     <CatPair onPlay={played} />
     <div className="home-actions">
       <p className="intro">몰입캠프에서 만나는 2분 익명 채팅</p>
-      <div className="home-collection">
-        <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("records")} />
-        <button className="closet-open" disabled={joining || busy} onClick={() => setScreen("closet")}>
-          <img data-locked={!album.sessionId} src={closetImage(album.sessionId ? "master" : "lock")} alt="" />
-          냥이 옷장
-          {!album.sessionId ? <span>로그인</span> : album.closet.fresh.length > 0 ? <span>NEW</span> : "›"}
-        </button>
-      </div>
-      <div className="home-links">
-        <button className="lunch-open" onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>
-          <img draggable={false} src="/lunch/chef.svg" alt="" />메뉴 룰렛<span aria-hidden="true">›</span>
-        </button>
-        <button className="community-open" disabled={joining || busy} onClick={() => setScreen("board")}>
-          <BoardCat index={0} />몰캠 게시판<span aria-hidden="true">›</span>
-        </button>
-      </div>
-      <button className="solo-open" disabled={joining || busy} onClick={() => setScreen("solo")}>
-        혼자 하는 미니게임<span aria-hidden="true">›</span>
-      </button>
     </div>
     <button className="primary" onClick={onStart} disabled={joining || busy}>
       {joining ? <>연결 중<InlineDots /></> : "랜덤으로 연결하기　→"}
     </button>
+    <nav className="home-shortcuts" aria-label="홈 바로가기">
+      <button disabled={joining || busy} onClick={() => setScreen("board")}>몰캠 게시판</button>
+      <button disabled={joining || busy} aria-haspopup="dialog" onClick={() => {
+        menu.current?.showModal();
+        setMenuOpen(true);
+      }}>더보기{hasNew && <span aria-label="새 옷 있음" className="home-new" />}</button>
+    </nav>
+    <dialog className="home-menu" ref={menu} aria-labelledby="home-menu-title"
+      onClose={() => setMenuOpen(false)}
+      onCancel={event => { event.preventDefault(); closeMenu(); }}
+      onClick={event => {
+        if (event.target !== event.currentTarget) return;
+        const rect = event.currentTarget.getBoundingClientRect();
+        if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeMenu();
+      }}>
+      <header><h2 id="home-menu-title">더보기</h2><button aria-label="닫기" onClick={closeMenu}>×</button></header>
+      <div className="home-options">
+        <AchievementButton album={album} disabled={joining || busy} open={() => visit("records")} />
+        <button disabled={joining || busy} onClick={() => visit("closet")}>
+          <span className="menu-icon"><img src={closetImage(album.sessionId ? "master" : "lock")} alt="" /></span>
+          냥이 옷장
+          {(!album.sessionId || hasNew) && <small>{hasNew ? "NEW" : "로그인"}</small>}
+        </button>
+        <button onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => visit("lunch")}>
+          <span className="menu-icon chef"><img draggable={false} src="/lunch/chef.svg" alt="" /></span>메뉴 룰렛
+        </button>
+        <button disabled={joining || busy} onClick={() => visit("solo")}>
+          <span className="menu-icon games"><img src={closetImage("gamepad")} alt="" /></span>혼자 하는 미니게임
+        </button>
+      </div>
+    </dialog>
     <small role="status">{notice || accountError || (isAdmin
       ? <a style={{ color: "inherit", fontWeight: 700 }} href="/api/auth/admin">{username}님 · 관리자 페이지 →</a>
       : username ? "대화는 서버에 저장돼요." : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
