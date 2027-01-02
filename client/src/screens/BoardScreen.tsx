@@ -3,12 +3,14 @@ import { socket } from "../socket";
 import { CatProvider, ReceiverArt } from "../Cats";
 import { useScreenBack } from "../useScreenBack";
 import { go } from "../motion";
-import { cats } from "../../../server/catalog.json";
+import { cats, boardReactions, boardReactionLimit } from "../../../server/catalog.json";
 import "./board.css";
 
 const categories = ["전체", "같이해요", "질문", "잡담", "홍보"];
 const authorName = "몰입냥이";
-type Entry = { id: number; cat: number; mine: number; writer?: number; created: number; body: string };
+// 목록에서는 개수만 오고, 글을 열면 내가 단 이모지인지(mine)도 함께 온다.
+type Reaction = { emoji: string; count: number; mine?: number };
+type Entry = { id: number; cat: number; mine: number; writer?: number; created: number; body: string; reactions: Reaction[] };
 type Post = Entry & { category: string; title: string; replies: number; comments: Entry[] };
 type Feed = { cat: number; posts: Post[]; more: boolean };
 const endpoint = "/api/auth/board";
@@ -41,6 +43,57 @@ function Author({ item }: { item: Entry }) {
   return <span className="post-author"><BoardCat index={item.cat} />
     {authorName}{item.mine ? " (나)" : ""}{item.writer ? " · 글쓴이" : ""} · {age(item.created)}
   </span>;
+}
+
+function toggled(reactions: Reaction[], emoji: string, on: boolean) {
+  return boardReactions.flatMap(([key]) => {
+    const old = reactions.find(r => r.emoji === key) ?? { emoji: key, count: 0, mine: 0 };
+    const next = key === emoji && !!old.mine !== on ? { ...old, count: old.count + (on ? 1 : -1), mine: Number(on) } : old;
+    return next.count > 0 ? [next] : [];
+  });
+}
+
+function ReactionSummary({ reactions }: { reactions: Reaction[] }) {
+  const total = reactions.reduce((sum, r) => sum + r.count, 0);
+  if (!total) return null;
+  const top = [...reactions].sort((a, b) => b.count - a.count).slice(0, 3);
+  return <span className="reaction-summary">
+    <span>{top.map(r => boardReactions.find(([key]) => key === r.emoji)?.[1])}</span>{total}
+  </span>;
+}
+
+function Reactions({ item, react }: { item: Entry; react: (item: Entry, emoji: string, on: boolean) => void }) {
+  const [open, setOpen] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  const mine = item.reactions.filter(r => r.mine).map(r => r.emoji);
+  const full = mine.length >= boardReactionLimit;
+  useEffect(() => {
+    if (!open) return;
+    function outside(event: PointerEvent) {
+      if (!bar.current?.contains(event.target as Node)) setOpen(false);
+    }
+    document.addEventListener("pointerdown", outside);
+    return () => document.removeEventListener("pointerdown", outside);
+  }, [open]);
+  function button([key, symbol, label]: string[], count?: number) {
+    const on = mine.includes(key);
+    return <button type="button" key={key} aria-pressed={on} disabled={full && !on}
+      aria-label={label + (count ? " " + count + "명" : "")} onClick={() => react(item, key, !on)}>
+      <span aria-hidden="true">{symbol}</span>{count}
+    </button>;
+  }
+  return <div className="reactions" ref={bar} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}>
+    {boardReactions.map(choice => {
+      const count = item.reactions.find(r => r.emoji === choice[0])?.count;
+      return count ? button(choice, count) : null;
+    })}
+    <button type="button" className="reaction-add" aria-label="이모지 달기" aria-expanded={open}
+      onClick={() => setOpen(v => !v)}><span aria-hidden="true">☺</span>＋</button>
+    {open && <div className="board-emoji-picker" role="group" aria-label="이모지 고르기">
+      {boardReactions.map(choice => button(choice))}
+      {full && <small>{boardReactionLimit}개까지 달 수 있어요</small>}
+    </div>}
+  </div>;
 }
 
 function projectUrl(value: string) {
@@ -179,6 +232,32 @@ export function BoardScreen({ home }: { home: () => void }) {
     });
   }
   useScreenBack(back);
+  const sending = useRef(Promise.resolve());
+  const unsent = useRef(0);
+  function react(item: Entry, emoji: string, on: boolean) {
+    if (!post) return;
+    const postId = post.id;
+    function show(change: (reactions: Reaction[]) => Reaction[]) {
+      function patch<T extends Entry>(entry: T): T {
+        return entry.id === item.id ? { ...entry, reactions: change(entry.reactions) } : entry;
+      }
+      setPost(now => now?.id === postId ? { ...patch(now), comments: now.comments.map(patch) } : now);
+    }
+    setError("");
+    show(reactions => toggled(reactions, emoji, on));
+    // 연달아 눌러도 누른 순서대로 저장하고, 마지막 응답만 화면에 맞춘다.
+    unsent.current++;
+    sending.current = sending.current.then(async () => {
+      try {
+        const saved: Entry = await request("?id=" + postId, { entry: item.id, reaction: emoji, on });
+        if (unsent.current === 1) show(() => saved.reactions);
+        if (item.id === postId) setPosts(items => items.map(p => p.id === postId ? { ...p, reactions: saved.reactions } : p));
+      } catch (e) {
+        show(reactions => toggled(reactions, emoji, !on));
+        setError(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : "이모지를 저장하지 못했어요. 다시 시도해 주세요.");
+      } finally { unsent.current--; }
+    });
+  }
   const [before, setBefore] = useState<number>();
   const loadedPage = useRef<number>(undefined);
   const refreshDue = useRef(false);
@@ -363,7 +442,7 @@ export function BoardScreen({ home }: { home: () => void }) {
         </div>}
         {posts.map(p => <button key={p.id} className="post-row" onClick={() => openPost(p.id)}>
           <Author item={p} /><span className="board-tag" data-kind={p.category}>{p.category}</span>
-          <b>{p.title}</b><span>{p.body}</span><strong>댓글 {p.replies}</strong>
+          <b>{p.title}</b><span>{p.body}</span><strong><ReactionSummary reactions={p.reactions} />댓글 {p.replies}</strong>
         </button>)}
         {loading ? <p role="status">불러오는 중…</p> : !error && (more ?
           <button className="board-more" onClick={() => setBefore(posts.at(-1)?.id)}>더 보기</button> :
@@ -405,6 +484,7 @@ export function BoardScreen({ home }: { home: () => void }) {
           <ProjectBody text={post.body} />
           <PromoShare title={post.title} body={post.body} />
         </> : <p>{post.body}</p>}
+        <Reactions key={post.id} item={post} react={react} />
         <h3>댓글 {post.comments.length}</h3>
         {post.comments.map(reply => <article key={reply.id}>
           {byline(reply)}
@@ -416,7 +496,7 @@ export function BoardScreen({ home }: { home: () => void }) {
               <button className="board-action" disabled={saving || !editingReply.text.trim()}
                 onClick={() => changeEntry("edit")}>저장</button>
             </div>
-          </div> : <p>{reply.body}</p>}
+          </div> : <><p>{reply.body}</p><Reactions item={reply} react={react} /></>}
         </article>)}
         {!post.comments.length && <div className="board-empty"><BoardCat index={1} />첫 댓글을 남겨 보세요!</div>}
       </div>

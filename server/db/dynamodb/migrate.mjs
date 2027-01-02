@@ -7,18 +7,20 @@ import { isDeepStrictEqual } from "node:util";
 import { accountKey, sessionKey, shard, dayOf, dayMs, ttl, directoryItem } from "./model.mjs";
 import catalog from "../../catalog.json" with { type: "json" };
 import { secretIds } from "../../achievements.mjs";
-import { boardGroups } from "../../community.mjs";
-import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem } from "./board-model.mjs";
+import { boardGroups,boardEmojis,boardReactionLimit } from "../../community.mjs";
+import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem,boardReactionSK,boardCount } from "./board-model.mjs";
 
 export const sourceTables=["accounts","account_activity","administrators","sessions","cat_album","album_imports","album_encounters",
-  "achievement_counts","achievement_secrets","rooms","participants","messages","admin_events","client_errors","album_error_details","server_events","board_entries"];
+  "achievement_counts","achievement_secrets","rooms","participants","messages","admin_events","client_errors","album_error_details","server_events","board_entries","board_reactions"];
+// 게시판과 이모지가 추가되기 전의 백업에는 없는 테이블이다.
+const optionalTables=["board_entries","board_reactions"];
 const columns={accounts:"username salt password_hash",account_activity:"username registered_at last_login",administrators:"username",
   sessions:"token_hash username expires_at",cat_album:"username cat first_met encounters unread",album_imports:"digest username",
   album_encounters:"username request_id created_at",achievement_counts:"username source clicks wins spins",achievement_secrets:"username secret",
   rooms:"id started_at ended_at",participants:"id room_id client_id_hash nickname",messages:"id room_id participant_id text sent_at",
   admin_events:"id created_at actor action target",client_errors:"id created_at kind retry build browser line column_no",
   album_error_details:"error_id operation status reason retries",server_events:"id created_at area operation code",
-  board_entries:"id parent category title body author cat created"};
+  board_entries:"id parent category title body author cat created",board_reactions:"entry author emoji"};
 export async function snapshot(source,destination) {
   source=resolve(source);destination=resolve(destination);
   if(source===destination||existsSync(destination))throw new Error("Backup destination must be a new file");
@@ -44,7 +46,7 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
   try {
     if(sql.prepare("PRAGMA integrity_check").get().integrity_check!=="ok"||sql.prepare("PRAGMA foreign_key_check").all().length)throw new Error("SQLite integrity check failed");
     const names=sql.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name).filter(x=>!x.startsWith("sqlite_"));
-    if(names.some(x=>!sourceTables.includes(x))||sourceTables.filter(x=>x!=="board_entries").some(x=>!names.includes(x)))throw new Error("Source schema differs from supported schema");
+    if(names.some(x=>!sourceTables.includes(x))||sourceTables.filter(x=>!optionalTables.includes(x)).some(x=>!names.includes(x)))throw new Error("Source schema differs from supported schema");
     for(const table of names){
       const actual=sql.prepare('PRAGMA table_info("'+table+'")').all().map(x=>x.name).sort();
       if(!isDeepStrictEqual(actual,columns[table].split(" ").sort()))throw new Error("Source columns differ from supported schema");
@@ -76,7 +78,19 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
     }else if(!boardGroups.includes(row.category)||typeof row.title!=="string"||!row.title.trim()||row.title.length>60||/[\r\n]/.test(row.title))throw new Error("Invalid source board post");
     if(row.created>now-60000){const recent=authors.get(row.author)??[];recent.push(row.created);authors.set(row.author,recent);}
   }
-  for(const row of rows.board_entries){
+  const entries=new Map(rows.board_entries.map(x=>[x.id,x])),counts=new Map(),reactions=new Map();
+  for(const row of rows.board_reactions){
+    const entry=entries.get(row.entry);
+    if(!entry||!/^[a-f0-9]{64}$/.test(row.author)||!boardEmojis.includes(row.emoji))throw new Error("Invalid source board reaction");
+    const count=counts.get(row.entry)??{},name=boardCount(row.emoji);count[name]=(count[name]??0)+1;counts.set(row.entry,count);
+    const key=row.entry+"#"+row.author,own=reactions.get(key)??{post:entry.parent??entry.id,entry:entry.id,author:row.author,emojis:[]};
+    own.emojis.push(row.emoji);reactions.set(key,own);
+    if(own.emojis.length>boardReactionLimit)throw new Error("Invalid source board reaction");
+  }
+  for(const {post,entry,author,emojis}of reactions.values())
+    put(boardPK(post),boardReactionSK(author,entry),{entityType:"BOARD_REACTION",entry,emojis,version:1});
+  for(const source of rows.board_entries){
+    const row={...source,...counts.get(source.id)};
     if(row.parent===null){
       put(boardPK(row.id),"META",boardRecord(row,replies.get(row.id)??0));
       for(const category of [null,row.category])put(boardFeed(category),"ENTRY#"+boardId(row.id),boardFeedItem(row.id));

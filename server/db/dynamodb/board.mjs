@@ -1,11 +1,37 @@
 import { retry } from "./client.mjs";
 import { ttl } from "./model.mjs";
-import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem } from "./board-model.mjs";
+import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem,boardReactionSK,boardCount,boardCounts } from "./board-model.mjs";
 
 export function createBoard(db){
+  const withReactions=item=>item&&{...item,reactions:boardCounts(item)};
+  const removeAll=(pk,rows)=>retry(()=>db.transact(rows.map(row=>db.remove(pk,row.SK))));
+  async function clear(pk,prefix){
+    for(;;){
+      const page=await db.query(pk,prefix,100,false,true);
+      if(page.length)await removeAll(pk,page);
+      if(page.length<100)break;
+    }
+  }
   return {
-    post:id=>db.get(boardPK(id),"META"),
-    comments:id=>db.query(boardPK(id),"COMMENT#"),
+    post:async id=>withReactions(await db.get(boardPK(id),"META")),
+    comments:async id=>(await db.query(boardPK(id),"COMMENT#")).map(withReactions),
+    async reacted(post,author){
+      const items=await db.query(boardPK(post),boardReactionSK(author));
+      return Object.fromEntries(items.map(item=>[item.entry,item.emojis]));
+    },
+    react({post,entry,author,emoji,on,limit}){return retry(async()=>{
+      const pk=boardPK(post),target=entry===post?"META":"COMMENT#"+boardId(entry),sk=boardReactionSK(author,entry);
+      const [item,saved]=await Promise.all([db.get(pk,target),db.get(pk,sk)]);
+      if(!item)return {status:404};
+      const reactions=boardCounts(item),mine=saved?.emojis??[];
+      if(mine.includes(emoji)===on)return {reactions,mine};
+      if(on&&mine.length>=limit)return {status:409};
+      const emojis=on?[...mine,emoji]:mine.filter(x=>x!==emoji),change=on?1:-1;
+      const own=db.put(pk,sk,{entityType:"BOARD_REACTION",entry,emojis,version:(saved?.version??0)+1},saved?"#v=:v":"attribute_not_exists(PK)");
+      if(saved){own.Put.ExpressionAttributeNames={"#v":"version"};own.Put.ExpressionAttributeValues={":v":saved.version};}
+      await db.transact([own,db.update(pk,target,"ADD #count :change",{":change":change},"attribute_exists(PK)",{"#count":boardCount(emoji)})]);
+      return {reactions:{...reactions,[emoji]:(reactions[emoji]??0)+change},mine:emojis};
+    });},
     async list(category,before){
       const feed=await db.range(boardFeed(category),"ENTRY#"+boardId(0),"ENTRY#"+boardId(before-1),21,true);
       const posts=await db.batchGet(feed.map(x=>[boardPK(x.id),"META"]));
@@ -13,9 +39,9 @@ export function createBoard(db){
       if(posts.length!==feed.length || posts.some(p=>category&&p.category!==category)){
         const latest=await db.range(boardFeed(category),"ENTRY#"+boardId(0),"ENTRY#"+boardId(before-1),21,true);
         const refreshed=await db.batchGet(latest.map(x=>[boardPK(x.id),"META"]));
-        return refreshed.filter(p=>!category||p.category===category).sort((a,b)=>b.id-a.id);
+        return refreshed.filter(p=>!category||p.category===category).sort((a,b)=>b.id-a.id).map(withReactions);
       }
-      return posts.sort((a,b)=>b.id-a.id);
+      return posts.sort((a,b)=>b.id-a.id).map(withReactions);
     },
     async change({id,commentId,owner,action,title,body,category}){
       const pk=boardPK(id),sk=commentId?"COMMENT#"+boardId(commentId):"META";
@@ -73,12 +99,13 @@ export function createBoard(db){
         return {category:post.category,cleanup:!commentId&&action==="delete"&&values[":count"]===undefined};
       });
       // Once META is removed no new comments can be created.
-      if(result.cleanup){
-        for(;;){
-          const page=await db.query(pk,"COMMENT#",100,false,true);
-          if(!page.length)break;
-          await retry(()=>db.transact(page.map(row=>db.remove(pk,row.SK))));
-          if(page.length<100)break;
+      if(result.cleanup)await clear(pk,"COMMENT#");
+      // 대상이 사라진 뒤에는 새 이모지를 달 수 없으므로 남은 이모지를 마지막에 지운다.
+      if(action==="delete"&&!result.status){
+        if(!commentId)await clear(pk,"REACTION#");
+        else {
+          const rows=(await db.query(pk,"REACTION#")).filter(row=>row.entry===commentId);
+          for(let i=0;i<rows.length;i+=100)await removeAll(pk,rows.slice(i,i+100));
         }
       }
       return result;

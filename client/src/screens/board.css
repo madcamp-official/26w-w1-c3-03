@@ -32,7 +32,7 @@
 .community .post-row { display:grid; width:100%; grid-template-columns:minmax(0,1fr) auto; text-align:left; align-items:center; gap:6px 8px; border-radius:0; border-bottom:1px solid #deded4; padding:13px 0 18px; font:inherit; color:var(--muted) }
 .post-author { display:flex; align-items:center; gap:9px; color:var(--muted) }
 .community .board-tag { background:var(--paper); color:var(--ink); border-radius:24px; padding:4px 11px; text-align:center; font:700 14px var(--text) }
-.post-row .board-tag { background:#f2f5df }
+.post-row .board-tag { background:#f2f5df; justify-self:end }
 .post-row [data-kind="같이해요"] { background:var(--green) }
 .post-row [data-kind="질문"] { background:#ffda96 }
 .post-row [data-kind="홍보"] { background:#e8ddff }
@@ -50,6 +50,21 @@
 .thread h3 { font:21px var(--ui); border-top:1px solid; padding:18px 0 6px; margin-top:30px }
 .thread article { padding:12px 0 15px; border-bottom:1px solid #deded4 }
 .thread article p { margin-left:43px }
+.reaction-summary { margin-right:10px }
+.reaction-summary > span { margin-right:4px; letter-spacing:1px }
+.reactions { position:relative; display:flex; flex-wrap:wrap; gap:6px; margin-top:12px }
+.thread article .reactions { margin:8px 0 0 43px }
+.reactions button { display:flex; align-items:center; justify-content:center; gap:5px; min-width:44px; min-height:36px; padding:0 10px; border:1px solid #d3d4c6; background:white; font:700 14px var(--text) }
+.reactions button > span { font-size:17px; line-height:1 }
+.reactions [aria-pressed=true] { background:var(--green); border-color:var(--ink) }
+.reactions .reaction-add { gap:2px; color:var(--muted); background:transparent }
+.community .board-emoji-picker {
+  position:absolute; z-index:2; left:0; bottom:calc(100% + 6px); display:flex; flex-wrap:wrap; gap:2px; width:292px; max-width:100%;
+  padding:5px; border:1.5px solid var(--ink); border-radius:26px; background:white; box-shadow:0 4px 14px #0002
+}
+.board-emoji-picker button { flex:1; min-width:0; height:44px; padding:0; border-color:transparent }
+.board-emoji-picker button > span { font-size:24px }
+.board-emoji-picker small { flex-basis:100%; text-align:center; font:500 12px/1.8 var(--text); color:var(--muted) }
 .board-byline,.board-tools,.board-reply-edit > div,.board-confirm > div { display:flex; align-items:center }
 .board-byline { justify-content:space-between; gap:6px; flex-wrap:wrap }
 .board-byline .post-author { font-size:13px; word-break:keep-all }

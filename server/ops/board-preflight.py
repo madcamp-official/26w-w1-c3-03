@@ -34,7 +34,7 @@ def run(destination):
     try:
         db.execute("PRAGMA query_only=ON")
         names = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'") if not row[0].startswith("sqlite_")}
-        if names != EXPECTED:
+        if names - {"board_reactions"} != EXPECTED:  # 이모지 추가 전후의 DB를 모두 지원한다.
             raise RuntimeError("Source table set differs")
         columns = {row[1] for row in db.execute('PRAGMA table_info("board_entries")')}
         if columns != BOARD_COLUMNS:

@@ -46,6 +46,11 @@ test("SQLite 일관된 백업과 결정적 이전 계획: Binary·참조·순서
   assert.ok(comments.every(x=>x.pk==="BOARD#POST#"+x.item.parent));
   assert.equal(plan.items.find(x=>x.item.entityType==="BOARD_SEQUENCE").item.next,21);
   assert.equal(posts[0].item.author,fixture.boardAuthor);
+  assert.equal(posts[0].item.reaction_heart,2);assert.equal(posts[0].item.reaction_zzz,1);
+  assert.equal(comments[1].item.reaction_ok,1);
+  const reactions=plan.items.filter(x=>x.item.entityType==="BOARD_REACTION");
+  assert.deepEqual(reactions.map(x=>[x.pk,x.item.entry,x.item.emojis.length]).sort(),
+    [["BOARD#POST#1",1,1],["BOARD#POST#1",1,2],["BOARD#POST#20",21,1]]);
   await assert.rejects(snapshot(source,target),/new file/);
 });
 
@@ -73,9 +78,10 @@ test("게시판이 없는 과거 16테이블 스냅샷도 지원하되 다른 �
   const now=Date.now(),source=join(dir,"source.sqlite"),target=join(dir,"legacy.sqlite");
   const fixture=migrationFixture(source,now);
   try {
-    fixture.store.database.exec("DELETE FROM board_entries; DROP TABLE board_entries");
+    fixture.store.database.exec("DROP TABLE board_reactions; DELETE FROM board_entries; DROP TABLE board_entries");
     await snapshot(source,target);
     const plan=migrationPlan(target,{now});
+    assert.equal(plan.sourceCounts.board_reactions,0);
     assert.equal(plan.sourceCounts.board_entries,0);
     assert.equal(plan.items.find(x=>x.item.entityType==="BOARD_SEQUENCE").item.next,0);
     fixture.store.database.exec("CREATE TABLE unknown_data(id INTEGER)");
