@@ -60,7 +60,7 @@ SQLite에는 README의 BIGINT 자동 증가 PK와 DATETIME을 그대로 적용�
 
 실시간 방 ID는 기존 UUID를 유지한다. DB에는 별도의 정수 방 ID를 사용하며 메모리 방의 databaseRecord로 두 식별자를 연결한다. DB ID나 브라우저 ID 해시는 소켓 응답으로 공개하지 않는다.
 
-오늘의 단어는 대화와 따로 저장한다. `daily_words`는 한국 시간 날짜마다 정답 하나를, `daily_plays`는 날짜와 브라우저마다 기록 하나를 갖는다. 같은 계정은 하루에 기록을 하나만 가질 수 있다. 브라우저 값은 오늘의 단어 전용 쿠키의 해시이며 `participants.client_id_hash`와 이어지지 않는다. 랭킹은 `solved_at` 순서로 읽는다.
+오늘의 단어는 대화와 따로 저장한다. `daily_words`는 한국 시간 날짜마다 정답 하나를, `daily_plays`는 날짜와 브라우저마다 기록 하나를 갖는다. 같은 계정은 하루에 기록을 하나만 가질 수 있다. 브라우저 값은 오늘의 단어 전용 쿠키의 해시이며 `participants.client_id_hash`와 이어지지 않는다. 랭킹은 `solved_at` 순서로 읽는다. `daily_names`는 로그인하지 않고 맞힌 사람이 등록한 이름이며, 이름도 아이디도 없는 기록은 랭킹에 나오지 않는다.
 
 혼자 하는 다트와 요트 다이스의 랭킹은 `game_scores`에 저장한다. `owner`는 회원이면 `account:아이디`, 손님이면 `browser:랭킹 전용 쿠키의 해시:이름`이고, 게임과 `owner`마다 최고 점수 하나만 둔다. 손님도 같은 표에 있어서 계정 외래키는 두지 않는다. 이 쿠키도 `participants.client_id_hash`와 이어지지 않는다.
 

@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+
 // 홈에서 혼자 하는 게임의 목록과 최고 기록. 기록은 이 브라우저에만 저장한다.
 export const soloKinds = ["tic", "gomoku", "baseball", "word", "darts", "yacht"] as const;
 export type SoloKind = typeof soloKinds[number];
@@ -52,4 +54,9 @@ export function formatTime(ms: number) {
 
 export function formatRecord(kind: SoloKind, value: number) {
   return units[kind] === "시간" ? formatTime(value) : value + units[kind];
+}
+
+// 게임이 끝나면 바로 랭킹을 연다. 늦게 열면 그사이 나간 회원의 점수가 올라가지 않는다. 돌아온 뒤에는 다시 열지 않는다.
+export function useRankingAtEnd(over: boolean, open: () => void) {
+  useEffect(() => { if (over) open(); }, [over]);
 }

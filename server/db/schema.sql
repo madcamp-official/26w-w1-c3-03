@@ -230,3 +230,11 @@ CREATE TABLE IF NOT EXISTS game_scores (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (game, owner)
 ) STRICT, WITHOUT ROWID;
+-- 로그인하지 않고 맞힌 사람이 오늘의 단어 랭킹에 등록한 이름. 없으면 랭킹에 나오지 않는다.
+CREATE TABLE IF NOT EXISTS daily_names (
+  day TEXT NOT NULL,
+  browser TEXT NOT NULL,
+  name TEXT NOT NULL,
+  PRIMARY KEY (day, browser),
+  FOREIGN KEY (day, browser) REFERENCES daily_plays(day, browser) ON DELETE CASCADE
+) STRICT, WITHOUT ROWID;
