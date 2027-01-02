@@ -4,7 +4,7 @@
 
 ## 목표
 
-server/db/schema.sql의 17개 테이블 중 메시지 본문 테이블을 제외한 16개를 DynamoDB의 독립 테이블로 구성한다. 방별 메시지 수는 rooms에 둔다. DynamoDB 키·인덱스 및 동시성 제어에 필요한 속성은 설계 과정에서 명시한다.
+기존 17개 테이블 중 메시지 본문을 제외한 16개 업무 영역을 기본으로 한다. 최신 main에는 게시판 반응·사진·답글 대상과 오늘의 단어 관련 영구 테이블 5개가 추가됐다. 이 영역의 새 저장 구조는 [키와 조회 설계](./SPLIT-TABLE-KEYS.md)에서 별도로 확정한다. 방별 메시지 수는 rooms에 둔다.
 
 | SQLite 테이블 | 현 운영 DynamoDB의 주요 원본 |
 |---|---|
@@ -19,7 +19,6 @@ server/db/schema.sql의 17개 테이블 중 메시지 본문 테이블을 제외
 | achievement_secrets | ACCOUNT# / ACHIEVEMENT#TOTALS의 secrets |
 | rooms | ROOM# / META |
 | participants | ROOM# / PARTICIPANT# |
-| messages | 본문 테이블을 생성하지 않음. 방별 메시지 수는 rooms에 저장 |
 | board_entries | BOARD#POST# / META 및 COMMENT# |
 | admin_events | LOG#ADMIN / EVENT# |
 | client_errors | LOG#CLIENT / SLOT# |
