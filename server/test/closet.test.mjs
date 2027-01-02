@@ -79,3 +79,26 @@ test("매칭은 부위별 허용된 소품만 상대에게 전달하고 다음 �
   await dispatch(app, b, "join_queue", {});
   assert.equal((await afterLogout)[0].partnerOutfit, undefined);
 });
+
+test("대화 중 처음 입은 소품과 해제를 상대에게 전달하고 손님과 만료된 세션은 거부한다", async t => {
+  const app = await startServer(t);
+  const db = app.store.database;
+  db.exec("INSERT INTO accounts (username, salt, password_hash) VALUES ('a', x'00', x'00')");
+  db.prepare("INSERT INTO sessions VALUES (?, ?, ?)").run("a", "a", Date.now() + 60000);
+  const a = await connectClient(t, app.url), b = await connectClient(t, app.url);
+  const matched = once(a, "matched");
+  await dispatch(app, a, "join_queue", { sessionId: "a" });
+  await dispatch(app, b, "join_queue", {});
+  await matched;
+  const changed = once(b, "partner_outfit");
+  await dispatch(app, a, "set_outfit", ["paw", "chef", "../x"]);
+  assert.deepEqual((await changed)[0], ["paw"]);
+  const removed = once(b, "partner_outfit");
+  await dispatch(app, a, "set_outfit", []);
+  assert.deepEqual((await removed)[0], []);
+  db.exec("DELETE FROM sessions");
+  for (const client of [a, b]) {
+    await dispatch(app, client, "set_outfit", ["master"]);
+    assert.equal(app.io.sockets.sockets.get(client.id).data.outfit, undefined);
+  }
+});

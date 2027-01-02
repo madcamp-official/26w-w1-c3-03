@@ -464,14 +464,13 @@ dialog .plain { margin-top: 20px; }
 /* One 370 × 286.898 illustration, cropped to the same face at every size. */
 .cat-art { display: block; position: relative; aspect-ratio: 370 / 286.898; }
 .cat-art .coat { width: 100%; }
-.cat-art .cat-phone {
+/* 컵과 앞발 자리를 옷에서 비워 첫 프레임부터 원본이 보이게 한다. */
+.cat-art .cat-outfit {
   position: absolute;
   inset: 0;
-  width: 100%;
-  mask: url("./phone-mask.svg") center / 100% 100% no-repeat;
+  pointer-events: none;
+  mask: url("./phone-mask.svg?inline") center / 100% 100% no-repeat;
 }
-.cat-phone.left { clip-path: inset(0 50% 0 0); }
-.cat-phone.right { clip-path: inset(0 0 0 50%); }
 .cat-art .pupil { position: absolute; top: 28.15%; width: 2.92%; height: 4.2%; border-radius: 50%; }
 .pupil.left { left: 19.4%; top: 28.6%; }
 .pupil.right { left: 28.49%; top: 28.94%; }

@@ -30,30 +30,6 @@
 }
 .achievement-meter { height: 6px; border-radius: 8px; background: #fff8df; overflow: hidden; }
 .achievement-meter i { display: block; background: var(--ink); height: 100%; border-radius: inherit; }
-.chat-achievements small { font: 14px/1.15 var(--ui); }
-.chat-achievements {
-  flex: none; display: flex; align-items: center; justify-content: center; gap: 6px;
-  min-height: 38px; font-size: 13px; border-radius: 0; background: #fff3cc;
-  border-bottom: 1px solid #e8dcae;
-}
-.chat-achievements svg { width: 22px; }
-.chat-achievements small { border-left: 1px solid #b9a97c; padding-left: 8px; margin-left: 2px; }
-.chat-achievements span:last-child { font: 20px/1 var(--ui); }
-dialog.achievement-dialog { padding: 0; height: min(100cqh - 68px, 94dvh); max-height: none; overflow: hidden; }
-.achievement-dialog .achievements { height: 100%; padding-top: 8px; }
-.achievement-dialog .achievement-heading { margin-block: 5px; }
-.achievement-dialog .honor-tabs { margin-bottom: 6px; }
-.achievement-dialog .achievements > small { padding-block: 8px max(8px, env(safe-area-inset-bottom)); }
-.achievement-dialog .achievements ul { gap: 7px; }
-.achievement-dialog .achievements ul > li { padding-block: 7px; row-gap: 4px; }
-.achievement-dialog .goal-copy p { margin: 3px 0 0; line-height: 1.4; }
-.achievement-dialog .mast span { font: 500 12px var(--text); color: var(--muted); }
-@container (height < 480px) {
-  .chat-achievements { min-height: 28px; }
-}
-@container (height < 235px) {
-  .chat-achievements { display: none; }
-}
 @container (width < 390px) {
   .home-links { gap: 6px; }
   .home-links .lunch-open {

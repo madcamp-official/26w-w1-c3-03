@@ -10,6 +10,7 @@ import { ProfileGame } from "./ProfileGame";
 import { DartsGame } from "./DartsGame";
 import { Die } from "./YachtDice";
 import { YachtGame } from "./YachtGame";
+import { GameSticker } from "./GameSticker";
 import "./game.css";
 import "./newGames.css";
 
@@ -181,8 +182,8 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     <CatPair />
     <div className="game-choices">
       {choices.filter(kind => !isNew(kind) || (chat.games as GameKind[] | undefined)?.includes(kind)).map(kind =>
-        <button key={kind} onClick={() => { showMenu(false); play({ action: "invite", kind }); }}>
-          <Preview kind={kind} />
+        <button key={kind} data-game={kind} onClick={() => { showMenu(false); play({ action: "invite", kind }); }}>
+          <GameSticker kind={kind} />
           <span><b>{names[kind]}</b>{taglines[kind]}</span>
         </button>)}
     </div>

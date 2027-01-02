@@ -2,7 +2,8 @@ import { useState } from "react";
 import { go } from "../motion";
 import { useScreenBack } from "../useScreenBack";
 import { DailyWord } from "./DailyWord";
-import { names, Preview } from "./GamePanel";
+import { names } from "./GamePanel";
+import { GameSticker } from "./GameSticker";
 import { SoloBoard } from "./SoloBoard";
 import { SoloDarts } from "./SoloDarts";
 import { SoloGuess } from "./SoloGuess";
@@ -30,14 +31,14 @@ export function SoloScreen({ home }: { home: () => void }) {
     <header><p>혼자 하는 미니게임</p><button onClick={home}>홈으로</button></header>
     <section className="solo-lobby">
       <button className="daily-open" onClick={() => open("daily")}>
-        <span className="jamo-row guess-game word" aria-hidden="true">{[..."오늘의단어"].map((letter, i) => <i key={i} data-mark={[2, 1, 2, 0, 2][i]}>{letter}</i>)}</span>
+        <GameSticker kind="daily" />
         <span><b>오늘의 단어</b>하루에 한 번, 모두 같은 단어로 랭킹에 도전해요</span>
       </button>
-      <div className="solo-choices">
+      <div className="game-choices solo-choices">
         {soloKinds.map(kind => {
           const best = bestRecord(kind);
-          return <button key={kind} onClick={() => open(kind)}>
-            <Preview kind={kind} />
+          return <button key={kind} data-game={kind} onClick={() => open(kind)}>
+            <GameSticker kind={kind} />
             <span><b>{names[kind]}</b>{goals[kind]}<small>{best === undefined ? "아직 기록이 없어요" : "최고 " + formatRecord(kind, best)}</small></span>
           </button>;
         })}

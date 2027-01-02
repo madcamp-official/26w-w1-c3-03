@@ -173,35 +173,71 @@
 .game-preview.word i { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 5px; background: #c9c8c0; font: clamp(10px,1.8cqh,15px)/1 var(--ui); }
 .game-preview.word i:first-child { background: #a5d65a; }
 .game-preview.word i:nth-child(2) { background: #ffd95e; }
-.game-choices .game-preview.baseball, .game-ticket .game-preview.baseball { padding: 0; font-size: clamp(13px,2.3cqh,19px); }
-.game-choices:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.game-choices:has(> :nth-child(5)) button {
-  flex-direction: column; gap: 3px; padding: clamp(5px,.8cqh,8px) 6px; text-align: center; word-break: keep-all; font-size: 12px;
-}
-/* 홀수면 마지막 카드는 가로로 길게 놓는다. */
-.game-choices:has(> :nth-child(5)) button:last-child:nth-child(odd) {
-  grid-column: span 2; flex-direction: row; justify-content: center; gap: 14px; text-align: left;
-}
-.game-choices:has(> :nth-child(5)) b { font-size: clamp(17px,2.7cqh,22px); }
-.game-choices:has(> :nth-child(6)) .game-preview { width: clamp(34px,5cqh,60px); }
-/* 일곱 개부터는 그림을 글 옆에 두어 네 줄이 한 화면에 들어가게 한다. */
-.game-choices:has(> :nth-child(7)) { gap: 8px; }
-.game-choices:has(> :nth-child(7)) button { flex-direction: row; gap: 8px; padding: clamp(4px,.9cqh,12px) 8px; text-align: left; line-height: 1.25; }
-.game-choices:has(> :nth-child(7)) .game-preview { width: clamp(34px,5cqh,44px); border-radius: 11px; }
-.game-choices:has(> :nth-child(7)) :is(.tic, .balance) { padding: 4px; font-size: 16px; }
-.game-choices:has(> :nth-child(7)) .baseball { font-size: 12px; }
-.game-choices:has(> :nth-child(7)) b { font-size: clamp(15px,4.4cqw,18px); line-height: 1.3; white-space: nowrap; }
+.game-ticket .game-preview.baseball { padding: 0; font-size: clamp(13px,2.3cqh,19px); }
 .game-preview.profile { display: grid; grid-template: none; background: white; }
-.game-choices .game-preview.profile { font-size: clamp(18px,3cqh,26px); }
-.game-choices button:nth-child(7) { background: #c9def5; }
-.game-choices button:nth-child(8) { background: #ffe0cc; }
 .game-preview.darts {
   display: block; border-radius: 50%;
   background: radial-gradient(#e8604c 0 14%, white 15% 32%, var(--orange) 33% 50%, white 51%);
 }
-.game-choices button:nth-child(9) { background: white; }
 .game-preview.yacht { display: grid; grid-template: none; background: #ffd95e; }
-.game-choices button:nth-child(5) { background: var(--green); }
-.game-choices button:nth-child(6) { background: var(--orange); }
 @container (height < 840px) { .game-panel.lobby:has(.game-choices > :nth-child(5)) .pair { display: none; } }
 @container (height < 940px) { .game-panel.lobby:has(.game-choices > :nth-child(9)) .pair { display: none; } }
+
+/* 게임 초대 카드 */
+.game-choices {
+  display: grid; width: min(100%, 600px); gap: 11px;
+  container-type: inline-size;
+}
+.game-choices:has(> :nth-child(5)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.game-choices:has(> :nth-child(5)) button:last-child:nth-child(odd) {
+  grid-column: 1 / -1; justify-content: center;
+}
+.game-choices [data-game="tic"] { --card: #e3f3bb; }
+.game-choices [data-game="gomoku"] { --card: #ffddb0; }
+.game-choices [data-game="balance"] { --card: #ffdce6; }
+.game-choices [data-game="wheel"] { --card: #d2ebff; }
+.game-choices [data-game="baseball"] { --card: #ccf1e3; }
+.game-choices [data-game="word"] { --card: #fff0ac; }
+.game-choices [data-game="profile"] { --card: #e5dfff; }
+.game-choices [data-game="darts"] { --card: #ffdac9; }
+.game-choices [data-game="yacht"] { --card: #ffedb9; }
+.game-choices button {
+  display: flex; align-items: center; position: relative; gap: 11px;
+  border: 2px solid #40332c; border-radius: 21px; padding: 9px 13px;
+  background: var(--card); box-shadow: inset 0 3px #fff8, 0 3px #40332c;
+  text-align: left; word-break: keep-all; color: #51463e;
+  font: 500 12px/1.4 var(--text);
+}
+.game-choices b { display: block; color: #302722; font: 20px/1.25 var(--ui); margin-bottom: 2px; }
+.game-sticker {
+  width: 51px; flex: none; transform: rotate(-7deg);
+}
+.game-choices button:nth-child(even) .game-sticker { transform: rotate(6deg); }
+@container (width >= 530px) {
+  .game-choices button::after {
+    content: ""; position: absolute; right: 12px; top: 11px; width: 23px; height: 21px;
+    transform: rotate(24deg); opacity: .16;
+    background: radial-gradient(ellipse 7px 5px at 50% 72%, currentColor 95%, transparent),
+      radial-gradient(ellipse 3px 4px at 15% 40%, currentColor 90%, transparent),
+      radial-gradient(ellipse 3px 4px at 50% 20%, currentColor 90%, transparent),
+      radial-gradient(ellipse 3px 4px at 85% 40%, currentColor 90%, transparent);
+  }
+}
+@container (width < 530px) {
+  .game-choices button span { text-wrap: balance; }
+  .game-choices button { gap: 5px; border-radius: 16px; padding: 6px; font-size: 11px; line-height: 1.3; }
+  .game-sticker { width: clamp(28px, 10cqw, 43px); }
+  .game-choices b { font-size: clamp(14px, 4.5cqw, 18px); }
+}
+@container (width < 325px) {
+  .game-choices button { padding-inline: 4px; gap: 3px; }
+  .game-choices b { font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .game-choices button, .game-sticker { transition: transform .16s ease, box-shadow .16s ease; }
+  @media (hover: hover) {
+    .game-choices button:hover { transform: translateY(-2px); box-shadow: inset 0 3px #fff8, 0 5px #40332c; }
+    .game-choices button:hover .game-sticker { transform: rotate(0) scale(1.09); }
+  }
+}
+.game-choices button:enabled:active { transform: translateY(2px); box-shadow: 0 1px #40332c; }

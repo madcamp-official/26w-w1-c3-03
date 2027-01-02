@@ -1,5 +1,5 @@
 import { closetImage, PieceImage } from "../ClosetArt";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { pieces, slots, type Piece } from "../closet";
 import type { useAlbum } from "../useAlbum";
 import { useScreenBack } from "../useScreenBack";
@@ -25,9 +25,10 @@ function Preview({ outfit, happy, locked }: { outfit: Piece[]; happy?: boolean; 
   </div>;
 }
 
-export function ClosetScreen({ closet, back, header, records, editing, login, fromHome, onRewards }: {
-  closet: Closet; back: () => void; header: (edit: () => void) => React.ReactNode;
-  records: () => void; editing: boolean; fromHome: boolean; onRewards: () => void; login?: () => void;
+export function ClosetScreen({ closet, back, header, records, editing, login, fromHome, onRewards, chat }: {
+  chat?: { previewOnly: boolean; apply: (items: Piece[]) => void };
+  closet: Closet; back: () => void; header?: (edit: () => void) => React.ReactNode;
+  records?: () => void; editing: boolean; fromHome: boolean; onRewards?: () => void; login?: () => void;
 }) {
   const { earned, outfit, rewards, fresh, markSeen } = closet;
   const [gifts] = useState(fresh);
@@ -48,7 +49,7 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
   function show(page: View) {
     if (view === "unlock" && gift) markSeen(...gifts);
     setFailed(false);
-    if (page === "rewards" && fromHome) onRewards();
+    if (page === "rewards" && fromHome) onRewards?.();
     setView(page);
   }
   function tab(index: number) {
@@ -98,9 +99,16 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
     leaveEditor();
   }
   useScreenBack(goBack);
+  const sheet = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => { sheet.current?.showModal(); }, []);
   function save(exit = false) {
     if (!closet.save(draft)) { setFailed(true); return; }
     exitDialog.current?.close();
+    if (chat) {
+      chat.apply(draft);
+      back();
+      return;
+    }
     setFocus(undefined);
     if (exit) {
       if (fromHome) back();
@@ -111,10 +119,11 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
   }
   const preview = locked ? [...draft.filter(id => pieces[id].slot !== slot), selected.id] : draft;
   const done = view === "saved";
-  return <main className={"closet " + view} key={view}>
-    {view === "rewards" ? header(() => edit()) :
-      <header className="mast"><button onClick={goBack}>‹　{view === "edit" && locked ? "옷장" : fromHome ? "홈으로" : "소품 보상"}</button>
-        <b>냥이 옷장</b></header>}
+  const Page = chat ? "section" : "main";
+  const content = <Page className={"closet " + view} key={view}>
+    {view === "rewards" ? header?.(() => edit()) :
+      <header className="mast"><button onClick={goBack}>‹　{view === "edit" && locked ? "옷장" : chat ? "채팅으로" : fromHome ? "홈으로" : "소품 보상"}</button>
+        {chat ? <small>대화 시간은 계속 흘러요</small> : <b>냥이 옷장</b>}</header>}
     {view === "rewards" ? <>
       <div className="closet-overview">
       <div className="closet-line"><h1>내가 모은 소품</h1><b>{collected.length} / {rewards.length}</b></div>
@@ -179,9 +188,10 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
       {failed && <p role="alert">저장하지 못했어요. 기기 저장 공간과 업적을 확인해 주세요.</p>}
       <div className="closet-actions">
         {locked && <button className="condition" onClick={() => goalDialog.current?.showModal()}>획득 조건 보기</button>}
-        <button className="primary" disabled={locked && !dirty} onClick={() => save()}>
-          {locked ? "보유 소품만 저장" : "이대로 저장하기"}
-        </button>
+        {chat?.previewOnly ? <p>홈에서 로그인하면 코디를 저장할 수 있어요.</p> :
+          <button className="primary" disabled={locked && !dirty} onClick={() => save()}>
+            {locked ? "보유 소품만 저장" : "이대로 저장하기"}
+          </button>}
       </div>
       {locked && <dialog ref={goalDialog} aria-labelledby="piece-goal" className="closet-sheet">
         <Art id={selected.id} />
@@ -212,5 +222,11 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
       <button className="primary" onClick={() => done ? show("rewards") : edit(gift)}>{done ? "소품 보상 보기" : "바로 입어 보기"}</button>
       </div>
     </>}
-  </main>;
+  </Page>;
+  return chat ? <dialog ref={sheet} className="chat-closet-dialog" aria-label="냥이 옷장"
+    onCancel={event => {
+      if (event.target !== event.currentTarget) return;
+      event.preventDefault();
+      goBack();
+    }}>{content}</dialog> : content;
 }

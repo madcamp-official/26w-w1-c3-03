@@ -3,7 +3,8 @@ import { useScreenBack } from "../useScreenBack";
 import { cancelSheet, closeSheet, fadeIn, go } from "../motion";
 import { Fragment, memo, useMemo, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { MAX_MESSAGE_LENGTH, type Game, type ChatScreenProps } from "../types";
-import { AchievementButton, AchievementScreen } from "./AchievementScreen";
+import { ClosetScreen } from "./ClosetScreen";
+import { closetImage } from "../ClosetArt";
 import type { useAlbum } from "../useAlbum";
 import { Masthead } from "./StartScreen";
 import { GamePanel, gameLabel, names, score, InviteTime, RoundSummary } from "./GamePanel";
@@ -260,20 +261,15 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   const topicTitle = topics[topic.topicIndex ?? fallbackIndex] ?? topics[fallbackIndex] ?? topics[0];
   const input = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
-  const achievements = useRef<HTMLDialogElement>(null);
-  const [showAchievements, setShowAchievements] = useState(false);
-  useLayoutEffect(() => {
-    if (showAchievements) achievements.current?.showModal();
-  }, [showAchievements]);
+  const [showCloset, setShowCloset] = useState(false);
   useLayoutEffect(() => {
     if (incoming) {
       historyDialog.current?.close();
-      achievements.current?.close();
+      setShowCloset(false);
     }
   }, [incoming]);
-  useScreenBack(() => {
-    if (achievements.current?.open) closeSheet(achievements.current);
-    else if (historyDialog.current?.open) closeSheet(historyDialog.current);
+  useScreenBack(showCloset ? undefined : () => {
+    if (historyDialog.current?.open) closeSheet(historyDialog.current);
     else if (pickerOpen) setPicking(false);
     else if (expanded) returnToBoard();
     else if (gaming) closePanel();
@@ -461,11 +457,13 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
   return <main className={gaming ? expanded ? "chat gaming expanded" : "chat gaming" : "chat"} ref={chatPage} data-inline-chat={inlineChat ? game.kind : undefined}>
     <ChatHeader game={chat.game} timer={chat.clock} partnerNickname={partnerNickname} partnerTitle={chat.partnerTitle} gaming={gaming}
       onExit={() => dialog.current?.showModal()} />
-    {!gaming && <AchievementButton chat album={album} open={() => setShowAchievements(true)} />}
-    {showAchievements && <dialog className="achievement-dialog" ref={achievements} aria-label="나의 업적"
-      onCancel={cancelSheet} onClose={() => setShowAchievements(false)}>
-      <AchievementScreen chat album={album} home={() => closeSheet(achievements.current)} />
-    </dialog>}
+    {!gaming && <button className="chat-closet" aria-haspopup="dialog"
+      disabled={!!album.sessionId && !album.closetReady} onClick={() => setShowCloset(true)}>
+      <img src={closetImage("master")} alt="" />
+      {album.sessionId ? "코디 바꾸기" : "코디 미리보기"} <span aria-hidden="true">›</span>
+    </button>}
+    {showCloset && <ClosetScreen editing fromHome closet={album.closet} back={() => setShowCloset(false)}
+      chat={{ previewOnly: !album.sessionId, apply: chat.updateOutfit }} />}
     {(gaming || game.phase === "play") &&
       <GamePanel key={"match" in game ? "match" + game.match : game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={panelChat} close={closePanel} startMenu={menu === game.revision} />}
     {notice && (!gaming || expanded) && <small className="invite-feedback" role="status">{notice}</small>}
