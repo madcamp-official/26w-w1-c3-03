@@ -3,6 +3,7 @@ import { requestJson } from "../request";
 import { names } from "./GamePanel";
 import { GameSticker } from "./GameSticker";
 import { RankingForm } from "./RankingForm";
+import { YachtSummary } from "./SoloResult";
 import { useSoloScale } from "./SoloPC";
 import { formatRecord, isTimed } from "./soloRecords";
 
@@ -76,10 +77,11 @@ export function RankingScreen({ game, scores, total, onRegistered, again, close 
   return <main style={scale ? { zoom: scale } : undefined} className={scale ? "solo-pc" : "waiting-game solo solo-play"} data-kind={game}>
     <header>
       <h1><GameSticker kind={game} /><span>{names[game]} 랭킹</span></h1>
-      <button onClick={close}><span aria-hidden="true">‹</span> 돌아가기</button>
+      <button onClick={close}><span aria-hidden="true">‹</span> {game === "yacht" && ended ? "족보 보기" : "돌아가기"}</button>
     </header>
     <section className="game-panel ranking-panel">
-      <div className="game-title">{ended && <p className="pen">이번 {isTimed(game) ? "기록" : "점수"} {formatRecord(game, total)}</p>}<h2 role="status">{title}</h2></div>
+      {game === "yacht" && ended ? <YachtSummary total={total} title={title} /> :
+        <div className="game-title">{ended && <p className="pen">이번 {isTimed(game) ? "기록" : "점수"} {formatRecord(game, total)}</p>}<h2 role="status">{title}</h2></div>}
       {total === 0 ? <p>0점은 랭킹에 올라가지 않아요.</p>
         : ended && data?.admin ? <p>관리자는 랭킹에 올라가지 않아요.</p>
         : waiting ? data && !data.username ? <RankingForm busy={busy} submit={name => run(() => register(name), "기록을 올리지 못했어요.")} />

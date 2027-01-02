@@ -66,7 +66,7 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
   const canPick = active && rolled;
   // 족보는 굴림이나 차례가 바뀌어도 사용자가 선택한 상태를 유지한다.
   const wide = useWideYacht();
-  const [expanded, setExpanded] = useState(wide);
+  const [expanded, setExpanded] = useState(wide || scores.length === 1);
   const sums = scores.map(totals);
   const round = Math.min(COUNT, Math.min(...counts) + 1);
   const columns = scores.map((_, seat) => seat);
@@ -119,8 +119,8 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
       </div>
     </>}
     {duo && <DuoTurn duo={duo} selected={canPick ? category : undefined} round={round} />}
-    <div className="yacht-card" role="group" aria-label="점수판" data-seats={scores.length} data-colored={names || wide ? true : undefined}>
-      {(names || wide) && <div className="yacht-duo-score">
+    <div className="yacht-card" role="group" aria-label="점수판" data-seats={scores.length}>
+      <div className="yacht-score">
         <span>{round}/{COUNT}턴</span>
         {names ? sums.map(({ total }, seat) => <div key={seat} data-now={seat === now || undefined}>
           <small>{names[seat]}</small><strong>{total}점</strong>
@@ -128,12 +128,6 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
           <div><small>숫자</small><strong>{sums[0].upper}점</strong></div>
           <div><small>조합</small><strong>{sums[0].total - sums[0].upper - sums[0].bonus}점</strong></div>
         </>}
-      </div>}
-      <div className="yacht-head">
-        <span><small>턴</small><strong>{round}/{COUNT}</strong></span>
-        {columns.map(seat => <div key={seat} data-now={seat === now || undefined} data-seat={seat + 1}>
-          <b>{seat + 1}P</b>{names && <small>{names[seat]}</small>}
-        </div>)}
       </div>
       <div className="yacht-block">{categories.slice(0, UPPER).map((_, i) => row(i))}</div>
       <div className="yacht-sum">
