@@ -1,6 +1,18 @@
 # 개발 DynamoDB 테이블 키와 조회 설계
 
-기존 16개와 최신 기능에 필요한 5개를 포함해 개발 테이블 21개가 ACTIVE이며 아래 기본 키를 사용한다. 대화 본문 저장 테이블은 새 구조에 포함하지 않는다. 새 저장소는 아직 실제 서버에 연결되지 않았다.
+분리 DynamoDB 스키마는 **21개 테이블**이다. 최초 SQLite 기준 17개에서 채팅 본문용 `messages`를 제외해 16개를 유지하고, 게시판 3개와 오늘의 단어 2개를 추가했다. 기존 `board_entries`를 포함하면 게시판 테이블은 총 4개다.
+
+| 영역 | 테이블 수 |
+|---|---:|
+| 회원·인증 | 4 |
+| 도감·업적 | 5 |
+| 방·참여자 | 2 |
+| 게시판 | 4 |
+| 오늘의 단어 | 2 |
+| 감사·오류 | 4 |
+| **합계** | **21** |
+
+채팅 본문은 새 저장소에 쓰지 않는다. `rooms`에는 방 ID, 시작·종료 시각, 상태와 방별 메시지 수를 보존한다. 같은 테이블에 한국 시간 기준 일별 메시지 집계 항목도 둔다. `participants`에는 참여자 ID, 방 ID, 브라우저 ID 해시와 닉네임을 보존한다. 게시판 본문은 `board_entries`에 저장한다.
 
 ## 기본 키
 
@@ -15,29 +27,31 @@
 | album_encounters | username (S) | request_id (S) | 회원·요청 ID로 직접 조회 |
 | achievement_counts | username (S) | source (S) | 회원별 업적 출처 Query |
 | achievement_secrets | username (S) | secret (S) | 회원별 비밀 업적 Query |
-| rooms | id (S) | - | 방 ID로 직접 조회. 메시지 본문 없이 message_count 저장 |
-| participants | id (S) | - | 참여자 ID로 직접 조회. 방 ID와 브라우저 ID 해시를 속성으로 저장 |
-| board_entries | id (S) | - | 게시글·댓글 ID로 직접 조회. parent·category 등을 속성으로 저장 |
+| rooms | id (S) | - | 방 시작·종료 시각, 상태, 방별 message_count와 일별 집계 |
+| participants | id (S) | - | 방 ID, 브라우저 ID 해시, 닉네임 |
+| board_entries | id (S) | - | 게시글·댓글·답글 본문, 작성자, 분류, 부모 글 ID, 댓글 수 |
+| board_reactions | entry (S) | author_emoji (S) | 글·댓글별 작성자와 이모지 조합 |
+| board_reply_targets | id (S) | - | 답글 ID와 대상 댓글 ID |
+| board_photos | id (S) | - | 게시글 ID와 첨부 사진 |
+| daily_words | day (S) | - | 한국 시간 날짜별 오늘의 단어 |
+| daily_plays | day (S) | browser (S) | 시작·추측·정답 시각, 추측 목록, 계정별 참여 연결 |
 | admin_events | id (S) | - | 관리자 작업 기록 |
 | client_errors | id (S) | - | 브라우저 오류 기록 |
 | album_error_details | error_id (S) | - | 브라우저 오류 ID로 도감 오류 상세 조회 |
 | server_events | id (S) | - | 서버 오류 기록 |
 
-### 최신 기능을 위한 추가 저장 영역
+전체 키 정의는 [sqlite-table-schema.mjs](../db/dynamodb/sqlite-table-schema.mjs)에 있다. S는 문자열, N은 숫자다. 기존 SQLite 정수 ID는 문자열로 변환해 기존 값을 별도 속성에 보존하고 DynamoDB에서 생성된 UUID도 문자열로 사용한다. SQLite에서 이전된 방·참여자는 현재 단일 테이블의 legacy 키를 그대로 보존한다. 게시판의 공개 ID는 숫자로 유지하고 DynamoDB 기본 키는 `POST#<id>` 또는 `COMMENT#<id>` 문자열로 저장한다.
 
-아래 필드와 관계는 origin/main의 SQLite 스키마와 서버 구현을 기준으로 한다. 개발 테이블의 기본 키는 반응 `entry`/`author_emoji`, 답글 대상과 사진은 `id`, 날짜별 단어는 `day`, 플레이는 `day`/`browser`로 정한다. 키는 모두 문자열이다. 반응의 세 필드로 된 SQLite 키는 글·댓글 ID를 `entry`에, 작성자 해시와 이모지를 구분자를 포함해 `author_emoji`에 결합한다. 작성자 해시는 64자리 소문자 16진수로 검증한다.
+## 게시판 저장 범위
 
-| 영역 | 원본 필드 | 관계와 기능 |
-|---|---|---|
-| board_reactions | entry, author, emoji | 글·댓글과 작성자·이모지 조합별 반응. 원본 SQLite의 복합 기본 키는 세 필드다. 반응 변경과 글·댓글별 집계의 정합성을 함께 보장한다. |
-| board_reply_targets | id, reply_to | 댓글 ID와 답글 대상 댓글 ID. 원본 댓글이 삭제된 뒤에도 답글의 대상을 표시하기 위한 기록이다. |
-| board_photos | id, photo | 게시글 ID와 첨부 사진. 사진 변경·삭제와 게시글의 사진 표시 상태를 함께 처리한다. |
-| daily_words | day, word | 한국 시간 날짜별 오늘의 단어. 이미 정한 날짜의 단어를 유지하고 이전 단어 조회를 지원한다. |
-| daily_plays | day, browser, username, started_at, guessed_at, solved_at, guesses | 날짜·브라우저별 진행 기록. 계정별 중복 참여 제한과 날짜별 정답 순서 조회를 지원한다. |
+- `board_entries`는 글·댓글·답글과 작성자 정보를 저장한다. 번호 발급, 작성자별 등록 제한, 반응 개수·작성자별 반응 상태, 삭제 진행 상태도 이 테이블에서 관리한다. SQLite의 임시 `board_recent`는 별도 영구 테이블로 만들지 않는다.
+- `board_reactions`의 `author_emoji`는 반응 작성자의 해시와 이모지를 결합한다. 반응을 추가하거나 취소할 때 글·댓글의 집계도 함께 갱신한다.
+- `board_photos`는 사진을 별도로 보관한다. 사진을 추가·교체·삭제할 때 게시글의 `hasPhoto`도 같이 갱신한다.
+- `board_reply_targets`의 `reply_to`는 답글이 가리키는 댓글 ID다. 대상 댓글만 삭제하면 이미 달린 답글과 대상 번호를 유지한다. 게시글 전체를 삭제하면 댓글·답글·사진·반응을 함께 정리한다.
 
-SQLite의 board_recent는 임시 테이블이며 영구 저장 테이블 수에 포함하지 않는다. 분리 게시판은 로그인 계정의 작성자 표시와 글·댓글 수정·삭제, 이모지 반응, 사진 및 답글을 지원한다. 오늘의 단어는 계정별 하루 한 번 참여를 유지하고 관리자 기록을 랭킹과 시작·정답 집계에서 제외한다.
+작성자만 글과 댓글을 수정·삭제할 수 있다. 삭제가 시작되면 대상에 새 반응이나 답글을 등록할 수 없으며, 정리 도중 실패한 경우 같은 삭제 요청으로 이어서 처리한다.
 
-S는 문자열, N은 숫자다. 기존 SQLite 정수 ID는 문자열로 변환해 기존 값을 별도 속성에 보존하고 DynamoDB에서 생성된 UUID도 문자열로 사용한다. 충돌을 막기 위해 SQLite에서 이전된 방·참여자 ID는 현재 단일 테이블에 있는 legacy 키를 그대로 보존한다. 게시판의 공개 숫자 ID는 숫자 속성으로 유지하고 기본 키는 구분 가능한 문자열로 변환한다.
+오늘의 단어는 계정별 하루 한 번 참여를 유지하고 관리자 기록을 랭킹과 시작·정답 집계에서 제외한다.
 
 ## 조회 경로와 보조 데이터
 
@@ -67,4 +81,6 @@ S는 문자열, N은 숫자다. 기존 SQLite 정수 ID는 문자열로 변환�
 
 ## 범위와 검증 상태
 
-기능 비교용 통합 테스트는 실제 HTTP 핸들러에 분리 저장소를 주입하고 개발 테이블의 임시 데이터로 실행한다. 전체 서버의 저장소 선택 설정, 운영 테이블 권한·성능 검증, 실제 데이터 이전과 대조는 서버 연결 및 전환 단계에서 진행한다.
+시드니 개발 DynamoDB에서는 분리 저장소를 HTTP 핸들러에 주입해 검증했다. 게시판 작성자 표시, 사진 변경, 삭제와 반응 등록의 경합, 삭제 도중 실패 후 재시도를 확인했다. 기능 대조 완료 시점에 백엔드 테스트 223개가 모두 통과했다.
+
+운영 서버는 아직 단일 테이블 `flowcat-chat-prod`를 사용한다. 전체 서버의 분리 저장소 연결, 운영 데이터 이전·대조와 전환은 후속 단계에 남아 있다. 이전 대상에서 기존 채팅 본문은 제외하고 방별 메시지 수와 일별 집계는 보존한다. 기존 운영 본문과 DynamoDB 및 EC2 SQLite 백업의 처리는 별도 작업이다.
