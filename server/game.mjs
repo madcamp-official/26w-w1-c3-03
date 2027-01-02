@@ -1,3 +1,4 @@
+import catalog from "./catalog.json" with { type: "json" };
 import { createBalance } from "./balance.mjs";
 import { createBaseball } from "./games/baseball.mjs";
 import { createBoard } from "./games/board.mjs";
@@ -45,7 +46,11 @@ export function createGame(extra = []) {
       case "invite":
         if (phase !== "idle" && phase !== "over") return false;
         if (!games.has(request.kind)) return false;
+        if (request.kind === "gomoku" && request.turnSeconds !== undefined
+          && !catalog.gomokuSeconds.includes(request.turnSeconds)) return false;
         state = { phase: "invite", kind: request.kind, host: player, revision };
+        // 오목은 초대한 사람이 한 수의 제한 시간을 고른다. 한 판이 끝날 때까지 상태에 남는다.
+        if (request.kind === "gomoku") state.turnSeconds = request.turnSeconds ?? catalog.turnSeconds.gomoku;
         return true;
       case "cancel":
         if (phase !== "invite") return false;

@@ -19,7 +19,7 @@ function play(t) {
   const act = (player, action, text, revision = game.view(player).revision) =>
     game.update(player, { action, text, kind: "word", revision });
   const tick = ms => t.mock.timers.tick(ms);
-  const start = () => { assert.ok(act(1, "invite")); assert.ok(act(0, "accept")); };
+  const start = () => { assert.ok(act(1, "invite")); assert.ok(act(0, "accept")); tick(3000); };
   // 공개된 색만으로 목록에서 정답을 좁혀 간다.
   const solve = player => {
     let left = [...byJamo.keys()];
