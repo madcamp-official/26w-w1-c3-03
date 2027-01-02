@@ -84,12 +84,12 @@ export function AchievementButton({ album, open, disabled }: {
   </button>;
 }
 
-export function AchievementScreen({ album, home, openCloset, backLabel }: {
-  album: Album; home: () => void; backLabel?: string; openCloset?: () => void;
+export function AchievementScreen({ album, home, openCloset, backLabel, initialTab = "기본" }: {
+  initialTab?: typeof tabs[number]; album: Album; home: () => void; backLabel?: string; openCloset?: () => void;
 }) {
   useScreenBack(home);
   const { counts, error, track, options, equipped, equip, challenges } = album.achievements;
-  const [tab, changeTab] = useState<typeof tabs[number]>("기본");
+  const [tab, changeTab] = useState<typeof tabs[number]>(initialTab);
   const [target, setTarget] = useState<string>();
   const targetRow = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

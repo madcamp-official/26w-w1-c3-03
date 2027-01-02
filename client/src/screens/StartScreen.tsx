@@ -10,6 +10,7 @@ import { LunchScreen } from "./LunchScreen";
 import { SoloScreen } from "./SoloScreen";
 import { AccountScreen } from "./AccountScreen";
 import { AchievementButton } from "./AchievementScreen";
+import { Preview } from "./ClosetScreen";
 import "./homeMenu.css";
 import { BoardScreen, type BoardDraft } from "./BoardScreen";
 import type { useAlbum } from "../useAlbum";
@@ -33,7 +34,7 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board" | "records" | "closet" | "solo" | { boardDraft: BoardDraft }>("home");
+  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board" | "records" | "titles" | "closet" | "solo" | { boardDraft: BoardDraft }>("home");
   const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
@@ -41,7 +42,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => closeSheet(menu.current);
   const hasNew = !!album.sessionId && album.closet.fresh.length > 0;
-  function visit(next: "records" | "closet") {
+  function visit(next: "records" | "titles" | "closet") {
     // Keep the history guard until the destination takes over on the next frame.
     go("forward", () => {
       setMenuOpen(false);
@@ -93,8 +94,8 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
   if (screen === "board" || typeof screen === "object") return <BoardScreen
     initialDraft={screen === "board" ? undefined : screen.boardDraft} home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
-  if (screen === "album" || screen === "records" || screen === "closet") return <AlbumScreen
-    initialTab={screen === "closet" ? "homeCloset" : screen === "records" ? "homeRecords" : "cats"}
+  if (screen === "album" || screen === "records" || screen === "titles" || screen === "closet") return <AlbumScreen
+    initialTab={screen === "closet" ? "homeCloset" : screen === "records" ? "homeRecords" : screen === "titles" ? "homeTitles" : "cats"}
     album={album} home={() => setScreen("home")}
     start={() => go("forward", () => { changeScreen("home"); onStart(); })} />;
   return <main className="page home">
@@ -153,10 +154,15 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       }}>
       <header><h2 id="home-menu-title">내 프로필</h2><button aria-label="닫기" onClick={closeMenu}>×</button></header>
       <div className="home-identity">
+        <Preview outfit={album.closet.outfit} />
+        <span className="profile-title">{album.achievements.equipped ? "★ " + titles[album.achievements.equipped] : "칭호 없음"}</span>
         <b title={username || undefined}>{username ? "@" + username : "게스트"}</b>
-        {album.achievements.equipped && <span>★ {titles[album.achievements.equipped]}</span>}
       </div>
       <div className="home-options">
+        <button disabled={joining || busy} onClick={() => visit("titles")}>
+          <span className="menu-icon title-icon" aria-hidden="true">★</span>
+          칭호 바꾸기
+        </button>
         <AchievementButton album={album} disabled={joining || busy} open={() => visit("records")} />
         <button disabled={joining || busy} onClick={() => visit("closet")}>
           <span className="menu-icon"><img src={closetImage(album.sessionId ? "master" : "lock")} alt="" /></span>

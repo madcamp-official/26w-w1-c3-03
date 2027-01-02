@@ -12,7 +12,7 @@ function Art({ id }: { id: Piece }) {
   return <PieceImage key={id} className="piece" name={id} />;
 }
 
-function Preview({ outfit, happy, locked }: { outfit: Piece[]; happy?: boolean; locked?: boolean }) {
+export function Preview({ outfit, happy, locked }: { outfit: Piece[]; happy?: boolean; locked?: boolean }) {
   return <div className="closet-hero" role="img" aria-label={"까망이 · " + (outfit.map(id => pieces[id].name).join(", ") || "기본 모습")}>
     <svg className="closet-cat" viewBox="0 0 350 244" aria-hidden="true">
       <image href={closetImage("portrait")} width="350" height="244" />
