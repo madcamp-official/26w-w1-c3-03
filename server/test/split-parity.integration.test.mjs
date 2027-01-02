@@ -1,38 +1,38 @@
 import assert from "node:assert/strict";
 import { randomBytes, randomInt, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { createServer } from "node:http";
 import { test } from "node:test";
 import { DynamoDBClient } from "@aws-sdk/client-dynamodb";
-import { DeleteCommand, DynamoDBDocumentClient, PutCommand } from "@aws-sdk/lib-dynamodb";
-import { withAuth } from "../auth.mjs";
+import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand } from "@aws-sdk/lib-dynamodb";
 import catalog from "../catalog.json" with { type: "json" };
 import { toJamo } from "../games/jamo.mjs";
 import { words } from "../games/words.mjs";
-import { createSplitAccounts } from "../db/dynamodb/split-accounts.mjs";
-import { createSplitAchievements } from "../db/dynamodb/split-achievements.mjs";
-import { createSplitAdmin } from "../db/dynamodb/split-admin.mjs";
-import { createSplitAlbum } from "../db/dynamodb/split-album.mjs";
-import { createSplitBoard } from "../db/dynamodb/split-board.mjs";
 import { dayOf, parallel } from "../db/dynamodb/model.mjs";
-import { createSplitDaily } from "../db/dynamodb/split-daily.mjs";
-import { sqliteTables } from "../db/dynamodb/sqlite-table-schema.mjs";
+import { dailyMessageKey } from "../db/dynamodb/split-admin-report.mjs";
+import { splitDevelopmentTables as names, sqliteTables } from "../db/dynamodb/sqlite-table-schema.mjs";
+import { connectClient, dispatch, startServer } from "./helpers.mjs";
 
-test("split repositories keep the current HTTP contracts on development DynamoDB", {
+test("server uses split development tables through HTTP and Socket.IO", {
   skip: process.env.SPLIT_PARITY_INTEGRATION !== "1", timeout: 180000,
-}, async () => {
-  const names = Object.fromEntries(Object.keys(sqliteTables).map(name => [name, "flowcat-" + name.replaceAll("_", "-") + "-dev"]));
+}, async t => {
   const schema = new Map(Object.entries(names).map(([logical, table]) => [table, sqliteTables[logical]]));
   const raw = new DynamoDBClient({ profile: "flowcat", region: "ap-southeast-2" });
   const doc = DynamoDBDocumentClient.from(raw, { marshallOptions: { removeUndefinedValues: true } });
   const written = new Map();
   const scope = "TEST#" + randomUUID() + "#";
   const sequenceKey = scope + "SEQUENCE";
+  const logKeys = new Map([[names.server_events, "id"], [names.client_errors, "id"], [names.album_error_details, "error_id"]]);
+  const message = "private-chat-fixture-" + randomUUID();
+  const failingMessage = "private-failed-fixture-" + randomUUID();
+  let failNextCount = false;
 
   function physical(table, item) {
     if (!item) return item;
     if (table === names.board_entries && item.id === "SYSTEM#SEQUENCE") return { ...item, id: sequenceKey };
+    if (table === names.rooms && item.id.startsWith("METRIC#MESSAGES#")) return { ...item, id: scope + item.id };
     if (table === names.daily_words || table === names.daily_plays) return { ...item, day: scope + item.day };
+    const logKey = logKeys.get(table);
+    if (logKey) return { ...item, [logKey]: scope + item[logKey] };
     return item;
   }
   const logical = (table, item) => item?.day?.startsWith(scope) && [names.daily_words, names.daily_plays].includes(table)
@@ -41,8 +41,15 @@ test("split repositories keep the current HTTP contracts on development DynamoDB
     const Key = Object.fromEntries(schema.get(TableName).map(name => [name, item[name]]));
     written.set(JSON.stringify([TableName, Key]), { TableName, Key });
   }
-  const client = { async send(command) {
+  const client = { async send(command, options) {
     const input = command.input, table = input.TableName;
+    const payload = JSON.stringify(input);
+    assert.ok(!payload.includes(message) && !payload.includes(failingMessage), "chat body reached DynamoDB");
+    if (failNextCount && input.TransactItems?.some(op =>
+      op.Update?.TableName === names.rooms && op.Update.UpdateExpression === "ADD message_count :one")) {
+      failNextCount = false;
+      throw Object.assign(new Error("Injected message count outage"), { name: "FixtureOutage" });
+    }
     const request = { ...input };
     if (input.Key) request.Key = physical(table, input.Key);
     if (input.Item) request.Item = physical(table, input.Item);
@@ -58,35 +65,34 @@ test("split repositories keep the current HTTP contracts on development DynamoDB
       request.FilterExpression += " AND begins_with(#day, :scope)";
       request.ExpressionAttributeValues[":scope"] = scope;
     }
-    const result = await doc.send(new command.constructor(request));
+    if (logKeys.has(table) && !input.Item && !input.Key) {
+      request.FilterExpression = (input.FilterExpression ? "(" + input.FilterExpression + ") AND " : "") +
+        "begins_with(#logKey, :scope)";
+      request.ExpressionAttributeNames = { ...input.ExpressionAttributeNames, "#logKey": logKeys.get(table) };
+      request.ExpressionAttributeValues = { ...input.ExpressionAttributeValues, ":scope": scope };
+    }
+    const result = await doc.send(new command.constructor(request), options);
     if (request.Item) track(table, request.Item);
+    if (input.UpdateExpression && logKeys.has(table)) track(table, request.Key);
     for (const op of request.TransactItems ?? []) {
       if (op.Put) track(op.Put.TableName, op.Put.Item);
+      if (op.Update?.TableName === names.rooms && op.Update.Key.id.startsWith(scope)) track(names.rooms, op.Update.Key);
     }
     if (result.Item) result.Item = logical(table, result.Item);
     if (result.Items) result.Items = result.Items.map(item => logical(table, item));
     return result;
   } };
 
-  const accountTables = { accountsTable: names.accounts, activityTable: names.account_activity,
-    sessionsTable: names.sessions, administratorsTable: names.administrators };
-  const accounts = createSplitAccounts(client, accountTables);
-  const admin = createSplitAdmin(client, { ...accountTables, adminEventsTable: names.admin_events });
-  const album = createSplitAlbum(client, { ...accountTables, albumsTable: names.cat_album,
-    encountersTable: names.album_encounters, importsTable: names.album_imports, size: catalog.cats.length });
-  const achievements = createSplitAchievements(client, { ...accountTables, countsTable: names.achievement_counts,
-    secretsTable: names.achievement_secrets });
-  const board = createSplitBoard(client, { entriesTable: names.board_entries, reactionsTable: names.board_reactions,
-    photosTable: names.board_photos, replyTargetsTable: names.board_reply_targets });
-  const daily = createSplitDaily(client, { wordsTable: names.daily_words, playsTable: names.daily_plays,
-    administratorsTable: names.administrators });
-  const db = { driver: "dynamodb", accounts, ...album, ...achievements, board, daily };
-  const health = { attach() {}, record(area, operation, error) { failures.push({ area, operation, name: error?.name, message: error?.message }); } };
   const failures = [];
-  const server = createServer(withAuth(db, (_, res) => res.end(), () => ({}), health));
-  server.listen(0, "127.0.0.1");
+  let app;
   try {
-    await once(server, "listening");
+    app = await startServer(t, { driver: "dynamodb-split",
+      storageOptions: { environment: "dev", region: "ap-southeast-2",
+        rawClient: new DynamoDBClient({ profile: "flowcat", region: "ap-southeast-2" }), client },
+      logger: { error(line) { failures.push(line); } },
+    });
+    const { accounts, board, daily, updateAdmin } = app.store.database;
+    assert.deepEqual(await (await fetch(app.url + "/healthz")).json(), { ok: true });
     const seed = { id: sequenceKey, next: randomInt(2 ** 43, 2 ** 46) };
     await doc.send(new PutCommand({ TableName: names.board_entries, Item: seed, ConditionExpression: "attribute_not_exists(id)" }));
     track(names.board_entries, seed);
@@ -96,7 +102,7 @@ test("split repositories keep the current HTTP contracts on development DynamoDB
     const boardCookie = "flow_board=" + randomBytes(24).toString("hex");
     const dailyCookie = () => "flow_daily=" + randomBytes(24).toString("hex");
     async function http(path, cookie = "", payload) {
-      const response = await fetch("http://127.0.0.1:" + server.address().port + "/api/auth/" + path, {
+      const response = await fetch(app.url + "/api/auth/" + path, {
         method: payload ? "POST" : "GET", headers: { cookie, ...(payload && { "Content-Type": "application/json" }) },
         body: payload && JSON.stringify(payload),
       });
@@ -108,7 +114,7 @@ test("split repositories keep the current HTTP contracts on development DynamoDB
     ])).map(response => response.status).sort(), [201, 409]);
     const registered = (await accounts.find(user.username)).username;
     assert.equal((await http("signup", "", operator)).status, 201);
-    await admin.updateAdmin("server CLI", "grant", operator.username);
+    await updateAdmin("server CLI", "grant", operator.username);
     const member = await http("login", "", user), otherSession = await http("login", "", user);
     const boss = await http("login", "", operator);
     assert.equal(member.status, 200);
@@ -176,17 +182,51 @@ test("split repositories keep the current HTTP contracts on development DynamoDB
     const sessionHash = randomBytes(32).toString("hex"), now = Date.now();
     await Promise.all([
       accounts.login(profile, profile.password_hash, sessionHash, now + 60000, undefined, now),
-      admin.updateAdmin("server CLI", "revoke", registered),
+      updateAdmin("server CLI", "revoke", registered),
     ]);
     assert.equal(await accounts.session(sessionHash, Date.now()), null);
     assert.equal((await http("me", member.cookie)).data.username, null);
     assert.equal((await http("me", otherSession.cookie)).data.username, null);
     assert.deepEqual(failures, []);
+
+    const [first, second] = await Promise.all([connectClient(t, app.url), connectClient(t, app.url)]);
+    const authenticated = await http("me", boss.cookie);
+    const matched = Promise.all([once(first, "matched"), once(second, "matched")]);
+    await dispatch(app, first, "join_queue", { sessionId: authenticated.data.sessionId, outfit: ["paw"], games: ["tic"] });
+    await dispatch(app, second, "join_queue", { games: ["tic"] });
+    const [, [partner]] = await matched;
+    assert.deepEqual(partner.partnerOutfit, ["paw"]);
+    const room = [...app.state.rooms.values()][0];
+    const readItem = async (TableName, Key) => (await doc.send(new GetCommand({ TableName, Key, ConsistentRead: true }))).Item;
+    async function deliver(text) {
+      const received = Promise.all([once(first, "new_message"), once(second, "new_message")]);
+      await dispatch(app, first, "send_message", { text });
+      const [[mine], [theirs]] = await received;
+      assert.deepEqual([mine.sender, theirs.sender, mine.text, theirs.text], ["me", "partner", text, text]);
+      await app.store.drain();
+      return mine.sentAt;
+    }
+    const sentAt = await deliver(message);
+    const metric = scope + dailyMessageKey(sentAt, room.id);
+    assert.equal((await readItem(names.rooms, { id: metric })).message_count, 1);
+    const participants = await Promise.all([...room.databaseRecord.participantIds.values()].map(id => readItem(names.participants, { id })));
+    assert.ok(participants.every(row => row.room_id === room.id && /^[0-9a-f]{64}$/.test(row.client_id_hash)));
+    failNextCount = true;
+    await deliver(failingMessage);
+    assert.equal(failNextCount, false);
+    const left = once(second, "partner_left");
+    await dispatch(app, first, "leave_room");
+    await left;
+    await app.store.drain();
+    const closed = await readItem(names.rooms, { id: room.id });
+    assert.deepEqual([closed.status, closed.message_count], ["CLOSED", 1]);
+    assert.ok(closed.ended_at >= closed.started_at);
+    const dashboard = await http("admin/dashboard?view=health", boss.cookie);
+    assert.ok(dashboard.data.failures.some(entry => entry.operation === "count_message" && entry.code === "FIXTUREOUTAGE"));
+    assert.equal(failures.length, 1);
   } finally {
     try {
-      const done = once(server, "close");
-      server.close();
-      await done;
+      await app?.close();
       await parallel([...written.values()], item => doc.send(new DeleteCommand(item)));
     } finally {
       raw.destroy();

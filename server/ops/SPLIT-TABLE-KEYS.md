@@ -81,6 +81,18 @@
 
 ## 범위와 검증 상태
 
-시드니 개발 DynamoDB에서는 분리 저장소를 HTTP 핸들러에 주입해 검증했다. 게시판 작성자 표시, 사진 변경, 삭제와 반응 등록의 경합, 삭제 도중 실패 후 재시도를 확인했다. 기능 대조 완료 시점에 백엔드 테스트 223개가 모두 통과했다.
+개발 서버는 `DB_DRIVER=dynamodb-split`로 분리 저장소를 선택한다. 서버 시작 시 시드니 개발 테이블 21개의 상태와 기본 키를 검증한다. 설정이나 연결이 잘못되면 시작을 중단한다. 기존 `sqlite`와 `dynamodb` 설정은 각각 SQLite와 단일 DynamoDB를 선택한다.
 
-운영 서버는 아직 단일 테이블 `flowcat-chat-prod`를 사용한다. 전체 서버의 분리 저장소 연결, 운영 데이터 이전·대조와 전환은 후속 단계에 남아 있다. 이전 대상에서 기존 채팅 본문은 제외하고 방별 메시지 수와 일별 집계는 보존한다. 기존 운영 본문과 DynamoDB 및 EC2 SQLite 백업의 처리는 별도 작업이다.
+프로젝트 루트에서 PowerShell로 개발 서버를 실행한다. `flowcat`은 로컬 AWS 프로필이다.
+
+```powershell
+$env:AWS_PROFILE = "flowcat"
+$env:AWS_REGION = "ap-southeast-2"
+$env:DYNAMODB_SPLIT_ENV = "dev"
+$env:DB_DRIVER = "dynamodb-split"
+node server/index.mjs
+```
+
+`SPLIT_PARITY_INTEGRATION=1`로 실행하는 [서버 통합 테스트](../test/split-parity.integration.test.mjs)는 시드니 개발 테이블에서 실제 HTTP와 Socket.IO 경로를 검증한다. 테스트용 계정·방과 예약 키는 종료 시 정리한다.
+
+운영 서버는 단일 테이블 `flowcat-chat-prod`를 사용하며 분리 저장소의 운영 설정은 이전·대조와 전환 단계에서 연결한다. 이전 대상에서 기존 채팅 본문은 제외하고 방별 메시지 수와 일별 집계는 보존한다. 기존 운영 본문과 DynamoDB 및 EC2 SQLite 백업의 처리는 별도 작업이다.

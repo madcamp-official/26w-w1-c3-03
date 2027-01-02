@@ -12,13 +12,16 @@ if (!["grant", "revoke"].includes(action) || !username) {
   console.error("사용법: node server/db/admin.mjs grant|revoke 아이디");
   process.exit(1);
 }
-if (process.env.DB_DRIVER !== "dynamodb" && !existsSync(path)) {
+const driver = process.env.DB_DRIVER;
+const dynamo = ["dynamodb", "dynamodb-split"].includes(driver);
+if (!dynamo && !existsSync(path)) {
   console.error("DB 파일을 찾을 수 없습니다. DB_PATH를 확인하세요.");
   process.exit(1);
 }
-if(process.env.DB_DRIVER==="dynamodb") {
-  const {createDynamoStore}=await import("./dynamodb/store.mjs");
-  const store=await createDynamoStore();
+if (dynamo) {
+  const store = driver === "dynamodb-split"
+    ? await (await import("./dynamodb/split-store.mjs")).createSplitStore()
+    : await (await import("./dynamodb/store.mjs")).createDynamoStore();
   try {
     if(!await store.database.accounts.find(username))throw new Error("가입된 아이디가 없습니다.");
     const result=await store.database.updateAdmin("서버 CLI",action==="grant"?"grant":"demote",username);

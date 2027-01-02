@@ -1,3 +1,5 @@
+import { DescribeTableCommand } from "@aws-sdk/client-dynamodb";
+
 // Logical table names and keys follow server/db/schema.sql.
 // Identifier keys use strings so both historical numeric IDs and UUIDs fit.
 export const sqliteTables = Object.freeze({
@@ -41,4 +43,22 @@ export function createTableDefinition(name, tableName) {
     BillingMode: "PAY_PER_REQUEST",
     DeletionProtectionEnabled: true,
   };
+}
+
+export const splitDevelopmentTables = Object.freeze(Object.fromEntries(
+  Object.keys(sqliteTables).map(name => [name, "flowcat-" + name.replaceAll("_", "-") + "-dev"]),
+));
+
+export async function validateSplitTable(client, name) {
+  const TableName = splitDevelopmentTables[name];
+  const expected = createTableDefinition(name, TableName);
+  const { Table } = await client.send(new DescribeTableCommand({ TableName }), { abortSignal: AbortSignal.timeout(20000) });
+  const keysMatch = Table?.KeySchema?.length === expected.KeySchema.length && expected.KeySchema.every(key =>
+    Table.KeySchema.some(entry => entry.AttributeName === key.AttributeName && entry.KeyType === key.KeyType));
+  const typesMatch = expected.AttributeDefinitions.every(attribute =>
+    Table?.AttributeDefinitions?.some(entry =>
+      entry.AttributeName === attribute.AttributeName && entry.AttributeType === attribute.AttributeType));
+  if (Table?.TableStatus !== "ACTIVE" || !keysMatch || !typesMatch) {
+    throw new Error(TableName + ": incompatible or inactive");
+  }
 }

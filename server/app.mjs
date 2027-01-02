@@ -16,10 +16,15 @@ export async function createChatServer({ databasePath = process.env.DB_PATH ?? D
   driver = process.env.DB_DRIVER ?? "sqlite", storageOptions = {}, logger = console, staticDir } = {}) {
   const state = createState();
   const health = createHealth();
-  if (!["sqlite","dynamodb"].includes(driver)) throw new Error("DB_DRIVER must be sqlite or dynamodb");
-  const store = driver === "dynamodb"
-    ? await (await import("./db/dynamodb/store.mjs")).createDynamoStore({ ...storageOptions, logger, onFailure:health.record })
-    : createChatStore({ databasePath, logger, onFailure: health.record });
+  const options = { ...storageOptions, logger, onFailure: health.record };
+  let store;
+  if (driver === "dynamodb-split") {
+    store = await (await import("./db/dynamodb/split-store.mjs")).createSplitStore(options);
+  } else if (driver === "dynamodb") {
+    store = await (await import("./db/dynamodb/store.mjs")).createDynamoStore(options);
+  } else if (driver === "sqlite") {
+    store = createChatStore({ databasePath, logger, onFailure: health.record });
+  } else throw new Error("DB_DRIVER must be sqlite, dynamodb or dynamodb-split");
   function activity() {
     const sockets = io.sockets.sockets;
     const games = {};
