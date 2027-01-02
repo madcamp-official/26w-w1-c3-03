@@ -7,8 +7,8 @@
 .yacht-game .move-controls button { height: 36px; }
 
 /* 배치는 남은 자리의 크기로 정한다. 기본은 낮은 화면과 채팅용으로 주사위를 점수판 옆에 세운다. */
-.yacht-game > .yacht-table { flex: 1 1 0; min-height: 330px; width: 100%; container: yacht / size; }
-.yacht-game.over > .yacht-table { min-height: 250px; }
+.yacht-game > .yacht-table { flex: 1 1 0; min-height: 244px; width: 100%; container: yacht / size; }
+.yacht-game.over > .yacht-table { min-height: 130px; }
 .yacht-layout {
   height: 100%; display: grid; gap: 6px 8px;
   grid-template: minmax(0, 1fr) auto / minmax(96px, 1fr) minmax(0, 1.95fr);
@@ -92,17 +92,18 @@
 /* 주사위를 굴리는 판. 세로로 길면 주사위를 세로로 놓고 통을 아래에 둔다. */
 .yacht-tray {
   position: relative; container: tray / size; min-height: 0; overflow: hidden; perspective: max(720px, 170cqw);
-  border: 2px solid var(--ink); border-radius: 18px; background: #5f9a63;
+  border: 2px solid var(--ink); border-radius: 18px; background: radial-gradient(ellipse at top, #579b84, #286556);
+  box-shadow: inset 0 0 0 5px #ffffff26, inset 0 4px 14px #193e32a6;
 }
 .dice-scene {
-  --die: min(34cqw, 10.5cqh, 64px); --pitch: min(17cqh, calc(var(--die) * 1.65));
+  --die: min(34cqw, 9.6cqh, 64px); --pitch: min(17cqh, calc(var(--die) * 1.8));
   --free-x: 74cqw; --keep-x: 27cqw; --row-y: 40cqh;
   position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(30deg);
 }
 .die-slot {
   position: absolute; width: var(--die); height: var(--die); padding: 0; border-radius: 22%;
   left: calc(var(--free-x) - var(--die) / 2); top: calc(var(--row-y) + var(--at) * var(--pitch) - var(--die) / 2);
-  background: rgb(255 255 255 / .13); transform-style: preserve-3d; transition: translate .22s ease-out; touch-action: manipulation;
+  background: transparent; transform-style: preserve-3d; transition: translate .22s ease-out; touch-action: manipulation;
 }
 .die-slot:enabled:active { transform: none; }
 .die-slot:focus-visible { outline-color: white; }
@@ -120,24 +121,24 @@
 .cube, .cube i, .die-shadow { position: absolute; inset: 0; }
 .cube {
   --ivory: #fff9e5;
-  --rim: #f3bf69;
+  --rim: #efce94;
 
   transform-style: preserve-3d; transition: scale .14s;
 }
 .cube i {
   --edge: calc(var(--die) / 2);
-  display: block; backface-visibility: hidden; border-radius: 23%;
+  inset: 4%; display: block; backface-visibility: hidden; border-radius: 31%;
   transform-style: preserve-3d;
-  background: radial-gradient(ellipse at 44% 38%, var(--ivory) 42%, #ffe6ae 89%);
-  box-shadow: inset 0 1px 1px #fff, inset 0 -2px 2px var(--rim), inset 0 0 0 1px #ffdc94;
+  background: radial-gradient(ellipse at 44% 38%, var(--ivory) 48%, var(--rim) 92%);
+  box-shadow: inset 0 1px 1px #fff, inset 0 -2px 3px var(--rim), inset 0 0 0 1px #fff5d4;
 }
 /* 둥근 모서리 뒤를 채워 굴릴 때 주사위 사이로 바닥이 비치지 않게 한다. */
 .cube i::before, .cube i::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
 }
 .cube i::before {
-  transform: translateZ(calc(var(--die) * -.055)) scale(.985);
-  background: var(--rim); border-radius: 17%;
+  transform: translateZ(calc(var(--die) * -.065)) scale(1.065);
+  background: radial-gradient(var(--ivory) 50%, var(--rim) 85%); border-radius: 29%;
 }
 .cube i::after {
   background: rgb(154 83 20 / var(--shade, 0));
@@ -154,7 +155,7 @@
 .cube [data-face="4"] { transform: rotateY(-90deg) translateZ(var(--edge)); }
 .cube [data-face="5"] { transform: rotateX(90deg) translateZ(var(--edge)); }
 .cube [data-face="6"] { transform: rotateY(180deg) translateZ(var(--edge)); }
-.die-slot[aria-pressed="true"] .cube { --ivory: #e0f8ad; --rim: #99c669; }
+.die-slot[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff6bb, 0 0 10px #fff6bb; }
 .die-slot[data-old] .cube { --ivory: #d7d5c7; --rim: #b3ae9a; }
 .die-shadow { border-radius: 24%; background: #16331a; filter: blur(4px); opacity: 0; pointer-events: none; }
 .die-slot[data-away] > * { visibility: hidden; }
@@ -165,13 +166,19 @@
   position: absolute; left: 50%; bottom: 1cqh; width: min(58cqw, 20cqh); margin-left: calc(min(58cqw, 20cqh) / -2);
   transform-origin: 50% 60%; touch-action: none; -webkit-tap-highlight-color: transparent;
 }
-.yacht-cup svg { display: block; width: 100%; overflow: visible; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.yacht-cup svg {
+  display: block; width: 100%; overflow: visible; stroke-width: 3; stroke-linejoin: round;
+  stroke: #193e36; filter: drop-shadow(0 3px 1px #15362b55);
+}
 .yacht-cup[data-ready] { cursor: grab; }
 .yacht-cup[data-held] { cursor: grabbing; }
 .yacht-cup:not([data-ready], [data-held]) { pointer-events: none; }
-.cup-inside { fill: #5c2f1c; }
-.cup-body { fill: #e08a4a; }
-.cup-band { fill: #ffd95e; }
+.cup-inside { fill: #214c43; }
+.cup-body { fill: #92d6b4; }
+.cup-rim { fill: #fff4ce; }
+.cup-highlight { fill: none; stroke: #dffbe5; stroke-width: 5; stroke-linecap: round; }
+.cup-badge { fill: #fff9e5; stroke: #34725e; stroke-width: 2; }
+.cup-badge .paw-print { fill: #34725e; stroke: none; }
 .cup-dice { visibility: hidden; }
 .yacht-cup:is([data-loaded], [data-full]) .cup-dice { visibility: visible; }
 .cup-die rect { fill: #fff6dc; stroke: #d99c4b; stroke-width: 1.5; }
@@ -260,4 +267,23 @@
   .gaming:has(textarea:focus) .yacht-game .guess-resume {
     display: block; width: 100%; height: 40px; background: var(--ink); color: var(--paper); font-size: 14px;
   }
+}
+
+@container yacht (height < 390px) {
+  .yacht-card { gap: 2px; font-size: 13px; }
+  .yacht-row :is(.die, .yacht-mark) { width: 14px; height: 14px; }
+  .yacht-row > b { font-size: 14px; }
+}
+/* 낮은 화면에서는 점수판만 스크롤하고 굴리기와 결과 버튼은 남긴다. */
+@container yacht (height < 320px) {
+  .yacht-card { overflow-y: auto; scrollbar-width: thin; }
+  .yacht-block, .yacht-sum, .yacht-total { flex: none; }
+  .yacht-row { flex: none; height: 24px; }
+  .yacht-sum { height: 36px; }
+  .yacht-total { height: 26px; }
+  .yacht-game .yacht-layout > .game-actions button { height: 36px; font-size: 14px; }
+}
+@container (height < 650px) {
+  .game-panel.yacht-game { padding-block: 4px; gap: 4px; }
+  .gaming .yacht-game .move-controls span { min-width: 0; flex: 1; font-size: 14px; }
 }

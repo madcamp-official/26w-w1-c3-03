@@ -186,7 +186,6 @@
 @container (height < 600px) {
   .game-ticket .game-preview { width: 46px; font-size: 15px; }
   .game-ticket { padding: 6px; gap: 2px; }
-  .game-panel.lobby .game-actions { position: sticky; bottom: 0; background: var(--paper); }
 }
 @container (height < 550px) {
   .gaming[data-inline-chat="gomoku"]:has(textarea:focus) .board-resume {
@@ -242,7 +241,7 @@
     & .match-board {
       display: grid;
       grid-template-columns: minmax(0, 1fr) clamp(108px, 32cqw, 130px);
-      grid-template-rows: auto minmax(0, 1fr) auto;
+      grid-template-rows: auto minmax(min-content, 1fr) auto;
       gap: 5px 10px;
       padding: 5px 9px;
       align-items: center;
@@ -276,13 +275,11 @@
   }
   .gaming[data-inline-chat] .balance-options small { font-size: 12px; }
   .gaming[data-inline-chat] .game-actions button { height: 38px; font-size: 14px; }
-  .gaming .game-actions { position: sticky; bottom: 0; background: var(--paper); }
 }
 @container (height < 390px) {
   .gaming[data-inline-chat]:not(.expanded) textarea { max-height: 40px; }
   .gaming[data-inline-chat] .match-board { padding-block: 3px; gap: 3px; }
   .gaming[data-inline-chat] .game-title h2 { font-size: 17px; }
-  .gaming[data-inline-chat] .game-actions { position: static; }
   .gaming[data-inline-chat] .balance-options button { font-size: 16px; }
 }
 @container (height < 340px) {
@@ -440,4 +437,27 @@
   .gaming[data-inline-chat]:not(.expanded) .log {
     flex-basis: clamp(40px, var(--latest-height, 40px), 21cqh);
   }
+}
+
+/* 작은 세로 화면에서는 대화 한 줄을 남기고 게임 조작 공간을 확보한다. */
+@container (width < 540px) and (height < 650px) {
+  .chat.gaming:not(.expanded):has(> .game-panel) > .log { flex-basis: 46px; min-height: 0; }
+  .gaming .game-panel.lobby .game-choices { gap: 7px; }
+  .gaming .game-panel.lobby .game-choices button { padding-block: 4px; }
+  .gaming .game-panel.lobby:has(.game-choices) { padding-block: 3px; gap: 4px; }
+  .gaming .guess-game .baseball-rules { font-size: 13px; padding-block: 3px; }
+  .gaming .game-panel.guess-game { gap: 3px; }
+  .gaming .game-panel .guess-keys { gap: 4px; }
+}
+@container (width < 420px) or (height < 550px) {
+  .gaming .game-title .result-face { display: none; }
+}
+@container (height < 550px) {
+  .gaming .game-panel > .game-title { flex: none; }
+  .gaming .game-panel.darts-game .darts-area { min-height: 115px; }
+  .gaming .game-panel.lobby .game-ticket { flex-direction: row; justify-content: center; flex-wrap: wrap; gap: 5px 10px; }
+  .gaming .game-ticket b { font-size: 19px; }
+  .gaming .game-ticket .game-preview { width: 40px; }
+  .gaming .game-panel .game-actions { flex-shrink: 0; }
+  .gaming .profile-game.quiz { min-height: 90px; }
 }

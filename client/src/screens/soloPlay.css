@@ -121,10 +121,6 @@
   border: 2px solid var(--ink); border-radius: 22px;
   background: radial-gradient(#eac7b6 1px, transparent 1.5px) 0 0 / 16px 16px, #fff1e9;
 }
-.solo-play .yacht-tray {
-  background: radial-gradient(ellipse at top, #579b84, #286556);
-  box-shadow: inset 0 0 0 5px #ffffff26, inset 0 4px 14px #193e32a6;
-}
 .solo-play .yacht-block, .solo-play .yacht-total, .solo-play .yacht-sum { border-radius: 10px; overflow: hidden; }
 .solo-play .yacht-total { background: var(--ink); }
 .solo-play .yacht-total b { background: var(--accent); }
@@ -186,4 +182,14 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .solo-play .turn-track i { transition: width .24s ease; }
+}
+
+@container (height < 520px) {
+  .solo > .solo-heading { padding: 5px 14px; min-height: 54px; }
+  .solo-heading h1 { font-size: 21px; }
+  .solo-heading h1 svg { width: 34px; }
+  .solo-play > header .play-goal { display: none; }
+  .solo-play .game-panel .players > div { height: 34px; }
+  .waiting-game > .game-panel:has(> .board-space, > .darts-area) { gap: 6px; }
+  .solo-play .game-panel .game-title .pen { margin-bottom: 0; }
 }

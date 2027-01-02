@@ -18,7 +18,7 @@ const dots = (value: number) => pips[value].map(at =>
 
 // 게임 고르는 화면과 점수판에 쓰는 평평한 주사위
 export function Die({ value }: { value: number }) {
-  return <svg className="die" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="11" />{dots(value)}</svg>;
+  return <svg className="die" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="14" />{dots(value)}</svg>;
 }
 
 function Cube() {
@@ -191,14 +191,20 @@ export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pen
       }}
       onPointerCancel={event => { if (followed(event)) drop(); }}>
       <svg viewBox="0 0 100 124">
+        <ellipse className="cup-rim" cx="50" cy="28" rx="45" ry="19" />
         <ellipse className="cup-inside" cx="50" cy="28" rx="40" ry="14" />
         <g className="cup-dice">{[30, 52, 70].map(x => <g key={x} transform={`translate(${x} 28)`}>
-          <g className="cup-die"><rect x="-11" y="-11" width="22" height="22" rx="6" />
+          <g className="cup-die"><rect x="-11" y="-11" width="22" height="22" rx="7" />
             <g transform="scale(.46) translate(-24 -24)">{x === 52 ? <Paw /> : dots(x === 30 ? 3 : 4)}</g>
           </g>
         </g>)}</g>
-        <path className="cup-body" d="M10 28 C12 47 88 47 90 28 L82 108 C80 124 20 124 18 108 Z" />
-        <path className="cup-band" d="M12.5 53 C18 70 82 70 87.5 53 L86 69 C80 85 20 85 14 69 Z" />
+        <path className="cup-body" d="M9 32 Q50 55 91 32 L82 101 Q80 117 50 117 T18 101 Z" />
+        <path className="cup-highlight" d="M20 51 L24 87" />
+        <path className="cup-rim" d="M5 28 C9 47 91 47 95 28 L94 37 C89 57 11 57 6 37 Z" />
+        <g className="cup-badge" transform="translate(26 55)">
+          <circle cx="24" cy="24" r="22" />
+          <Paw />
+        </g>
       </svg>
     </div>
   </div>;
