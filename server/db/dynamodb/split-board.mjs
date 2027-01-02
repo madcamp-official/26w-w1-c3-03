@@ -5,12 +5,14 @@ import { retry } from "./client.mjs";
 const postKey = id => "POST#" + id;
 const commentKey = id => "COMMENT#" + id;
 
-export function createSplitBoard(client, { entriesTable }) {
+export function createSplitBoard(client, { entriesTable, reactionsTable, photosTable, replyTargetsTable }) {
   if (!entriesTable) throw new Error("Board entries table is required");
   const get = async id => (await client.send(new GetCommand({
     TableName: entriesTable, Key: { id }, ConsistentRead: true,
   }))).Item;
-  const publicRecord = item => item && { ...item, id: item.entry_id };
+  const publicRecord = item => item && { ...item, id: item.entry_id,
+    reactions: Object.fromEntries(Object.entries(item).filter(([key]) => key.startsWith("reaction_"))
+      .map(([key, count]) => [key.slice("reaction_".length), count])) };
 
   async function allEntries() {
     const items = [];
@@ -27,7 +29,13 @@ export function createSplitBoard(client, { entriesTable }) {
   }
 
   async function post(id) {
-    return publicRecord(await get(postKey(id)));
+    const record = publicRecord(await get(postKey(id)));
+    if (!record || !record.hasPhoto) return record;
+    if (!photosTable) throw new Error("Photos table is required");
+    const photo = (await client.send(new GetCommand({
+      TableName: photosTable, Key: { id: String(id) }, ConsistentRead: true,
+    }))).Item;
+    return { ...record, photo: photo?.photo };
   }
 
   async function comments(id) {
@@ -41,7 +49,62 @@ export function createSplitBoard(client, { entriesTable }) {
       .slice(0, 21).map(publicRecord);
   }
 
-  async function create(entry) {
+  async function reacted(post, author) {
+    if (!reactionsTable) throw new Error("Reactions table is required");
+    const reactions = [];
+    let cursor;
+    do {
+      const page = await client.send(new ScanCommand({
+        TableName: reactionsTable, ConsistentRead: true, ExclusiveStartKey: cursor,
+      }));
+      reactions.push(...(page.Items ?? []));
+      if (reactions.length > 20000) throw new Error("Reaction scan budget exceeded");
+      cursor = page.LastEvaluatedKey;
+    } while (cursor);
+    const grouped = {};
+    for (const row of reactions) {
+      if (row.post_id !== post || row.author !== author) continue;
+      (grouped[row.entry_id] ??= []).push(row.emoji);
+    }
+    return grouped;
+  }
+
+  async function react({ post: postId, entry, author, emoji, on, limit }) {
+    if (!reactionsTable) throw new Error("Reactions table is required");
+    return retry(async () => {
+      const targetKey = entry === postId ? postKey(entry) : commentKey(entry);
+      const markerKey = "REACTION#" + entry + "#" + author;
+      const [target, marker] = await Promise.all([get(targetKey), get(markerKey)]);
+      if (!target || (entry !== postId && target.parent !== postId)) return { status: 404 };
+      const mine = marker?.emojis ?? [];
+      const reactions = publicRecord(target).reactions;
+      if (mine.includes(emoji) === on) return { reactions, mine };
+      if (on && mine.length >= limit) return { status: 409 };
+      const next = on ? [...mine, emoji] : mine.filter(value => value !== emoji);
+      const count = (reactions[emoji] ?? 0) + (on ? 1 : -1);
+      if (count < 0) throw new Error("Invalid reaction count");
+      const version = marker?.version ?? 0;
+      const key = { entry: String(entry), author_emoji: author + "#" + emoji };
+      const reaction = on
+        ? { Put: { TableName: reactionsTable, Item: { ...key, entry_id: entry, post_id: postId, author, emoji },
+            ConditionExpression: "attribute_not_exists(entry)" } }
+        : { Delete: { TableName: reactionsTable, Key: key, ConditionExpression: "attribute_exists(entry)" } };
+      await client.send(new TransactWriteCommand({ TransactItems: [
+        { Put: { TableName: entriesTable, Item: { id: markerKey, emojis: next, version: version + 1 },
+          ConditionExpression: marker ? "#version = :version" : "attribute_not_exists(id)",
+          ...(marker ? { ExpressionAttributeNames: { "#version": "version" },
+            ExpressionAttributeValues: { ":version": version } } : {}) } },
+        { Update: { TableName: entriesTable, Key: { id: targetKey },
+          UpdateExpression: "ADD #count :change", ConditionExpression: "attribute_exists(id)",
+          ExpressionAttributeNames: { "#count": "reaction_" + emoji },
+          ExpressionAttributeValues: { ":change": on ? 1 : -1 } } },
+        reaction,
+      ] }));
+      return { reactions: { ...reactions, [emoji]: count }, mine: next };
+    });
+  }
+
+  async function create({ photo, ...entry }) {
     return retry(async () => {
       const [sequence, rate, parent] = await Promise.all([
         get("SYSTEM#SEQUENCE"), get("RATE#" + entry.author),
@@ -67,14 +130,29 @@ export function createSplitBoard(client, { entriesTable }) {
         { Put: { TableName: entriesTable, Item: record, ConditionExpression: "attribute_not_exists(id)" } },
       ];
       if (entry.parent) {
+        if (entry.replyTo) {
+          if (!replyTargetsTable) throw new Error("Reply targets table is required");
+          const target = await get(commentKey(entry.replyTo));
+          if (!target || target.parent !== entry.parent || target.replyTo) return { status: 404 };
+          items.push({ ConditionCheck: { TableName: entriesTable, Key: { id: commentKey(entry.replyTo) },
+            ConditionExpression: "attribute_exists(id) AND parent = :parent AND attribute_not_exists(replyTo)",
+            ExpressionAttributeValues: { ":parent": entry.parent } } });
+          items.push({ Put: { TableName: replyTargetsTable, Item: { id: String(id), reply_to: entry.replyTo },
+            ConditionExpression: "attribute_not_exists(id)" } });
+        }
         items.push({ Update: { TableName: entriesTable, Key: { id: postKey(entry.parent) },
           UpdateExpression: "ADD replies :one", ConditionExpression: "attribute_exists(id) AND kind = :post",
           ExpressionAttributeValues: { ":one": 1, ":post": "post" } } });
+      } else if (photo) {
+        if (!photosTable) throw new Error("Photos table is required");
+        record.hasPhoto = true;
+        items.push({ Put: { TableName: photosTable, Item: { id: String(id), photo },
+          ConditionExpression: "attribute_not_exists(id)" } });
       }
       await client.send(new TransactWriteCommand({ TransactItems: items }));
       return { id };
     });
   }
 
-  return { post, comments, list, create };
+  return { post, comments, list, create, reacted, react };
 }

@@ -31,3 +31,34 @@ test("board listing scans every page and orders only posts", async () => {
   assert.deepEqual((await board.list("질문", 10)).map(item => item.id), [2, 1]);
   assert.deepEqual((await board.comments(1)).map(item => item.id), [3]);
 });
+
+test("board reaction changes ownership and aggregate in one transaction", async () => {
+  let writes;
+  const client = { async send(command) {
+    if (command instanceof GetCommand) return command.input.Key.id === "POST#1"
+      ? { Item: { id: "POST#1", entry_id: 1, kind: "post" } } : {};
+    if (command instanceof TransactWriteCommand) { writes = command.input.TransactItems; return {}; }
+    throw new Error("Unexpected command");
+  } };
+  const board = createSplitBoard(client, { entriesTable: "board", reactionsTable: "reactions" });
+  const result = await board.react({ post: 1, entry: 1, author: "hash", emoji: "heart", on: true, limit: 3 });
+  assert.equal(result.reactions.heart, 1);
+  assert.equal(writes.length, 3);
+  assert.equal(writes[1].Update.ExpressionAttributeNames["#count"], "reaction_heart");
+  assert.equal(writes[2].Put.Item.author_emoji, "hash#heart");
+});
+
+test("board photo is stored separately from the post in the same transaction", async () => {
+  let writes;
+  const client = { async send(command) {
+    if (command instanceof GetCommand) return {};
+    if (command instanceof TransactWriteCommand) { writes = command.input.TransactItems; return {}; }
+    throw new Error("Unexpected command");
+  } };
+  const board = createSplitBoard(client, { entriesTable: "board", photosTable: "photos" });
+  await board.create({ parent: null, author: "a", created: 100, title: "test", photo: "image-data" });
+  assert.equal(writes[2].Put.Item.hasPhoto, true);
+  assert.equal(writes[2].Put.Item.photo, undefined);
+  assert.equal(writes[3].Put.TableName, "photos");
+  assert.equal(writes[3].Put.Item.photo, "image-data");
+});
