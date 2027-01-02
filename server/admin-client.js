@@ -82,6 +82,7 @@ function drawReport({series, hours, reportAt, plays}) {
       "개  ·  참여 " + number(item.participants) + "명  ·  가입 " + number(item.signups) +
       "명  ·  대전 게임 " + number(item.duel) + "판  ·  솔로 게임 " + number(item.solo) + "판");
   });
+  const tickCount = Math.min(7, labels.length);
   const ticks = Array.from({length:tickCount}, (_, i) => labels[Math.round(i * (labels.length - 1) / Math.max(1, tickCount - 1))]);
   const scroll = el("dailyScroll");
   const width = labels.length * 10 + "px";
