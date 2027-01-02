@@ -522,6 +522,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       {!gaming ? <div className="connected"><CatPair className="mini" />
         <span>{partnerNickname}님과 연결됐어요</span>
       </div> : !messages.length && (!expanded || first) && !typing && <small>고양이 버튼으로 이모티콘을 보내 보세요.</small>}
+      {gaming && <span className="picker-connected">{partnerNickname}님과 연결됐어요</span>}
       {history.get(0)}
       {messageGroups}
       {typing && <div className="replying" role="status">
@@ -531,7 +532,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       </div>}
     </div>}
     {!gaming && first && typing && <small className="initial-typing" role="status">{partnerNickname}님이 입력 중이에요</small>}
-    {unread && (!gaming || expanded) && <button className="next" onClick={jumpToLatest}>새 메시지 ↓</button>}
+    {unread && <button className={gaming && !expanded ? "next picker-next" : "next"} onClick={jumpToLatest}>새 메시지 ↓</button>}
     <div className="reaction-anchor">
       {pickerOpen && <ReactionPicker onPick={react} />}
     </div>

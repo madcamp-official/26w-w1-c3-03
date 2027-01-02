@@ -13,9 +13,18 @@ import { YachtGame } from "./YachtGame";
 import { GameSticker } from "./GameSticker";
 import "./game.css";
 import "./newGames.css";
+import "./gamePicker.css";
 
 export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임", wheel: "메뉴 룰렛", baseball: "숫자야구", word: "단어 맞추기", profile: "상대 맞추기", darts: "다트", yacht: "요트 다이스" };
 const choices: GameKind[] = ["tic", "gomoku", "balance", "wheel", ...newGames];
+const pickerHints: Record<GameKind, string> = {
+  tic: `한 수에 ${catalog.turnSeconds.tic}초 · 세 칸 잇기`,
+  gomoku: `한 수에 ${catalog.turnSeconds.gomoku}초 · 다섯 돌 잇기`,
+  balance: `${catalog.turnSeconds.balance}초 안에 취향 고르기`,
+  wheel: "3개씩 골라 같이 돌리기", baseball: "숫자 3개 먼저 맞히기",
+  word: "자음과 모음으로 단어 찾기", profile: "대화로 상대 알아내기",
+  darts: "위로 쓸어 3발씩 던지기", yacht: "주사위로 족보 채우기",
+};
 const isNew = (kind: GameKind) => (newGames as readonly GameKind[]).includes(kind);
 export const taglines = {
   tic: `한 수에 ${catalog.turnSeconds.tic}초 · 시간 초과 시 패배`,
@@ -177,17 +186,19 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
   }, [hidden]);
   const [menu, showMenu] = useState(startMenu && game.phase === "over");
 
-  if (game.phase === "idle" || menu) return <section className="game-panel lobby">
-    <div><p className="pen">{partnerNickname}님과 함께</p><h2>뭐 하고 놀까냥?</h2></div>
+  if (game.phase === "idle" || menu) return <section className="game-panel lobby game-picker">
+    <div className="picker-title"><p className="pen">{partnerNickname}님과 함께</p><h2>뭐 하고 놀까냥?</h2></div>
+    <button type="button" className="picker-close" onClick={close}>게임 접기</button>
     <CatPair />
     <div className="game-choices">
       {choices.filter(kind => !isNew(kind) || (chat.games as GameKind[] | undefined)?.includes(kind)).map(kind =>
         <button key={kind} data-game={kind} onClick={() => { showMenu(false); play({ action: "invite", kind }); }}>
           <GameSticker kind={kind} />
-          <span><b>{names[kind]}</b>{taglines[kind]}</span>
+          <span><b>{names[kind]}</b><span className="picker-original">{taglines[kind]}</span>
+            <span className="picker-hint">{pickerHints[kind]}</span></span>
         </button>)}
     </div>
-    <small role="status">{notice ?? "게임을 고르면 " + partnerNickname + "에게 초대를 보내요."}</small>
+    <small role="status">{notice ?? <>게임을 고르면 {partnerNickname}<span className="picker-hint">님</span>에게 초대를 보내요.</>}</small>
   </section>;
 
   const name = names[game.kind];
