@@ -83,12 +83,14 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
     const { name, hint, points } = categories[i];
     const open = canPick && own[i] === null;
     const expected = open ? points(dice) : 0;
+    // 상대 차례에는 상대가 완성한 족보를 함께 본다. 주사위가 멈춘 뒤에 보여 준다.
+    const theirs = now !== undefined && now !== mine && rolled && !settling && scores[now][i] === null;
     const newest = last?.category === i && !rolled ? last.player - 1 : undefined;
     const say = (seat: number) => (names ? names[seat] + " " : "") +
       (scores[seat][i] !== null ? scores[seat][i] + "점" : seat === mine && open ? "예상 " + expected + "점" : "빈칸");
     // 조건을 갖춰야 점수가 나는 족보가 지금 주사위로 완성됐으면 빛나게 한다.
     return <button key={name} className="yacht-row" disabled={!open} aria-pressed={category === i && open}
-      data-glow={(i > CHOICE && expected > 0) || undefined}
+      data-glow={(i > CHOICE && (open || theirs) && points(dice) > 0) || undefined}
       aria-label={[name, hint, ...columns.map(say)].join(", ")}
       onClick={() => choose({ move, held, category: category === i ? undefined : i })}>
       <span><Mark category={i} /><em>{name}</em><small>{hint}</small></span>
