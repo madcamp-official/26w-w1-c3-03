@@ -201,3 +201,22 @@ CREATE TABLE IF NOT EXISTS board_photos (
   photo TEXT NOT NULL
 );
 CREATE TEMP TABLE IF NOT EXISTS board_recent (id INTEGER PRIMARY KEY, author TEXT NOT NULL, created INTEGER NOT NULL);
+
+-- 오늘의 단어. 날짜는 한국 시간 기준 YYYY-MM-DD다.
+CREATE TABLE IF NOT EXISTS daily_words (
+  day TEXT PRIMARY KEY,
+  word TEXT NOT NULL
+) STRICT;
+-- browser는 쿠키의 해시다. 로그인하지 않고 참여하면 username이 비어 있다. guesses는 추측한 자모의 JSON 배열이다.
+CREATE TABLE IF NOT EXISTS daily_plays (
+  day TEXT NOT NULL,
+  browser TEXT NOT NULL,
+  username TEXT COLLATE NOCASE REFERENCES accounts(username) ON DELETE SET NULL,
+  started_at INTEGER NOT NULL,
+  guessed_at INTEGER,
+  solved_at INTEGER,
+  guesses TEXT NOT NULL DEFAULT '[]',
+  PRIMARY KEY (day, browser)
+) STRICT, WITHOUT ROWID;
+CREATE UNIQUE INDEX IF NOT EXISTS daily_plays_account ON daily_plays(day, username) WHERE username IS NOT NULL;
+CREATE INDEX IF NOT EXISTS daily_plays_solved ON daily_plays(day, solved_at) WHERE solved_at IS NOT NULL;

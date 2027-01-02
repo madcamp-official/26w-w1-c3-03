@@ -1,0 +1,42 @@
+// 오늘의 단어 저장소. SQLite와 DynamoDB가 같은 동작을 제공한다.
+//   word(day)                       저장한 정답. 없으면 undefined
+//   recentWords(day, count)         그 전에 나온 단어
+//   saveWord(day, word)             먼저 저장된 정답을 돌려준다.
+//   play(day, browser, username)    계정의 기록, 없으면 이 브라우저의 기록
+//   start({ day, browser, username, now })   이미 있으면 그대로 둔다.
+//   guess(play, { username, text, solved, now })   그사이 다른 추측이 저장됐으면 false
+//   solved(day)                     먼저 맞힌 순서
+export function dailyRepository(db) {
+  if (db?.driver === "dynamodb") return db.daily;
+  const columns = "day,browser,username,started_at AS startedAt,guessed_at AS guessedAt,solved_at AS solvedAt,guesses";
+  const word = day => db.prepare("SELECT word FROM daily_words WHERE day=?").get(day)?.word;
+  return {
+    word,
+    recentWords: (day, count) => db.prepare("SELECT word FROM daily_words WHERE day<? ORDER BY day DESC LIMIT ?").all(day, count).map(row => row.word),
+    saveWord(day, next) {
+      db.prepare("INSERT INTO daily_words(day,word) VALUES(?,?) ON CONFLICT DO NOTHING").run(day, next);
+      return word(day);
+    },
+    play(day, browser, username) {
+      const row = (username && db.prepare(`SELECT ${columns} FROM daily_plays WHERE day=? AND username=?`).get(day, username)) ||
+        db.prepare(`SELECT ${columns} FROM daily_plays WHERE day=? AND browser=?`).get(day, browser);
+      return row && { ...row, guesses: JSON.parse(row.guesses) };
+    },
+    start({ day, browser, username, now }) {
+      db.prepare("INSERT INTO daily_plays(day,browser,username,started_at) VALUES(?,?,?,?) ON CONFLICT DO NOTHING").run(day, browser, username, now);
+    },
+    guess({ day, browser, username: owner, guesses }, { username, text, solved, now }) {
+      try {
+        return db.prepare(`UPDATE daily_plays SET username=?, guesses=?, guessed_at=?, solved_at=?
+          WHERE day=? AND browser=? AND guesses=? AND solved_at IS NULL`)
+          .run(owner ?? username, JSON.stringify([...guesses, text]), now, solved ? now : null, day, browser, JSON.stringify(guesses)).changes === 1;
+      } catch (error) {
+        // 그사이 같은 계정이 다른 브라우저에서 시작했다.
+        if (error.errcode === 2067) return false;
+        throw error;
+      }
+    },
+    solved: day => db.prepare(`SELECT browser,username,started_at AS startedAt,solved_at AS solvedAt,json_array_length(guesses) AS tries
+      FROM daily_plays WHERE day=? AND solved_at IS NOT NULL ORDER BY solved_at,browser`).all(day),
+  };
+}

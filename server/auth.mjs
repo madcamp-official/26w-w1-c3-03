@@ -7,6 +7,7 @@ import { syncAchievements } from "./achievements.mjs";
 import { createErrorCollector } from "./clientErrors.mjs";
 import { accountRepository } from "./db/accounts.mjs";
 import { community } from "./community.mjs";
+import { daily } from "./daily.mjs";
 import { words } from "./games/words.mjs";
 
 const derive = promisify(scrypt);
@@ -71,6 +72,18 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
     // 혼자 하는 단어 맞추기의 정답. 판정은 화면이 하며 오늘의 단어와는 관계없다.
     if (action === "word") {
       return req.method === "GET" ? send(200, { word: words[randomInt(words.length)] }) : fail(405, "잘못된 요청 방식이에요.");
+    }
+    if (action === "daily") {
+      if (!["GET", "POST"].includes(req.method)) return fail(405, "잘못된 요청 방식이에요.");
+      if (req.method === "POST" && !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415, "JSON 요청이 필요해요.");
+      try {
+        const body = req.method === "POST" ? await readCredentials(req) : null;
+        const username = token ? await accounts.owner(hash(token), Date.now()) : null;
+        return await daily(db, req, res, body, send, fail, username);
+      } catch (error) {
+        health.record("db", "daily", error);
+        return fail(503, "잠시 후 다시 시도해 주세요.");
+      }
     }
     if(action==="board") {
       if(!["GET","POST"].includes(req.method))return fail(405,"잘못된 요청 방식이에요.");
