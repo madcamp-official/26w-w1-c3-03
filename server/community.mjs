@@ -18,11 +18,27 @@ export async function community(db,req,res,body,send,fail,onBoardPost) {
   const owner=createHash("sha256").update(key).digest("hex"),cat=parseInt(owner.slice(0,8),16)%catalog.cats.length;
   const writing=req.method==="POST",id=Number(query.get("id")),group=writing?body?.category:query.get("category");
   if(query.has("id")&&(!Number.isSafeInteger(id)||id<1))return fail(400,"글 번호를 확인해 주세요.");
-  if(!id&&(writing||group)&&!boardGroups.includes(group))return fail(400,"분류를 선택해 주세요.");
+  const action=writing ? body?.action ?? "create" : "read";
+  const changing=action==="edit"||action==="delete";
+  const commentId=body?.commentId ?? null;
+  if(writing && !changing && action!=="create")return fail(400,"잘못된 요청이에요.");
+  if((changing&&!id)||(body?.commentId!==undefined&&(!changing||!Number.isSafeInteger(commentId)||commentId<1)))
+    return fail(400,"글과 댓글 번호를 확인해 주세요.");
+  const comment=changing ? commentId!==null : !!id;
+  if(!comment&&action!=="delete"&&(writing||group)&&!boardGroups.includes(group))return fail(400,"분류를 선택해 주세요.");
   if(writing){
     const text=clean(body?.body),title=clean(body?.title);
-    if(!text||text.length>(id?200:1000))return fail(400,"내용과 글자 수를 확인해 주세요.");
-    if(!id&&(!title||title.length>60||/[\r\n]/.test(title)))return fail(400,"제목을 확인해 주세요.");
+    if(action!=="delete"){
+      if(!text||text.length>(comment?200:1000))return fail(400,"내용과 글자 수를 확인해 주세요.");
+      if(!comment&&(!title||title.length>60||/[\r\n]/.test(title)))return fail(400,"제목을 확인해 주세요.");
+    }
+    if(changing){
+      const result=await board.change({id,commentId,owner,action,title,body:text,category:group});
+      if(result.status===403)return fail(403,"작성한 브라우저에서만 수정하거나 삭제할 수 있어요.");
+      if(result.status===404)return fail(404,"글이나 댓글을 찾을 수 없어요.");
+      onBoardPost?.({id,action,commentId,category:comment||action==="delete"?result.category:group,previous:result.category});
+      return send(200,{id});
+    }
     const result=await board.create({parent:id||null,category:id?null:group,title:id?null:title,body:text,author:owner,cat,created:Date.now()});
     if(result.status===429)return fail(429,"잠시 후 다시 등록해 주세요.");
     if(result.status===404)return fail(404,"글을 찾을 수 없어요.");

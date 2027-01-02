@@ -185,3 +185,4 @@ CREATE TABLE IF NOT EXISTS board_entries (
 );
 CREATE INDEX IF NOT EXISTS board_parent ON board_entries(parent,id);
 CREATE INDEX IF NOT EXISTS board_rate ON board_entries(author,created);
+CREATE TEMP TABLE IF NOT EXISTS board_recent (id INTEGER PRIMARY KEY, author TEXT NOT NULL, created INTEGER NOT NULL);

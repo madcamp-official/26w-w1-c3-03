@@ -2,6 +2,78 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { connectClient, flushClients, startServer } from "./helpers.mjs";
 
+test("글과 댓글은 각각 작성한 브라우저만 수정·삭제할 수 있다", async t => {
+  const app = await startServer(t);
+  const board = app.url + "/api/auth/board";
+  const reader = await connectClient(t, app.url);
+  const events = [];
+  reader.on("board_post", event => events.push(event));
+  const session = async () => (await fetch(board)).headers.get("set-cookie").split(";")[0];
+  const owner = await session(), friend = await session();
+  const send = (path, cookie, data) => fetch(board + path, {
+    method:"POST", headers:{cookie,"Content-Type":"application/json"}, body:JSON.stringify(data),
+  });
+  const get = async path => (await fetch(board + path, {headers:{cookie:owner}})).json();
+  const original = {title:"저녁", category:"잡담", body:"같이 먹어요"};
+  const {id} = await (await send("", owner, original)).json();
+  const path = "?id=" + id;
+  await send(path, friend, {body:"저요"});
+  const initial = await get(path);
+  const commentId = initial.comments[0].id;
+  const edit = {action:"edit", category:"같이해요", title:"저녁 약속", body:"  여섯 시  "};
+  const reply = {action:"edit", commentId, body:"저도 갈게요"};
+  const remove = {action:"delete"};
+  for(const data of [edit,remove]){
+    assert.equal((await send(path,friend,{...data,mine:1})).status,403);
+    assert.equal((await send(path,"",data)).status,403);
+    assert.equal((await send(path,owner,{...data,commentId})).status,403);
+  }
+  for(const data of [{...edit,body:" "},{...edit,title:"줄\n바꿈"},{...edit,category:"전체"},{...remove,commentId:-1},{action:"other"}])
+    assert.equal((await send(path,owner,data)).status,400);
+  assert.equal((await send(path,friend,{...reply,body:"a".repeat(201)})).status,400);
+  assert.equal((await send("",owner,remove)).status,400);
+  assert.equal((await send(path,owner,edit)).status,200);
+  assert.equal((await send(path,friend,reply)).status,200);
+  const updated = await get(path);
+  assert.equal(updated.title,edit.title);
+  assert.equal(updated.body,"여섯 시");
+  assert.equal(updated.created,initial.created);
+  assert.equal(updated.comments[0].body,reply.body);
+  assert.equal(updated.comments[0].mine,0);
+  assert.equal((await get("?category=잡담")).posts.length,0);
+  assert.equal((await get("?category=같이해요")).posts[0].replies,1);
+  const other = await (await send("",owner,original)).json();
+  assert.equal((await send("?id="+other.id,friend,{...remove,commentId})).status,404);
+  assert.equal((await send(path,friend,{...remove,commentId})).status,200);
+  assert.equal((await send(path,friend,{...remove,commentId})).status,404);
+  assert.equal((await get("?category=같이해요")).posts[0].replies,0);
+  await send(path,friend,{body:"새 댓글"});
+  assert.equal((await send(path,owner,remove)).status,200);
+  assert.equal((await fetch(board+path)).status,404);
+  assert.equal((await send(path,friend,{body:"늦은 댓글"})).status,404);
+  assert.equal((await get("")).posts.length,1);
+  assert.equal(app.store.database.prepare("SELECT count(*) n FROM board_entries WHERE parent=?").get(id).n,0);
+  await flushClients(app,reader);
+  assert.deepEqual(events.map(e=>e.action),[undefined,"edit","edit",undefined,"delete","delete"]);
+  assert.ok(events.every(e=>!("author" in e || "body" in e || "title" in e)));
+});
+
+test("등록 직후 삭제해도 글 번호와 작성 횟수가 재사용되지 않는다",async t=>{
+  const app=await startServer(t);
+  const url=app.url+"/api/auth/board";
+  const cookie=(await fetch(url)).headers.get("set-cookie").split(";")[0];
+  const send=(path,body)=>fetch(url+path,{method:"POST",headers:{cookie,"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const post={category:"잡담",title:"테스트",body:"내용"};
+  let previous=0;
+  for(let i=0;i<20;i++){
+    const {id}=await (await send("",post)).json();
+    assert.ok(id>previous);
+    assert.equal((await send("?id="+id,{action:"delete"})).status,200);
+    previous=id;
+  }
+  assert.equal((await send("",post)).status,429);
+});
+
 test("홍보 글은 전체와 홍보 목록에만 나타나며 링크와 댓글을 유지한다", async t => {
   const app = await startServer(t);
   const reader = await connectClient(t, app.url);
