@@ -79,7 +79,7 @@ export function SoloBoard({ kind }: { kind: BoardKind }) {
   }
 
   return <>
-    <div className="solo-status"><span>{wins}판 이겼어요</span>
+    <div className="solo-status"><span className="play-wins">승리 {wins}판</span>
       {!over && <TurnTime until={game.turnEndsAt} limit={catalog.turnSeconds[kind]} mine={game.turn === mine} />}</div>
     <GamePanel key={game.revision} startMenu={false} archived={over} close={() => {}}
       chat={{ game: { ...game, mine } as Game, play, myNickname: mine === 1 ? "선공" : "후공", partnerNickname: "컴퓨터 냥이", games: undefined }} />
@@ -90,5 +90,11 @@ export function SoloBoard({ kind }: { kind: BoardKind }) {
 
 function TurnTime({ until, limit, mine }: { until: number; limit: number; mine: boolean }) {
   const seconds = useSecondsLeft(until);
-  return <span role="timer">{mine ? "내 차례 " + Math.min(seconds, limit) + "초" : "컴퓨터 차례"}</span>;
+  const left = Math.max(0, Math.min(seconds, limit));
+  return <>
+    <span className="turn-track" aria-hidden="true" data-urgent={mine && left <= 3}>
+      <i style={{ width: left / limit * 100 + "%" }} />
+    </span>
+    <span role="timer" data-urgent={mine && left <= 3}>{mine ? "내 차례 " + left + "초" : "컴퓨터 차례"}</span>
+  </>;
 }

@@ -31,13 +31,13 @@ export function SoloDarts() {
   // 세 발을 던지면 과녁을 비우되, 다음 다트를 던질 때까지는 남겨 둔다.
   const round = Math.max(0, Math.ceil(throws.length / perRound) - 1);
   return <section className="game-panel darts-game">
-    <div className="game-title"><p className="pen">{Math.min(ROUNDS * perRound, shown.length + (over ? 0 : 1))} / {ROUNDS * perRound}발</p>
+    <div className="game-title"><p className="pen">{Math.min(ROUNDS * perRound, shown.length + (over ? 0 : 1))} / {ROUNDS * perRound}발 · 합계 {sum(shown)}점</p>
       <h2 role="status">{flying ? "슝~" : over ? sum(throws) + "점이다냥!" : "가운데를 노려라냥!"}</h2></div>
     <div className="players darts-scores">
       {Array.from({ length: ROUNDS }, (_, i) => {
         const scores = shown.slice(i * perRound, (i + 1) * perRound);
         return <div key={i} className={!over && Math.floor(shown.length / perRound) === i ? "active" : ""}>
-          <b>{sum(scores)}</b>
+          <span>{i + 1}라운드</span><b>{sum(scores)}점</b>
           <small>{Array.from({ length: perRound }, (_, n) => scores[n]?.score ?? "·").join(" ")}</small>
         </div>;
       })}

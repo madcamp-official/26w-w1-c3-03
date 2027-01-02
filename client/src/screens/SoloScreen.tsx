@@ -15,6 +15,7 @@ import "./newGames.css";
 import "./waitingGame.css";
 import "./solo.css";
 import "./soloDesktop.css";
+import "./soloPlay.css";
 
 const desktopGoals: Record<SoloKind, string> = {
   tic: "세 칸을 먼저 이어요", gomoku: "돌 다섯 개를 이어요",
@@ -29,8 +30,12 @@ export function SoloScreen({ home }: { home: () => void }) {
   const open = (next: SoloKind | "daily") => go("forward", () => setKind(next));
   useScreenBack(kind ? close : home);
 
-  if (kind) return <main className="waiting-game solo">
-    <header><p>{kind === "daily" ? "오늘의 단어" : names[kind]}</p><button onClick={close}>그만하기</button></header>
+  if (kind) return <main className="waiting-game solo solo-play" data-kind={kind}>
+    <header>
+      <h1><GameSticker kind={kind} />{kind === "daily" ? "오늘의 단어" : names[kind]}</h1>
+      <span className="play-goal">{kind === "daily" ? "하루 한 번, 모두 같은 단어에 도전해요" : desktopGoals[kind]}</span>
+      <button onClick={close}><span aria-hidden="true">‹</span> 그만하기</button>
+    </header>
     {kind === "daily" ? <DailyWord /> : kind === "tic" || kind === "gomoku" ? <SoloBoard kind={kind} />
       : kind === "darts" ? <SoloDarts /> : kind === "yacht" ? <SoloYacht /> : <SoloGuess kind={kind} timed />}
   </main>;
