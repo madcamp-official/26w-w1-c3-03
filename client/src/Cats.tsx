@@ -37,28 +37,27 @@ export function CatProvider({ pair, caller = pair, outfit, partner, children }: 
   </Caller.Provider></Cats.Provider>;
 }
 
-function Accessories({ pair, other = false }: { pair: number; other?: boolean }) {
+function Accessories({ other = false }: { other?: boolean }) {
   const { outfit, partner } = useContext(Outfits);
   const worn = other ? partner : outfit;
   if (!worn?.length) return null;
-  return <>
+  return <span className="cat-outfit">
     {worn.map(id => Object.hasOwn(pieces, id) &&
       <PieceImage key={id} name={id} piece={id} className={"cat-piece s" + pieces[id].slot + (other ? " other" : "")} />)}
-    {/* 원본에서 컵과 앞발만 옷 위로 올려 각 고양이의 색을 유지한다. */}
-    <img className={"cat-phone " + (other ? "right" : "left")} draggable={false}
-      src={`/cats/sets/pair-${pair + 1}.svg`} alt="" />
-  </>;
+  </span>;
 }
 
 export function CatArt({ className = "", describe = false, expression }: { className?: string; describe?: boolean; expression?: number }) {
   const pair = useContext(Caller);
   const receiver = useContext(Cats);
   const [loadedPair, setLoadedPair] = useState<number>();
+  const [loadedReceiver, setLoadedReceiver] = useState<number>();
   const eyes = expression ?? 0;
   const [, left, right = left] = coats[pair];
   const name = receiver === pair ? coats[pair][0] : "두 고양이";
   return <span className={"cat-art " + className} data-pair={pair + 1}>
-    {receiver !== pair && <img draggable={false} className="coat other-coat" src={`/cats/sets/pair-${receiver + 1}.svg`} alt="" />}
+    {receiver !== pair && <img draggable={false} key={"other-" + receiver} className="coat other-coat"
+      onLoad={() => setLoadedReceiver(receiver)} src={`/cats/sets/pair-${receiver + 1}.svg`} alt="" />}
     <img draggable={false} key={pair} className="coat" onLoad={() => setLoadedPair(pair)} src={`/cats/sets/pair-${pair + 1}.svg`} alt={describe ? "실전화로 이야기하는 " + name : ""} />
     {loadedPair === pair && <span className={eyes === 0 ? "auto-eyes" : undefined}>
       <span className="pupil left" style={{ background: left }} />
@@ -68,8 +67,8 @@ export function CatArt({ className = "", describe = false, expression }: { class
       <img draggable={false} className={"expression eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />
       {pair === 5 && <img draggable={false} className={"expression second eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />}
     </span>}
-    <Accessories pair={pair} />
-    <Accessories pair={receiver} other />
+    {loadedPair === pair && <Accessories />}
+    {(receiver === pair ? loadedPair : loadedReceiver) === receiver && <Accessories other />}
   </span>;
 }
 
@@ -169,11 +168,12 @@ const soloReactions = [
 // 실전화 그림의 왼쪽은 나, 오른쪽은 상대방이다.
 export function ReceiverArt({ reaction }: { reaction?: keyof typeof doodles }) {
   const pair = useContext(Cats);
+  const [loadedPair, setLoadedPair] = useState<number>();
   const src = `/cats/sets/pair-${pair + 1}.svg`;
   return <span className="cat-art receiver" data-pair={pair + 1}>
-    <img draggable={false} className="coat" src={src} alt="" />
+    <img draggable={false} key={pair} className="coat" src={src} onLoad={() => setLoadedPair(pair)} alt="" />
     {reaction && <img draggable={false} key={reaction} className={`cat-ears ${reaction}`} src={src} alt="" />}
-    <Accessories pair={pair} other />
+    {loadedPair === pair && <Accessories other />}
   </span>;
 }
 
