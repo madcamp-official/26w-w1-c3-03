@@ -1,19 +1,36 @@
 .page.home:has(.home-shortcuts) {
-  grid-template-rows: auto 1fr auto 1fr var(--action) 58px var(--foot);
+  grid-template-rows: auto 1fr auto 1fr var(--action) auto max(42px, 7cqh, calc(env(safe-area-inset-bottom) + 32px));
 }
-.home .home-shortcuts {
-  width: min(100%, 320px);
+.home > .primary {
   display: flex;
   align-items: center;
-  margin-top: 10px;
-  background: linear-gradient(#191b1555, #191b1555) center / 1px 16px no-repeat;
+  justify-content: center;
+  gap: 12px;
+}
+.home > .primary svg { width: 1.05em; }
+.home .home-shortcuts {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(7px, 2.6cqw, 14px);
+  margin-top: clamp(12px, 2cqh, 18px);
 }
 .home-shortcuts button {
-  flex: 1;
-  min-height: 46px;
-  font-size: 17px;
-  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 5px;
+  height: clamp(66px, 10cqh, 94px);
+  font-size: clamp(15px, 4.3cqw, 18px);
+  line-height: 1.2;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 0 2px var(--ink);
 }
+.home-shortcuts .board-main { background: #ffc98b; }
+.home-shortcuts svg { height: clamp(26px, 4cqh, 38px); }
+.home-shortcuts button:enabled:active { translate: 0 2px; box-shadow: none; }
 .home-new {
   display: inline-block;
   position: absolute;
@@ -27,12 +44,28 @@
   .page.home:has(.home-shortcuts) {
     grid-template-rows: auto 1fr auto auto auto auto auto 1fr;
   }
-  .page.home > .home-shortcuts { grid-area: 6 / 1; margin: 0; }
+  .page.home > :is(button.primary, nav.home-shortcuts) { max-width: 480px; }
+  .page.home > nav.home-shortcuts {
+    grid-area: 6 / 1;
+    margin: 0;
+    gap: clamp(9px, 1.3cqw, 16px);
+  }
+  .home-shortcuts button {
+    height: clamp(68px, 11.5cqh, 100px);
+    font-size: clamp(16px, 1.8cqw, 20px);
+    gap: clamp(4px, .85cqh, 8px);
+  }
+  .home-shortcuts svg { height: clamp(28px, 4.8cqh, 42px); }
   .page.home > small[role] { grid-area: 7 / 1; }
+}
+@media (min-width: 800px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-shortcuts button, .home > .primary svg { transition: translate .16s ease; }
+  .home-shortcuts button:enabled:hover:not(:active) { translate: 0 -3px; }
+  .home > .primary:enabled:hover svg { translate: 4px 0; }
 }
 @media (max-width: 799px) {
   @container (height < 680px) {
-    .page.home .pair { max-width: 33cqh; }
+    .page.home .pair { max-width: 31cqh; }
     .page.home .logo { padding-block: 0; }
     .page.home .home-actions { padding-block: 8px; }
   }
@@ -79,10 +112,7 @@ dialog.home-menu {
   background: var(--green);
 }
 .home-options .achieve-open svg { padding: 6px; background: #ffda70; }
-.home-options .chef { background: #ffc380; }
-.home-options .games { background: #c9def5; }
 .menu-icon img { width: 26px; height: 26px; object-fit: contain; }
-.home-options .chef img { width: 34px; height: 34px; }
 .home-options .achieve-open span:first-of-type { display: flex; flex: 1; justify-content: space-between; align-items: center; }
 .home-options .achieve-open .achievement-count { font-size: 16px; }
 .home-options .achievement-meter { position: absolute; left: 54px; right: 28px; bottom: 8px; height: 4px; background: #edeadd; }
@@ -90,5 +120,33 @@ dialog.home-menu {
 .home-options button small { margin-left: auto; background: var(--green); padding: 3px 8px; border-radius: 20px; }
 .home-options button:has(small)::after { margin-left: 0; }
 @media (hover: hover) {
-  .home-options button:hover, .home-menu header button:hover, .home-shortcuts button:hover { background-color: #191b150a; }
+  .home-shortcuts button:enabled:hover { filter: brightness(.96); }
+  .home-options button:hover, .home-menu header button:hover { background-color: #191b150a; }
+}
+.home .profile-open {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--paper);
+  border: 1.5px solid;
+  padding: 0 12px;
+  min-height: 38px;
+  font-size: 16px;
+}
+.profile-open img { width: 21px; }
+.profile-open .home-new { top: 0; right: 2px; }
+.home-menu .home-identity {
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  font: 20px var(--ui);
+  background: var(--green);
+  border-radius: 16px;
+}
+@media (min-width: 800px) {
+  .home .profile-open { min-height: 44px; padding-inline: 16px; }
+}
+@container (width < 355px) {
+  .home .profile-open { padding-inline: 7px; font-size: 14px; gap: 4px; }
+  .profile-open img { width: 17px; }
 }
