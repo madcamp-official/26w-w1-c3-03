@@ -1,4 +1,4 @@
-import type { RankProps } from "./RankingDialog";
+import type { RankProps } from "./RankingScreen";
 import { bestRecord, formatRecord, type SoloKind } from "./soloRecords";
 
 // 1인용 게임이 끝났을 때의 기록과 다시 하기 버튼. value가 없으면 기록하지 않은 판이다.
@@ -12,7 +12,7 @@ export function SoloResult({ kind, value, fresh, again, rank }: {
     <p role="status">{value !== undefined && <>이번 기록 <b>{formatRecord(kind, value)}</b></>}
       {fresh ? <em>최고 기록!</em> : best !== undefined && <span>최고 {formatRecord(kind, best)}</span>}</p>
     <div className="game-actions">
-      {rank && !!value && <button onClick={() => rank.onRank(rank.scores, value)}>{rank.registered === rank.scores ? "랭킹 보기" : "랭킹 등록"}</button>}
+      {rank && value !== undefined && <button onClick={() => rank.onRank(rank.scores, value)}>{!value || rank.registered === rank.scores ? "랭킹 보기" : "랭킹 등록"}</button>}
       <button onClick={again}>한 판 더</button>
     </div>
   </div>;

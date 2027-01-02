@@ -34,7 +34,7 @@
 | board_reply_targets | id (S) | - | 답글 ID와 대상 댓글 ID |
 | board_photos | id (S) | - | 게시글 ID와 첨부 사진 |
 | daily_words | day (S) | - | 한국 시간 날짜별 오늘의 단어 |
-| daily_plays | day (S) | browser (S) | 시작·추측·정답 시각, 추측 목록, 계정별 참여 연결 |
+| daily_plays | day (S) | browser (S) | 시작·추측·정답 시각, 추측 목록, 손님이 등록한 이름, 계정별 참여 연결 |
 | admin_events | id (S) | - | 관리자 작업 기록 |
 | client_errors | id (S) | - | 브라우저 오류 기록 |
 | album_error_details | error_id (S) | - | 브라우저 오류 ID로 도감 오류 상세 조회 |

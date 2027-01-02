@@ -39,3 +39,17 @@ test("daily play follows account links and counts unsolved players while excludi
   assert.deepEqual((await daily.plays("2027-01-02")).map(play => [play.browser, play.tries]), [["hash", 1], ["later", 0]]);
   assert.deepEqual(await daily.recentWords("2027-01-02", 2), ["old"]);
 });
+
+test("a solved guest play is named once under the version it was read with", async () => {
+  const calls = [];
+  const client = { async send(command) { calls.push(command); return {}; } };
+  const daily = createSplitDaily(client, { wordsTable: "words", playsTable: "plays" });
+  const play = { day: "2027-01-02", browser: "hash", username: null, guesses: ["a"], solvedAt: 200, version: 2 };
+  for (const change of [{ username: "User" }, { name: "Cat" }, { solvedAt: null }]) {
+    assert.equal(await daily.name({ ...play, ...change }, "Other"), false);
+  }
+  assert.equal(calls.length, 0);
+  assert.equal(await daily.name(play, "Cat"), true);
+  const [{ Put }, ...rest] = calls[0].input.TransactItems;
+  assert.deepEqual([Put.Item.name, Put.Item.version, Put.ExpressionAttributeValues[":version"], rest], ["Cat", 3, 2, []]);
+});

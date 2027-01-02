@@ -133,10 +133,11 @@
   & .pc-history footer { display: grid; gap: 10px; padding: 15px 18px; background: #f8f5ed; border-radius: 20px; font-size: 16px; }
   & .pc-history footer b { width: 53px; height: 31px; font: 16px var(--ui); border-radius: 9px; margin-right: 15px; }
 
-  & .daily { width: 700px; background: var(--accent); border: var(--line); border-radius: 30px; box-shadow: var(--lift); padding: 36px; justify-content: center; gap: 24px; }
-  & .daily .daily-ranking { position: absolute; left: 728px; top: -2px; width: 422px; height: 534px; max-height: none; padding: 28px; font-size: 18px; }
+  & :is(.daily, .ranking-panel) { width: 700px; background: var(--accent); border: var(--line); border-radius: 30px; box-shadow: var(--lift); padding: 36px; justify-content: center; gap: 24px; }
+  & :is(.daily, .ranking-panel) .daily-ranking { position: absolute; left: 728px; top: -2px; width: 422px; height: 534px; max-height: none; padding: 28px; font-size: 18px; }
   & .daily-ranking > b { font: 26px var(--ui); }
   & .daily-ranking ol { overflow: auto; max-height: 410px; }
+  & .ranking-form { background: none; }
   & .daily .daily-rate { font: 20px var(--ui); }
   & .daily .daily-name { font-size: 16px; }
 

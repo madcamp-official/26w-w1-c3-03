@@ -26,9 +26,9 @@ export const dailyWords = "DAILY#WORDS";
 export const dailyPK = day => "DAILY#" + day;
 export const dailyPlaySK = browser => "PLAY#" + browser;
 export const dailyAccountSK = username => accountKey(username);
-export const dailyPlay = ({ day, browser, username, startedAt, guessedAt, solvedAt, guesses, version }) => ({
+export const dailyPlay = ({ day, browser, username, startedAt, guessedAt, solvedAt, guesses, version, name }) => ({
   entityType: "DAILY_PLAY", day, browser, username: username ?? null, startedAt, guessedAt: guessedAt ?? null,
-  solvedAt: solvedAt ?? null, guesses: guesses ?? [], version: version ?? 1 });
+  solvedAt: solvedAt ?? null, guesses: guesses ?? [], version: version ?? 1, ...(name && { name }) });
 
 // 혼자 하는 게임의 랭킹. SK는 계정이나 브라우저와 이름이다.
 export const rankingPK = game => "RANKING#" + game;

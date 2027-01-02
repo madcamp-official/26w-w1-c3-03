@@ -37,6 +37,7 @@ test("the split plan preserves all 21 tables, credentials, board links, and coun
   assert.deepEqual([get("board_entries", "COMMENT#22").replyTo, get("board_reply_targets", "23").reply_to], [2, 3]);
   assert.match(get("board_photos", "1").photo, /^data:image/);
   assert.equal(get("daily_plays", "2027-01-10", "ACCOUNT#fixturea").linkedBrowser, "1".repeat(64));
+  assert.equal(get("daily_plays", "2027-01-11", "4".repeat(64)).name, "졸린 냥이");
   assert.equal(get("album_error_details", "SLOT#0001").status, 503);
   for (const table of Object.values(plan.tables)) for (const item of table.values()) {
     assert.ok(!JSON.stringify(item).includes(privateChat));

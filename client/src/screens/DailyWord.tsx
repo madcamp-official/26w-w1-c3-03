@@ -3,17 +3,18 @@ import { SoloDesktop, DesktopGuess } from "./SoloPC";
 import { useEffect, useRef, useState } from "react";
 import { requestJson } from "../request";
 import type { Guess } from "../types";
+import { RankingForm } from "./RankingForm";
 import { Answer, Records, useGuess } from "./GuessGame";
 
 const WAIT = 800; // 서버는 0.7초 안에 다시 보낸 추측을 받지 않는다.
 
 type Result = { solvedAt: number; elapsed: number; tries: number };
-type Entry = Result & { rank: number; name: string; mine?: boolean };
+type Entry = Result & { rank: number; name: string; member: boolean; mine?: boolean };
 type Daily = {
   day: string; username: string | null; admin: boolean;
   total: number; started: number; ranking: Entry[]; // 맞힌 사람 수, 시작한 사람 수
-  // 관리자는 맞혀도 등수가 없다.
-  play: { guesses: Guess[]; answer?: string; result?: Entry | (Result & { rank: null }) } | null;
+  // 관리자와 아직 이름을 등록하지 않은 손님(unnamed)은 맞혀도 등수가 없다.
+  play: { guesses: Guess[]; answer?: string; result?: (Entry | (Result & { rank: null })) & { unnamed?: boolean } } | null;
 };
 
 const clock = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", timeStyle: "medium" });
@@ -86,10 +87,11 @@ export function DailyWord() {
     {result ? <>
       <Answer text={play!.answer!} />
       <p>{clock.format(result.solvedAt)} · {formatElapsed(result.elapsed)} · {result.tries}번 만에</p>
+      {result.unnamed && <RankingForm busy={busy} submit={name => send({ action: "register", day, name })} />}
     </> : <>
       <p>모두 같은 단어를 하루에 한 번만 맞혀요.<br />새 단어는 밤 12시에 나와요.</p>
       <p className="daily-name">{admin ? "관리자는 랭킹과 정답률에 들어가지 않아요." : username ? <>랭킹에 내 아이디 <b>{username}</b>가 모두에게 보여요.</>
-        : <>로그인하지 않아서 랭킹에는 <b>몰입냥이</b>로 보여요.<br />맞힌 뒤에 로그인하면 내 아이디로 바뀌어요.</>}</p>
+        : <>맞힌 뒤에 이름을 적고 등록하면 랭킹에 올라가요.<br />로그인하면 내 아이디로 바로 올라가요.</>}</p>
       <div className="game-actions"><button disabled={busy} onClick={() => send({ action: "start" })}>시작하기</button></div>
     </>}
     {notice && <p role="alert">{notice}</p>}
@@ -124,10 +126,10 @@ function Ranking({ daily: { ranking }, mine }: { daily: Daily; mine?: Entry }) {
   return <div className="daily-ranking">
     <b>오늘의 랭킹 <small>먼저 맞힌 순서</small></b>
     {shown.length ? <ol>
-      {shown.map(({ rank, name, solvedAt, elapsed, tries, mine }) => <li key={rank} data-mine={mine}>
-        <strong>{rank}등</strong><span>{name}{mine && <small>나</small>}</span>
+      {shown.map(({ rank, name, member, solvedAt, elapsed, tries, mine }) => <li key={rank} data-mine={mine}>
+        <strong>{rank}등</strong><span>{name}{!member && <small className="guest">손님</small>}{mine && <small>나</small>}</span>
         <div>{clock.format(solvedAt)}<small>{formatElapsed(elapsed)} · {tries}번</small></div>
       </li>)}
-    </ol> : <p>아직 아무도 맞히지 못했어요.</p>}
+    </ol> : <p>아직 랭킹에 오른 사람이 없어요.</p>}
   </div>;
 }

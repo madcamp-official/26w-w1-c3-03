@@ -38,6 +38,7 @@ export function createDaily(db) {
     guess: (play, { username, text, solved, now }) =>
       save(play, { username, guesses: [...play.guesses, text], guessedAt: now, solvedAt: solved ? now : null }),
     claim: async (play, username) => !play.username && play.solvedAt !== null && save(play, { username }),
+    name: async (play, name) => !play.username && !play.name && play.solvedAt !== null && save(play, { name }),
     async plays(day) {
       const plays = await db.query(dailyPK(day), dailyPlaySK(""));
       const profiles = await db.batchGet(plays.filter(play => play.username).map(play => [accountKey(play.username), "PROFILE"]),
