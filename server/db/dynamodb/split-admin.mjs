@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { GetCommand, ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { retry } from "./client.mjs";
 import { memberPage } from "./admin.mjs";
+import { adminChecks } from "./split-administrators.mjs";
 import { createSplitAdminLogs } from "./split-admin-logs.mjs";
 import { createSplitReport } from "./split-admin-report.mjs";
 
@@ -104,19 +105,14 @@ export function createSplitAdmin(client, tables) {
       if (action === "revoke") items.push({ ConditionCheck: { TableName: administratorsTable, Key: { username },
         ConditionExpression: "attribute_not_exists(username)" } });
       if (session) {
-        if (actorKey !== username) items.push({ ConditionCheck: { TableName: accountsTable, Key: { username: actorKey },
-          ConditionExpression: "authVersion = :version", ExpressionAttributeValues: { ":version": session.authVersion } } });
+        const checks = adminChecks(tables, actor, session);
+        if (actorKey !== username) items.push(checks.account);
         else {
           items[0].Update.ConditionExpression += " AND authVersion = :actorVersion";
           values[":actorVersion"] = session.authVersion;
         }
-        if (actorKey !== username || !["grant", "demote"].includes(action)) items.push({ ConditionCheck: {
-          TableName: administratorsTable, Key: { username: actorKey }, ConditionExpression: "attribute_exists(username)",
-        } });
-        items.push({ ConditionCheck: { TableName: sessionsTable, Key: { token_hash: session.tokenHash },
-          ConditionExpression: "username = :username AND authVersion = :version AND expires_at > :now",
-          ExpressionAttributeValues: { ":username": actorKey, ":version": session.authVersion, ":now": Date.now() },
-        } });
+        if (actorKey !== username || !["grant", "demote"].includes(action)) items.push(checks.role);
+        items.push(checks.login);
       }
       await client.send(new TransactWriteCommand({ TransactItems: items, ClientRequestToken: eventId }));
       return { removed };

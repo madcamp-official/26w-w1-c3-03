@@ -164,6 +164,21 @@ test("server uses split development tables through HTTP and Socket.IO", {
     assert.deepEqual(reactions.map(item => item.reactions.heart).sort(), [1, 2]);
     assert.equal((await reaction(a, false)).reactions.heart, 1);
 
+    // An administrator can delete what members and guests wrote, but cannot edit it.
+    const guestPost = await http("board", boardCookie, { category: "잡담", title: "비회원 글", body: "본문" });
+    const guestPath = "board?id=" + guestPost.data.id;
+    const guestComment = (await http(path, boardCookie, { body: "비회원 댓글" }), (await http(path)).data.comments.at(-1).id);
+    const remove = { action: "delete" };
+    assert.equal((await http(guestPath, member.cookie, remove)).status, 403);
+    assert.equal((await http(guestPath, boss.cookie, { action: "edit", category: "잡담", title: "바꿈", body: "바꿈" })).status, 403);
+    assert.equal((await http(path, boss.cookie, { ...remove, commentId: guestComment })).status, 200);
+    assert.equal((await http(guestPath, boss.cookie, remove)).status, 200);
+    assert.equal((await http(guestPath)).status, 404);
+    assert.ok((await http(path)).data.comments.every(comment => comment.id !== guestComment));
+    const audit = (await http("admin/dashboard?view=security", boss.cookie)).data.events.filter(event => event.actor === operator.username);
+    assert.deepEqual(audit.map(event => [event.action, event.target]), [["delete_post", "글 " + guestPost.data.id],
+      ["delete_comment", "글 " + post + " 댓글 " + guestComment]]);
+
     const memberDaily = member.cookie + "; " + dailyCookie(), guestDaily = dailyCookie(),
       adminDaily = boss.cookie + "; " + dailyCookie();
     const start = { action: "start" }, day = dayOf(Date.now());

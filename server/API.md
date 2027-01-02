@@ -63,7 +63,7 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 |---|---|
 | GET /dashboard?view=overview&days=7 | 최근 7·14·30일 한국 시간 기준 일별 통계와 시간대별 매칭은 최대 15초 캐시하며 reportAt은 집계 시각이다. 한국 자정에는 즉시 갱신한다. 게임별 현재 방 수와 실시간 지표는 매번 조회한다. |
 | GET /dashboard?view=members | 회원별 가입일, 최근 로그인, 유효 세션 수. q, page, filter(all/admin/member/active), sort(name/recent/joined/sessions) 지원 |
-| GET /dashboard?view=security | 최근 50건의 관리자 작업 기록 |
+| GET /dashboard?view=security | 최근 50건의 관리자 작업 기록. 다른 사람의 게시글·댓글 삭제 포함 |
 | GET /dashboard?view=health | 가동 시간, 메모리, DB 크기, 프록시 적용 여부, 서버·DB 오류 최근 100건. DB 쓰기 실패 시 최대 100건을 메모리에 보관하고 상태 조회 시 저장을 재시도한다. 재시작 시 미저장 내역은 사라진다. |
 | GET /dashboard?view=errors | 최근 24시간 유형별 집계 및 최근 7일 중 최신 100건의 브라우저 오류 |
 | POST /revoke | username에 해당하는 일반 회원의 모든 세션 종료. 매칭 대기는 바로 취소하고 진행 중인 익명 채팅은 유지한다. 관리자 대상은 거부 |
@@ -382,7 +382,7 @@ node server/index.mjs
 | POST /api/auth/board?id=글ID | `action: "edit"` 및 글 등록과 같은 세 필드. 댓글은 `commentId`와 `body`만 추가 | 200 및 글 `id` |
 | POST /api/auth/board?id=글ID | `action: "delete"`와 선택 항목 `commentId` | 200 및 글 `id` |
 
-수정과 삭제는 작성자만 가능하다. 작성자가 다르면 403, 대상이 없거나 댓글이 해당 글에 속하지 않으면 404를 반환한다. 글을 삭제하면 소속 댓글도 삭제하고, 글이나 댓글에 달린 이모지도 함께 삭제한다.
+수정은 작성자만, 삭제는 작성자와 관리자만 가능하다. 관리자는 로그인 세션으로 확인하며 회원과 비회원의 글과 댓글을 모두 삭제할 수 있다. 요청 형식은 작성자와 같다. 관리자가 다른 사람의 글이나 댓글을 삭제하면 관리자 작업 기록에 `delete_post` 또는 `delete_comment`와 글·댓글 번호를 남긴다. 글 내용과 작성자는 남기지 않으며 삭제한 글은 복구할 수 없다. 권한이 없으면 403, 대상이 없거나 댓글이 해당 글에 속하지 않으면 404를 반환한다. 글을 삭제하면 소속 댓글도 삭제하고, 글이나 댓글에 달린 이모지도 함께 삭제한다.
 
 `cat`은 고양이 번호, `created`는 밀리초 단위 시각이다. `mine`은 내가 작성했으면 1, 아니면 0이다. 게시글 목록과 본문에서 `writer`는 `mine`과 같다. 댓글과 답글에서 `writer`는 원글 작성자가 썼으면 1, 아니면 0이다. 목록의 `replies`는 댓글 수다.
 

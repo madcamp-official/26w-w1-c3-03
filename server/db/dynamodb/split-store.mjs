@@ -63,7 +63,8 @@ export async function createSplitStore({
   const admin = createSplitAdmin(storage, { ...identity, ...chat, adminEventsTable: tables.admin_events,
     clientErrorsTable: tables.client_errors, albumErrorDetailsTable: tables.album_error_details,
     serverEventsTable: tables.server_events });
-  const board = createSplitBoard(storage, { entriesTable: tables.board_entries, reactionsTable: tables.board_reactions,
+  const board = createSplitBoard(storage, { ...identity, adminEventsTable: tables.admin_events,
+    entriesTable: tables.board_entries, reactionsTable: tables.board_reactions,
     photosTable: tables.board_photos, replyTargetsTable: tables.board_reply_targets });
   const daily = createSplitDaily(storage, { wordsTable: tables.daily_words, playsTable: tables.daily_plays,
     administratorsTable: tables.administrators });

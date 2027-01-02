@@ -6,12 +6,12 @@ import { retry } from "./client.mjs";
 const postKey = id => "POST#" + id;
 const commentKey = id => "COMMENT#" + id;
 
-export function createSplitBoard(client, { entriesTable, reactionsTable, photosTable, replyTargetsTable }) {
+export function createSplitBoard(client, tables) {
+  const { entriesTable, reactionsTable, photosTable, replyTargetsTable } = tables;
   if (!entriesTable) throw new Error("Board entries table is required");
   const get = async id => (await client.send(new GetCommand({
     TableName: entriesTable, Key: { id }, ConsistentRead: true,
   }))).Item;
-  const tables = { entriesTable, reactionsTable, photosTable, replyTargetsTable };
   const remove = createBoardDeletion(client, tables, get);
   const live = "attribute_exists(id) AND attribute_not_exists(deleting)";
   function postCheck(id, category) {

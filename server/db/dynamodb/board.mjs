@@ -1,3 +1,5 @@
+import { randomUUID } from "node:crypto";
+import { moderationEvent } from "../../moderation.mjs";
 import { retry } from "./client.mjs";
 import { ttl } from "./model.mjs";
 import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem,boardReactionSK,boardCount,boardCounts } from "./board-model.mjs";
@@ -54,7 +56,7 @@ export function createBoard(db){
       }
       return feedRows(posts);
     },
-    async change({id,commentId,owner,action,title,body,category,photo}){
+    async change({id,commentId,owner,admin,action,title,body,category,photo}){
       const pk=boardPK(id),sk=commentId?"COMMENT#"+boardId(commentId):"META";
       const feedKey="ENTRY#"+boardId(id);
       const result=await retry(async()=>{
@@ -62,13 +64,14 @@ export function createBoard(db){
         if(!post)return {status:404};
         const target=commentId?await db.get(pk,sk):post;
         if(!target)return {status:404};
-        if(target.author!==owner)return {status:403};
+        const moderating=target.author!==owner;
+        if(moderating&&!(admin&&action==="delete"))return {status:403};
         const ops=[];
         if(!commentId){
           if(action==="delete"||photo===null)ops.push(db.remove(pk,"PHOTO"));
           else if(photo)ops.push(db.put(pk,"PHOTO",{entityType:"BOARD_PHOTO",photo}));
         }
-        const names={"#author":"author"},values={":owner":owner};
+        const names={"#author":"author"},values={":owner":target.author};
         let condition="#author=:owner";
         if(!commentId){
           names["#category"]="category";
@@ -98,9 +101,11 @@ export function createBoard(db){
           }else{
             ops.push(db.remove(boardFeed(null),feedKey),db.remove(boardFeed(post.category),feedKey));
             // Most threads fit in one transaction, including the four post/photo/index deletes.
-            if(post.replies<=96){
+            // A moderated delete also needs the audit record and two permission checks.
+            const room=moderating?93:96;
+            if(post.replies<=room){
               const comments=await db.query(pk,"COMMENT#",98,false,true);
-              if(comments.length<=96){
+              if(comments.length<=room){
                 condition+=" AND replies=:count";
                 values[":count"]=comments.length;
                 for(const row of comments){
@@ -114,6 +119,12 @@ export function createBoard(db){
           const remove=db.remove(pk,sk);
           Object.assign(remove.Delete,{ConditionExpression:condition,ExpressionAttributeNames:names,ExpressionAttributeValues:values});
           ops.push(remove);
+          if(moderating){
+            const now=Date.now();
+            ops.push(db.put("LOG#ADMIN","EVENT#"+String(now).padStart(16,"0")+"#"+randomUUID(),
+              {entityType:"ADMIN_EVENT",created_at:now,...moderationEvent(admin.username,id,commentId)}));
+            db.guard(ops,admin,true);
+          }
         }
         await db.transact(ops);
         return {category:post.category,cleanup:!commentId&&action==="delete"&&values[":count"]===undefined};

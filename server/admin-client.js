@@ -165,7 +165,8 @@ function draw(data) {
     return;
   }
   if (view === "security") {
-    const names = {grant:"관리자 지정", demote:"권한 회수", revoke:"세션 종료", password:"비밀번호 변경"};
+    const names = {grant:"관리자 지정", demote:"권한 회수", revoke:"세션 종료", password:"비밀번호 변경",
+      delete_post:"게시글 삭제", delete_comment:"댓글 삭제"};
     el("events").replaceChildren(...data.events.map(e => row(kst(e.created_at), e.actor, names[e.action], e.target)));
     el("noEvents").hidden = data.events.length > 0;
     return;

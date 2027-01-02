@@ -1,9 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { moderationEvent } from "../../moderation.mjs";
 import { retry } from "./client.mjs";
+import { adminChecks } from "./split-administrators.mjs";
 
 const drop = (TableName, Key) => ({ Delete: { TableName, Key } });
 
-export function createBoardDeletion(client, { entriesTable, reactionsTable, photosTable, replyTargetsTable }, get) {
+export function createBoardDeletion(client, tables, get) {
+  const { entriesTable, reactionsTable, photosTable, replyTargetsTable, adminEventsTable } = tables;
   const write = items => retry(() => client.send(new TransactWriteCommand({ TransactItems: items })));
 
   async function* scan(input) {
@@ -66,7 +70,7 @@ export function createBoardDeletion(client, { entriesTable, reactionsTable, phot
     ]);
   }
 
-  return async function remove({ id, commentId, owner }) {
+  return async function remove({ id, commentId, owner, admin }) {
     if (!reactionsTable || !replyTargetsTable || !photosTable) throw new Error("Board deletion tables are required");
     const postKey = "POST#" + id;
     const key = commentId ? "COMMENT#" + commentId : postKey;
@@ -75,7 +79,8 @@ export function createBoardDeletion(client, { entriesTable, reactionsTable, phot
       if (!post || (commentId && post.deleting)) return { status: 404 };
       const target = commentId ? await get(key) : post;
       if (!target || (commentId && target.parent !== id)) return { status: 404 };
-      if (target.author !== owner) return { status: 403 };
+      const moderating = target.author !== owner;
+      if (moderating && !admin) return { status: 403 };
       if (target.deleting) return { category: target.deletingCategory };
 
       const mark = {
@@ -83,7 +88,7 @@ export function createBoardDeletion(client, { entriesTable, reactionsTable, phot
         ConditionExpression: "attribute_not_exists(deleting) AND #author = :owner",
         UpdateExpression: "SET deleting = :yes, deletingCategory = :category",
         ExpressionAttributeNames: { "#author": "author" },
-        ExpressionAttributeValues: { ":owner": owner, ":yes": true, ":category": post.category },
+        ExpressionAttributeValues: { ":owner": target.author, ":yes": true, ":category": post.category },
       };
       const items = [{ Update: mark }];
       if (commentId) {
@@ -96,6 +101,13 @@ export function createBoardDeletion(client, { entriesTable, reactionsTable, phot
       } else {
         mark.ExpressionAttributeNames["#category"] = "category";
         mark.ConditionExpression += " AND #category = :category";
+      }
+      // The mark, the audit record and the permission checks commit together, so a resumed cleanup logs nothing twice.
+      if (moderating) {
+        if (!adminEventsTable) throw new Error("Admin events table is required");
+        items.push({ Put: { TableName: adminEventsTable, Item: { id: randomUUID(), created_at: Date.now(),
+          ...moderationEvent(admin.username, id, commentId) }, ConditionExpression: "attribute_not_exists(id)" } },
+        ...Object.values(adminChecks(tables, admin.username, admin)));
       }
       await client.send(new TransactWriteCommand({ TransactItems: items }));
       return { category: post.category };

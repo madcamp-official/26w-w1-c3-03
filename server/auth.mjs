@@ -91,8 +91,8 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
       if(req.method==="POST"&&!/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""))return fail(415,"JSON 요청이 필요해요.");
       try{
         const body=req.method==="POST"?await readCredentials(req, 384 * 1024):null;
-        const username=token?await accounts.owner(hash(token),Date.now()):null;
-        return await community(db,req,res,body,send,fail,onBoardPost,username);
+        const session=token?await accounts.session(hash(token),Date.now()):null;
+        return await community(db,req,res,body,send,fail,onBoardPost,session);
       }
       catch(error){health.record("db","board",error);return fail(503,"잠시 후 다시 시도해 주세요.");}
     }

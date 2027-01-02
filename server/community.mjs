@@ -32,7 +32,8 @@ function validPhoto(photo){
   return false;
 }
 
-export async function community(db,req,res,body,send,fail,onBoardPost,username) {
+export async function community(db,req,res,body,send,fail,onBoardPost,session) {
+  const username=session?.username;
   const board=boardRepository(db),query=new URLSearchParams(req.url.split("?")[1]);
   const cookie=req.headers.cookie?.match(/(?:^|;\s*)flow_board=([a-f0-9]{48})(?:;|$)/)?.[1];
   const key=cookie??randomBytes(24).toString("hex");
@@ -75,7 +76,9 @@ export async function community(db,req,res,body,send,fail,onBoardPost,username) 
       if(!comment&&(!title||title.length>60||/[\r\n]/.test(title)))return fail(400,"제목을 확인해 주세요.");
     }
     if(changing){
-      const result=await board.change({id,commentId,owner,action,title,photo,body:text,category:group});
+      // 관리자는 다른 사람의 글을 지울 수만 있고 고칠 수는 없다. 저장소가 삭제하면서 권한을 다시 확인한다.
+      const admin=action==="delete"&&session?.is_admin?session:undefined;
+      const result=await board.change({id,commentId,owner,admin,action,title,photo,body:text,category:group});
       if(result.status===403)return fail(403,"작성자만 수정하거나 삭제할 수 있어요. 로그인 계정을 확인해 주세요.");
       if(result.status===404)return fail(404,"글이나 댓글을 찾을 수 없어요.");
       onBoardPost?.({id,action,commentId,category:comment||action==="delete"?result.category:group,previous:result.category});
