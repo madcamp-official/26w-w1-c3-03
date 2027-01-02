@@ -101,7 +101,7 @@
   position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(30deg);
 }
 .die-slot {
-  position: absolute; width: var(--die); height: var(--die); padding: 0; border-radius: 22%;
+  position: absolute; width: var(--die); height: var(--die); padding: 0; border-radius: 36%;
   left: calc(var(--free-x) - var(--die) / 2); top: calc(var(--row-y) + var(--at) * var(--pitch) - var(--die) / 2);
   background: transparent; transform-style: preserve-3d; transition: translate .22s ease-out; touch-action: manipulation;
 }
@@ -127,9 +127,11 @@
 }
 .cube i {
   --edge: calc(var(--die) / 2);
-  inset: 4%; display: block; backface-visibility: hidden; border-radius: 31%;
+  inset: 4%; display: block; backface-visibility: hidden; border-radius: 42%;
   transform-style: preserve-3d;
-  background: radial-gradient(ellipse at 44% 38%, var(--ivory) 48%, var(--rim) 92%);
+  --tint: rgb(154 83 20 / var(--shade, 0));
+  background: linear-gradient(var(--tint), var(--tint)),
+    radial-gradient(ellipse at 44% 38%, var(--ivory) 48%, var(--rim) 92%);
   box-shadow: inset 0 1px 1px #fff, inset 0 -2px 3px var(--rim), inset 0 0 0 1px #fff5d4;
 }
 /* 둥근 모서리 뒤를 채워 굴릴 때 주사위 사이로 바닥이 비치지 않게 한다. */
@@ -137,14 +139,16 @@
   content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
 }
 .cube i::before {
-  transform: translateZ(calc(var(--die) * -.065)) scale(1.065);
-  background: radial-gradient(var(--ivory) 50%, var(--rim) 85%); border-radius: 29%;
+  transform: translateZ(calc(var(--die) * -.045)) scale(1.035);
+  background: radial-gradient(var(--ivory) 50%, var(--rim) 85%); border-radius: 40%;
 }
 .cube i::after {
-  background: rgb(154 83 20 / var(--shade, 0));
+  transform: translateZ(calc(var(--die) * -.11)) scale(1.035);
+  background: var(--rim); border-radius: 34%;
 }
 .cube svg {
   display: block; width: 100%; height: 100%; position: relative;
+  transform: translateZ(.5px); backface-visibility: hidden;
   fill: #222c49; stroke: #101934; stroke-width: .45;
   filter: drop-shadow(0 1px .3px #fff);
 }
@@ -157,7 +161,7 @@
 .cube [data-face="6"] { transform: rotateY(180deg) translateZ(var(--edge)); }
 .die-slot[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff6bb, 0 0 10px #fff6bb; }
 .die-slot[data-old] .cube { --ivory: #d7d5c7; --rim: #b3ae9a; }
-.die-shadow { border-radius: 24%; background: #16331a; filter: blur(4px); opacity: 0; pointer-events: none; }
+.die-shadow { border-radius: 38%; background: #16331a; filter: blur(4px); opacity: 0; pointer-events: none; }
 .die-slot[data-away] > * { visibility: hidden; }
 .die-slot[data-in-cup] .cube { scale: 0; }
 .die-slot[data-in-cup] .die-shadow { visibility: hidden; }
