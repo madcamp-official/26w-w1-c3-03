@@ -53,7 +53,9 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
   const active = ready && !settling;
   // 남길 주사위와 고른 족보는 다시 굴리거나 차례가 바뀌면 처음으로 돌아간다.
   const [choice, choose] = useState<{ move: number; held: boolean[]; category?: number }>({ move, held: kept });
-  const { held, category } = choice.move === move ? choice : { held: kept, category: undefined };
+  const { held: chosen, category } = choice.move === move ? choice : { held: kept, category: undefined };
+  // 첫 굴림 뒤에는 남긴 주사위가 빈 배열일 수 있다. 다섯 칸으로 맞춰야 "모두 남김"으로 잘못 보지 않는다.
+  const held = Array.from({ length: DICE }, (_, i) => !!chosen[i]);
   const [pending, wait] = useState<number>();
   useEffect(() => { if (active) wait(undefined); }, [active]);
   useEffect(() => { if (!settling) shaken.current = false; }, [settling]);
@@ -69,7 +71,7 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
     if (!canRoll) return;
     shaken.current = shook;
     wait(move);
-    onRoll(Array.from({ length: DICE }, (_, i) => !!held[i]));
+    onRoll(held);
   }
 
   function row(i: number) {
@@ -83,7 +85,7 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
     return <button key={name} className="yacht-row" disabled={!open} aria-pressed={category === i && open}
       data-glow={(i > CHOICE && expected > 0) || undefined}
       aria-label={[name, hint, ...columns.map(say)].join(", ")}
-      onClick={() => choose({ move, held: [...held], category: category === i ? undefined : i })}>
+      onClick={() => choose({ move, held, category: category === i ? undefined : i })}>
       <span><Mark category={i} /><em>{name}</em><small>{hint}</small></span>
       {columns.map(seat => <b key={seat} data-now={seat === now || undefined} data-new={newest === seat || undefined}
         data-expected={(scores[seat][i] === null) || undefined}>
@@ -97,7 +99,7 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
       <YachtDice dice={rolled ? dice : last?.dice ?? dice} kept={kept} held={held} move={move} rolled={rolled}
         rolling={settling && rolled} shaken={shaken.current} pending={pending === move && !active}
         canRoll={canRoll} canHold={canPick && rolls < ROLLS}
-        onHold={at => choose({ move, category, held: Array.from({ length: DICE }, (_, n) => n === at ? !held[n] : !!held[n]) })}
+        onHold={at => choose({ move, category, held: held.map((keep, n) => n === at ? !keep : keep) })}
         onRoll={roll} />
       <div className="game-actions">
         <button disabled={!canRoll} onClick={() => roll(false)}>
