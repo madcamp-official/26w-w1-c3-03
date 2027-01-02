@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { createSplitRooms } from "../db/dynamodb/split-rooms.mjs";
 
 test("split rooms atomically save the room and both participants", async () => {
@@ -19,10 +19,12 @@ test("split rooms atomically save the room and both participants", async () => {
   assert.ok(calls[0].input.TransactItems.slice(1).every(item => item.Put.Item.room_id === room.id));
 
   room.databaseRecord = record;
-  await rooms.countMessage(room);
+  await rooms.countMessage(room, Date.parse("2027-01-02T00:00:00+09:00"));
   await rooms.endRoom(room, 200);
-  assert.ok(calls[1] instanceof UpdateCommand);
-  assert.equal(calls[1].input.ConditionExpression, "#status = :active");
+  assert.ok(calls[1] instanceof TransactWriteCommand);
+  const [total, daily] = calls[1].input.TransactItems.map(item => item.Update);
+  assert.equal(total.ConditionExpression, "#status = :active");
+  assert.match(daily.Key.id, /^METRIC#MESSAGES#2027-01-02#\d{2}$/);
   assert.equal(calls[2].input.ExpressionAttributeValues[":end"], 200);
   assert.equal(JSON.stringify(calls).includes("MESSAGE#"), false);
 });

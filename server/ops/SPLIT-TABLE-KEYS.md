@@ -51,9 +51,11 @@ S는 문자열, N은 숫자다. 기존 SQLite 정수 ID는 문자열로 변환�
 | 도감 | cat_album은 username으로 Query한다. album_imports·album_encounters의 조건부 생성과 도감 변경을 트랜잭션으로 처리한다. 여러 고양이를 한 번에 변경할 때 DynamoDB 트랜잭션 한도를 검사하고, 초과 시 분할해 부분 합산하지 않는다. |
 | 업적 | achievement_counts·achievement_secrets를 username으로 Query한다. 중복·역순 갱신을 막기 위해 출처 항목의 버전 비교와 비밀 업적의 조건부 생성을 사용한다. 합계는 출처 항목에서 계산하며 동시 조회는 전역 스냅샷을 보장하지 않는다. |
 | 방·참여자 | rooms는 ID로, participants는 id로 조회한다. 방 생성 시 방과 두 참여자를 한 트랜잭션으로 만든다. 방별 참여자 목록은 participants의 강한 Scan 후 room_id로 제한한다. 참여자 여부를 검사할 때는 메모리 방 구성과 해당 참여자의 기본 키를 검증한다. |
-| 메시지 수 | 수신 가능한 메시지를 전달한 뒤 rooms의 message_count를 원자적으로 증가시킨다. 본문을 DB에 전달하지 않는다. 장애로 건수 저장이 실패할 수 있으며 운영 지표에 실패를 기록한다. |
+| 메시지 수 | 메시지를 전달한 뒤 방의 message_count와 같은 테이블의 `METRIC#MESSAGES#YYYY-MM-DD#버킷` 항목을 한 트랜잭션으로 증가시킨다. 날짜는 전송 시각의 한국 시간 기준이며, 버킷은 방 ID로 정한다. |
 | 게시판 | board_entries의 실제 글과 댓글을 강한 Scan으로 읽고 parent·category·id를 적용해 정렬·페이지 처리한다. 공용 번호 및 작성자별 제한 상태는 board_entries에 예약 접두사의 별도 항목으로 두고 실제 글·댓글과 필터로 구분한다. 번호·제한·글·부모 댓글 수는 트랜잭션과 버전 조건으로 처리한다. |
-| 관리자 | accounts, sessions, rooms, participants와 오류·감사 테이블을 강한 Scan으로 읽고 기존 API의 검색·정렬·기간 조건을 적용한다. 방별 메시지 수는 rooms에서 집계한다. 이전 단일 테이블의 일별 메시지 통계를 보존하려면 날짜별 집계 항목을 별도로 이관해야 한다. |
+| 관리자 | accounts, sessions, rooms, participants와 오류·감사 테이블을 강한 Scan으로 읽고 기존 API의 검색·정렬·기간 조건을 적용한다. 방·참여자 통계는 방 시작일, 메시지는 전송일 기준으로 계산한다. 오류는 `SYSTEM#SEQUENCE`로 발급한 번호를 사용해 클라이언트 5,000개·서버 100개 슬롯에 보관한다. 클라이언트 오류 조회는 7일 이내로 제한하고, 도감 오류 상세는 해당 슬롯과 함께 갱신한다. |
+
+이전 시 원본 `METRIC#<날짜>#<버킷>`의 `COUNTS.messages`를 `splitMessageMetric`으로 변환해 rooms의 일별 집계 항목을 채운다. 방의 기존 messageCount는 각 방의 message_count로 따로 보존한다. 운영 전환 후 중복 합산을 피하려면 날짜별 집계의 초기값은 신규 쓰기를 시작하기 전에 이전하고 키와 건수를 대조한다.
 
 ## 상태와 무결성
 

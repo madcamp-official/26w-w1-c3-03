@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, TransactGetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { createSplitAccounts } from "../db/dynamodb/split-accounts.mjs";
 
 test("split signup writes account and activity atomically with a normalized key", async () => {
@@ -39,11 +39,11 @@ test("split sessions reject expired or revoked tokens", async () => {
   let version = 1;
   const hash = "a".repeat(64);
   const client = { async send(command) {
-    const { TableName } = command.input;
-    if (TableName === "sessions") return { Item: { username: "name", expires_at: 200, authVersion: 1 } };
-    if (TableName === "accounts") return { Item: { username: "name", displayUsername: "Name",
-      salt: Buffer.alloc(16), password_hash: Buffer.alloc(32), authVersion: version } };
-    if (TableName === "admins") return {};
+    const token = { Item: { username: "name", expires_at: 200, authVersion: 1 } };
+    if (command instanceof GetCommand && command.input.TableName === "sessions") return token;
+    if (command instanceof TransactGetCommand) return { Responses: [
+      token, { Item: { displayUsername: "Name", authVersion: version } }, {},
+    ] };
     throw new Error("Unexpected table");
   } };
   const accounts = createSplitAccounts(client, {

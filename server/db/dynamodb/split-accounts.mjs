@@ -1,4 +1,5 @@
-import { GetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, TransactGetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { retry } from "./client.mjs";
 
 // These operations are the first part of the split-table adapter.
 // The application still uses the existing adapter until all repositories exist.
@@ -25,14 +26,18 @@ export function createSplitAccounts(client, { accountsTable, activityTable, sess
     const result = await client.send(new GetCommand({
       TableName: sessionsTable, Key: { token_hash: hash }, ConsistentRead: true,
     }));
-    const entry = result.Item;
-    if (!entry || entry.expires_at <= now) return null;
-    const profile = await find(entry.username);
-    if (!profile || profile.authVersion !== entry.authVersion) return null;
-    const admin = await client.send(new GetCommand({
-      TableName: administratorsTable, Key: { username: entry.username }, ConsistentRead: true,
-    }));
-    return { username: profile.username, is_admin: Number(!!admin.Item),
+    if (!result.Item || result.Item.expires_at <= now) return null;
+    const username = result.Item.username;
+    // A grant/demotion changes both the role and the auth version. Read them together.
+    const { Responses } = await retry(() => client.send(new TransactGetCommand({ TransactItems: [
+      { Get: { TableName: sessionsTable, Key: { token_hash: hash } } },
+      { Get: { TableName: accountsTable, Key: { username }, ProjectionExpression: "displayUsername, authVersion" } },
+      { Get: { TableName: administratorsTable, Key: { username } } },
+    ] })));
+    const [entry, profile, admin] = Responses.map(response => response.Item);
+    if (!entry || entry.username !== username || entry.expires_at <= now ||
+        !profile || profile.authVersion !== entry.authVersion) return null;
+    return { username: profile.displayUsername, is_admin: Number(!!admin),
       authVersion: profile.authVersion, tokenHash: hash, expiresAt: entry.expires_at };
   }
 

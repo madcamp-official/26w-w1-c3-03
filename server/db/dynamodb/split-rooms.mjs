@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { retry } from "./client.mjs";
+import { dailyMessageKey } from "./split-admin-report.mjs";
 
 // The caller serializes these operations in the room's persistence queue.
 export function createSplitRooms(client, { roomsTable, participantsTable }) {
@@ -32,16 +34,21 @@ export function createSplitRooms(client, { roomsTable, participantsTable }) {
     return { roomId: room.id, participantIds };
   }
 
-  async function countMessage(room) {
+  async function countMessage(room, sentAt = Date.now()) {
     if (!room.databaseRecord) return;
-    await client.send(new UpdateCommand({
-      TableName: roomsTable,
-      Key: { id: room.databaseRecord.roomId },
+    const id = room.databaseRecord.roomId;
+    const roomCount = { TableName: roomsTable, Key: { id },
       UpdateExpression: "ADD message_count :one",
       ConditionExpression: "#status = :active",
       ExpressionAttributeNames: { "#status": "status" },
       ExpressionAttributeValues: { ":one": 1, ":active": "ACTIVE" },
-    }));
+    };
+    const dailyCount = { TableName: roomsTable, Key: { id: dailyMessageKey(sentAt, id) },
+      UpdateExpression: "ADD message_count :one", ExpressionAttributeValues: { ":one": 1 },
+    };
+    await retry(() => client.send(new TransactWriteCommand({ TransactItems: [
+      { Update: roomCount }, { Update: dailyCount },
+    ] })));
   }
 
   async function endRoom(room, endedAt, status = "CLOSED") {
