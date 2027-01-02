@@ -130,13 +130,28 @@
 .die-slot[data-old] .cube { --ivory: #d7d5c7; --rim: #b3ae9a; }
 .die-shadow { border-radius: 38%; background: #16331a; filter: blur(4px); opacity: 0; pointer-events: none; }
 .die-slot[data-away] > * { visibility: hidden; }
-.die-slot[data-in-cup] .cube { scale: 0; }
+.die-slot[data-in-cup] .cube { scale: 0; visibility: hidden; }
 .die-slot[data-in-cup] .die-shadow { visibility: hidden; }
 
-.yacht-cup {
+.yacht-cup, .cup-home {
   position: absolute; left: 50%; bottom: 1cqh; width: min(58cqw, 20cqh); margin-left: calc(min(58cqw, 20cqh) / -2);
   transform-origin: 50% 60%; touch-action: none; -webkit-tap-highlight-color: transparent;
 }
+.cup-home {
+  aspect-ratio: 100 / 124; pointer-events: none; color: #c0eed8;
+  container-type: inline-size;
+}
+.cup-home > svg { display: block; width: 100%; }
+.cup-home span {
+  position: absolute; bottom: 5%; left: 50%; translate: -50% 0;
+  display: flex; align-items: center; gap: .25em; white-space: nowrap;
+  padding: .3em .65em; border-radius: 2em; background: #fff7de; color: #214c43;
+  box-shadow: 0 2px 0 #193e3666; font: clamp(11px, 17cqw, 18px)/1.1 var(--ui);
+}
+.cup-home span svg { width: .95em; }
+.cup-home:has(+ [data-returning]) { color: #ffe18d; }
+.cup-home:has(+ [data-returning]) span { background: #ffe18d; }
+.yacht-cup[data-returning] { filter: drop-shadow(0 0 4px #ffe18d); }
 .yacht-cup svg {
   display: block; width: 100%; overflow: visible; stroke-width: 3; stroke-linejoin: round;
   stroke: #193e36; filter: drop-shadow(0 3px 1px #15362b55);
@@ -171,7 +186,7 @@
     top: calc(var(--keep-y) - var(--die) * .72); height: calc(var(--die) * 1.44);
   }
   .keep-label { left: 12px; width: auto; }
-  .yacht-cup { left: auto; right: 2.5cqw; bottom: auto; top: 50%; width: min(20cqw, 62cqh, 170px); margin: calc(min(20cqw, 62cqh, 170px) * -.6) 0 0; }
+  .yacht-cup, .cup-home { left: auto; right: 2.5cqw; bottom: auto; top: 50%; width: min(20cqw, 62cqh, 170px); margin: calc(min(20cqw, 62cqh, 170px) * -.6) 0 0; }
 }
 
 @container yacht (width < 320px) {
