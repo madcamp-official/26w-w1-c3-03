@@ -1,4 +1,5 @@
 import { GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { retry } from "./client.mjs";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -27,7 +28,7 @@ export function createSplitAlbum(client, { albumsTable, encountersTable, account
     return entries;
   }
 
-  async function meet(username, cat, requestId, session, now = Date.now()) {
+  async function meetOnce(username, cat, requestId, session, now) {
     if (!Number.isInteger(cat) || cat < 0 || cat >= size ||
         (requestId !== undefined && !/^[a-f0-9]{32}$/.test(requestId))) throw new Error("Invalid encounter");
     if (!session || session.username.toLowerCase() !== username.toLowerCase()) throw new Error("Invalid session");
@@ -89,5 +90,42 @@ export function createSplitAlbum(client, { albumsTable, encountersTable, account
     return load(username);
   }
 
-  return { load, meet };
+  async function meet(username, cat, requestId, session, now = Date.now()) {
+    return retry(() => meetOnce(username, cat, requestId, session, now));
+  }
+
+  async function markRead(username, cat, session) {
+    if (!Number.isInteger(cat) || cat < 0 || cat >= size) throw new Error("Invalid cat");
+    if (!session || session.username.toLowerCase() !== username.toLowerCase()) throw new Error("Invalid session");
+    const key = { username: username.toLowerCase(), cat };
+    return retry(async () => {
+      const current = (await client.send(new GetCommand({
+        TableName: albumsTable, Key: key, ConsistentRead: true,
+      }))).Item;
+      if (!current || !current.unread) return load(username);
+      const now = Date.now();
+      await client.send(new TransactWriteCommand({ TransactItems: [
+        { ConditionCheck: {
+          TableName: accountsTable, Key: { username: key.username },
+          ConditionExpression: "authVersion = :version",
+          ExpressionAttributeValues: { ":version": session.authVersion },
+        } },
+        { ConditionCheck: {
+          TableName: sessionsTable, Key: { token_hash: session.tokenHash },
+          ConditionExpression: "username = :username AND authVersion = :version AND expires_at > :now",
+          ExpressionAttributeValues: { ":username": key.username, ":version": session.authVersion, ":now": now },
+        } },
+        { Update: {
+          TableName: albumsTable, Key: key,
+          UpdateExpression: "SET unread = :read, #version = :next",
+          ConditionExpression: "#version = :old",
+          ExpressionAttributeNames: { "#version": "version" },
+          ExpressionAttributeValues: { ":read": 0, ":next": current.version + 1, ":old": current.version },
+        } },
+      ] }));
+      return load(username);
+    });
+  }
+
+  return { load, meet, markRead };
 }
