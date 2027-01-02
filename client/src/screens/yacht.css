@@ -280,6 +280,11 @@
 
 /* 모바일에서는 버튼으로 주사위 아래의 족보를 펼치거나 접는다. */
 @media (width < 960px), (pointer: coarse) and (not (any-pointer: fine)) {
+  /* 굴림 안내가 두 줄에서 한 줄로 바뀌어도 족보 높이와 스크롤 범위를 유지한다. */
+  .yacht-game:has(.yacht-layout[data-expanded="true"]):not(.over) > :is(.yacht-hint, .move-controls) {
+    min-height: 2lh;
+    align-content: center;
+  }
   .yacht-table:not(.over) > .yacht-layout {
     grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
     gap: 8px;
@@ -297,7 +302,7 @@
       & > .game-actions { grid-row: 3; }
       & > .yacht-card {
         display: flex; grid-area: 2 / 1; overflow-y: auto; scrollbar-width: thin;
-        overscroll-behavior: contain; padding: 3px; gap: 4px;
+        overscroll-behavior: contain; overflow-anchor: none; padding: 3px; gap: 4px;
         --seat: clamp(46px, 16cqw, 75px);
       }
       & .yacht-block, & .yacht-sum, & .yacht-total { flex: none; }
