@@ -16,6 +16,18 @@
 .community nav [data-kind="홍보"]:not([aria-pressed=true]) { background:#e8ddff }
 .project-intro { display:flex; align-items:center; gap:10px; padding:12px; border-radius:16px; background:#f1eaff; font-size:13px; word-break:keep-all }
 .project-intro b { font:19px var(--ui) }
+.promo-shortcut { width:100%; text-align:left; color:#493064; font-weight:500; margin-bottom:4px }
+.promo-shortcut b { display:block; margin-bottom:2px }
+.promo-shortcut > span:last-child { margin-left:auto; font-size:23px }
+.community .post-field input { background:transparent; color:inherit; border:0; outline:none; padding:0; font:500 16px/1.6 var(--text); min-width:0 }
+.board-editor:has(input[type=url]) .post-field { margin-top:8px; padding:8px 12px; gap:3px; font-size:16px }
+.board-editor:has(input[type=url]) .post-content { min-height:120px }
+.promo-share { margin:14px 0 4px; flex:none }
+.promo-share > div { display:flex; gap:8px }
+.promo-share button { flex:1; min-height:44px; font-size:14px; color:#402662; background:#e8ddff }
+.promo-share button + button { background:var(--green); color:var(--ink) }
+.promo-share small { display:block; color:#385722 }
+.promo-share textarea { margin-top:8px; border:1px solid #b09ccf; padding:10px; border-radius:12px; user-select:text }
 .thread a { color:#523693; text-underline-offset:3px; overflow-wrap:anywhere }
 .community nav [aria-pressed=true] { background:var(--ink); color:var(--green); border-color:var(--ink) }
 .board-feed:not([hidden]),.board-editor { display:flex; flex-direction:column; min-height:0; flex:1 }

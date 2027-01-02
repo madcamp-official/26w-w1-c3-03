@@ -43,15 +43,47 @@ function Author({ item }: { item: Entry }) {
   </span>;
 }
 
+function projectUrl(value: string) {
+  if (!value || /[\s<>"'\\]/.test(value)) return;
+  try {
+    const url = new URL(/^https?:\/\//i.test(value) ? value : "https://" + value);
+    if (!url.username && !url.password && url.hostname.includes(".") && !url.hostname.endsWith(".")) return url;
+  } catch { return; }
+}
+
+function PromoShare({ title, body }: { title: string; body: string }) {
+  const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
+  const text = "📣 몰입캠프 프로젝트 · " + title + "\n\n" + body;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      setStatus("copied");
+    } catch { setStatus("manual"); }
+  }
+  async function share() {
+    try { await navigator.share({ text }); }
+    catch (error) {
+      if (!(error instanceof Error && error.name === "AbortError")) setStatus("manual");
+    }
+  }
+  return <div className="promo-share">
+    <div>
+      <button type="button" onClick={copy}>홍보 문구 복사</button>
+      {typeof navigator.share === "function" && <button type="button" onClick={share}>공유하기 ↗</button>}
+    </div>
+    {status === "copied" && <small role="status">복사했어요. 단체 채팅방에 붙여 넣어 보세요.</small>}
+    {status === "manual" && <textarea aria-label="직접 복사할 홍보 문구" readOnly rows={5}
+      onFocus={e => e.target.select()} value={text} />}
+  </div>;
+}
+
 function ProjectBody({ text }: { text: string }) {
   return <p>{text.split(/(https?:\/\/[^\s<>"']+)/gi).map((part, index) => {
     if (index % 2 === 0) return part;
     const href = part.replace(/[.,!?;:。，]+$/u, "");
-    try {
-      const url = new URL(href);
-      if (url.username || url.password) return part;
-      return <span key={index}><a href={url.href} target="_blank" rel="noopener noreferrer ugc">{href}</a>{part.slice(href.length)}</span>;
-    } catch { return part; }
+    const url = projectUrl(href);
+    if (!url) return part;
+    return <span key={index}><a href={url.href} target="_blank" rel="noopener noreferrer ugc">{href}</a>{part.slice(href.length)}</span>;
   })}</p>;
 }
 
@@ -78,6 +110,8 @@ export function BoardScreen({ home }: { home: () => void }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [draftCategory, setDraftCategory] = useState("잡담");
+  const [team, setTeam] = useState("");
+  const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -87,6 +121,13 @@ export function BoardScreen({ home }: { home: () => void }) {
   const bottom = useRef(false);
   const writing = view === "write";
   const promoting = draftCategory === "홍보";
+  const url = promoting ? projectUrl(link.trim()) : undefined;
+  const postTitle = (promoting && team.trim() ? "[" + team.trim() + "] " : "") + title.trim();
+  const postBody = body.trim() + (url ? "\n\n" + url.href : "");
+  const issue = promoting && link.trim() && !url ? "체험 링크를 확인해 주세요. 예시 https://example.com"
+    : postTitle.length > 60 ? "팀 이름을 포함한 제목을 60자 이내로 줄여 주세요."
+    : postBody.length > 1000 ? "링크를 포함한 소개를 1,000자 이내로 줄여 주세요." : "";
+  const canPost = !!title.trim() && !!body.trim() && !issue;
   const drafts = useRef(new Map<number, string>());
   function updateComment(text: string) {
     if (typeof view !== "number") return;
@@ -104,18 +145,19 @@ export function BoardScreen({ home }: { home: () => void }) {
     try { draft = sessionStorage.getItem("flowcat.comment." + id) ?? draft; } catch { /* Storage unavailable */ }
     go("forward", () => { setBody(draft); change(id); });
   }
-  function writePost() {
+  function writePost(group = category) {
     go("forward", () => {
-      setDraftCategory(category === "전체" ? "잡담" : category);
+      setDraftCategory(group === "전체" ? "잡담" : group);
       setError(""); change("write");
     });
   }
   function back() {
     if (saving) return;
     if (view === null) return home();
-    if (writing && (title.trim() || body.trim()) && !window.confirm("작성 중인 글을 지울까요?")) return;
+    if (writing && (title.trim() || body.trim() || team.trim() || link.trim()) && !window.confirm("작성 중인 글을 지울까요?")) return;
     go("back", () => {
       change(null); setTitle(""); setBody(""); setError(""); setPost(undefined);
+      setTeam(""); setLink("");
     });
   }
   useScreenBack(back);
@@ -213,12 +255,13 @@ export function BoardScreen({ home }: { home: () => void }) {
     list.current?.scrollTo(0, 0);
   }
   async function submit() {
-    if (saving || !body.trim() || (writing && !title.trim())) return;
+    if (saving || !body.trim() || (writing && !canPost)) return;
     setSaving(true); setError("");
     try {
-      const result = await request(writing ? "" : "?id=" + view, writing ? { title, body, category: draftCategory } : { body });
+      const result = await request(writing ? "" : "?id=" + view, writing ? { title: postTitle, body: postBody, category: draftCategory } : { body });
       setTitle(""); setBody("");
       if (writing) {
+        setTeam(""); setLink("");
         filter(promoting ? "홍보" : "전체");
         change(result.id);
       } else {
@@ -235,14 +278,17 @@ export function BoardScreen({ home }: { home: () => void }) {
     <header>
       <button aria-label="뒤로 가기" disabled={saving} onClick={back}>←</button>
       <h1>{writing ? promoting ? "홍보 글쓰기" : "글쓰기" : "몰캠 게시판"}</h1>
-      {writing ? <button className="board-action" disabled={saving || !title.trim() || !body.trim()} onClick={submit}>등록</button>
-        : view === null ? <button className="board-action" onClick={writePost}>{category === "홍보" ? "＋ 홍보하기" : "＋ 글쓰기"}</button>
+      {writing ? <button className="board-action" disabled={saving || !canPost} onClick={submit}>등록</button>
+        : view === null ? <button className="board-action" onClick={() => writePost()}>{category === "홍보" ? "＋ 홍보하기" : "＋ 글쓰기"}</button>
         : post && <button className="board-tag" onClick={() => { if (!saving) { filter(post.category); back(); } }}>{post.category}</button>}
     </header>
     {error && <div role="alert">{error} {error === "불러오지 못했어요." && <button onClick={() => reload(v => v + 1)}>다시 시도</button>}</div>}
     <section hidden={view !== null} className="board-feed">
       <Filters value={category} select={filter} />
       <div className="board-scroll" ref={list}>
+        {category === "전체" && <button className="project-intro promo-shortcut" onClick={() => writePost("홍보")}>
+          <BoardCat index={4} /><span><b>우리 팀 프로젝트 홍보하기</b>소개와 링크로 공유 문구를 만들어요</span><span aria-hidden="true">›</span>
+        </button>}
         {category === "홍보" && posts.length > 0 && <div className="project-intro">
           <BoardCat index={4} /><div><b>몰입캠프 팀 프로젝트</b><br />다른 팀의 작품을 써 보고 댓글을 남겨 보세요.</div>
         </div>}
@@ -256,29 +302,45 @@ export function BoardScreen({ home }: { home: () => void }) {
             <BoardCat index={[1, 0, 2, 3, 4][categories.indexOf(category)]} />
             {!posts.length && <h2>{category === "홍보" ? "우리 팀을 소개해요" : "아직 글이 없어요"}</h2>}
             <p>{posts.length && category === "전체" ? "몰캠 친구들에게 어떤 이야기를 들려줄까요?" : prompts[category]}</p>
-            <button className="board-action" onClick={writePost}>{category === "홍보" ? "프로젝트 홍보하기" : posts.length ? "새 글 쓰기" : "첫 글 쓰기"}</button>
+            <button className="board-action" onClick={() => writePost()}>{category === "홍보" ? "프로젝트 홍보하기" : posts.length ? "새 글 쓰기" : "첫 글 쓰기"}</button>
           </div>)}
       </div>
     </section>
     {writing ? <section className="board-editor board-scroll">
       <h2>{promoting ? "어떤 프로젝트를 만들었나요?" : "어떤 이야기인가요?"}</h2>
       <Filters writing value={draftCategory} select={setDraftCategory} />
+      {promoting && <label className="post-field">
+        <span>팀 이름 <small>선택</small></span>
+        <input disabled={saving} aria-label="팀 이름" maxLength={40} placeholder="예) 3분반 산책팀"
+          value={team} onChange={e => setTeam(e.target.value)} />
+      </label>}
       <label className="post-field">
-        <span>제목 <small>{title.length} / 60</small></span>
-        <textarea rows={1} disabled={saving} aria-label="제목" maxLength={60} placeholder={promoting ? "[팀 이름] 프로젝트 이름" : "제목을 적어 주세요"}
+        <span>{promoting ? "프로젝트 이름" : "제목"} <small>{postTitle.length} / 60</small></span>
+        <textarea rows={1} disabled={saving} aria-label={promoting ? "프로젝트 이름" : "제목"} maxLength={60} placeholder={promoting ? "예) 캠퍼스 산책 지도" : "제목을 적어 주세요"}
           value={title} onChange={e => setTitle(e.target.value.replace(/[\r\n]+/g, " "))} />
       </label>
       <label className="post-field post-content">
-        <span>내용 <small>{body.length} / 1000</small></span>
-        <textarea disabled={saving} aria-label="내용" maxLength={1000} placeholder={promoting
-          ? "프로젝트와 추천 기능을 소개해 주세요.\n\n체험 링크나 시연 영상 주소를 https://로 시작해 적으면 바로 열 수 있어요."
+        <span>{promoting ? "프로젝트 소개" : "내용"} <small>{postBody.length} / 1000</small></span>
+        <textarea disabled={saving} aria-label={promoting ? "프로젝트 소개" : "내용"} maxLength={1000} placeholder={promoting
+          ? "어떤 기능을 써 보면 좋을까요?\n예) 쉬는 시간에 걷기 좋은 10분 코스를 추천해 드려요."
           : "몰캠 친구들에게 하고 싶은 이야기를 적어 주세요."} value={body} onChange={e => setBody(e.target.value)} />
       </label>
+      {promoting && <label className="post-field">
+        <span>체험 · 시연 링크 <small>선택</small></span>
+        <input disabled={saving} aria-label="체험 · 시연 링크" type="url" maxLength={1000}
+          autoCapitalize="none" spellCheck={false} placeholder="https://example.com"
+          value={link} onChange={e => setLink(e.target.value)} />
+      </label>}
+      {issue && <small role="alert">{issue}</small>}
+      {promoting && canPost && <PromoShare key={postTitle + "\n" + postBody} title={postTitle} body={postBody} />}
       <p>{alias !== undefined && <BoardCat index={alias} />}<span>공개 별명 · {authorName}<br />개인정보는 적지 말아 주세요.</span></p>
     </section> : view !== null && (post ? <>
       <div className="board-scroll thread" ref={thread}>
         <Author item={post} /><h2>{post.title}</h2>
-        {post.category === "홍보" ? <ProjectBody text={post.body} /> : <p>{post.body}</p>}
+        {post.category === "홍보" ? <>
+          <ProjectBody text={post.body} />
+          <PromoShare title={post.title} body={post.body} />
+        </> : <p>{post.body}</p>}
         <h3>댓글 {post.comments.length}</h3>
         {post.comments.map(reply => <article key={reply.id}>
           <Author item={reply} /><p>{reply.body}</p>
