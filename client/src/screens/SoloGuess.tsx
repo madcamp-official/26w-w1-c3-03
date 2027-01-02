@@ -11,7 +11,7 @@ import { Countdown } from "./Countdown";
 import { useSecondsLeft } from "./useSecondsLeft";
 import type { RankProps } from "./RankingScreen";
 import { SoloResult } from "./SoloResult";
-import { formatTime, saveRecord, useRankingAtEnd } from "./soloRecords";
+import { formatTime, reportPlay, saveRecord, useRankingAtEnd } from "./soloRecords";
 import { drawDigits, judgeDigits } from "./waitingGames";
 
 // 단어 목록은 화면에 넣지 않으므로 판마다 서버에서 하나씩 받는다.
@@ -43,6 +43,9 @@ export function SoloGuess({ kind, rank }: { kind: GuessKind; rank?: RankProps })
     requestWord().then(answer => { if (active) setRound(startRound(answer)); }, () => { if (active) fail(true); });
     return () => { active = false; };
   }, [round, failed]);
+
+  // 대기 화면에서 하는 판은 통계에 세지 않는다.
+  useEffect(() => { if (timed && round) reportPlay(kind); }, [round]);
 
   const countdown = useSecondsLeft(timed ? round?.startedAt : undefined);
   const locked = timed && (!round || countdown > 0);

@@ -79,6 +79,13 @@ export async function registerPastRecords() {
   } catch { /* 남은 기록은 다음에 열 때 다시 올린다. */ }
 }
 
+// 판이 시작될 때마다 서버에 알려 관리자 통계에 센다. 결과를 기다리지 않고, 실패해도 게임에 영향을 주지 않는다.
+export function reportPlay(game: SoloKind) {
+  fetch("/api/auth/plays", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ game }), keepalive: true,
+  }).catch(() => {});
+}
+
 // 게임이 끝나면 바로 랭킹을 연다. 늦게 열면 그사이 나간 회원의 점수가 올라가지 않는다. 돌아온 뒤에는 다시 열지 않는다.
 export function useRankingAtEnd(over: boolean, open: () => void) {
   useEffect(() => { if (over) open(); }, [over]);
