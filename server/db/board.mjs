@@ -31,7 +31,7 @@ export function boardRepository(db) {
         db.exec("COMMIT");return result;
       }catch(error){if(db.isTransaction)db.exec("ROLLBACK");throw error;}
     },
-    list:(category,before)=>withReactions(db.prepare(`SELECT p.*,(SELECT count(*) FROM board_entries c WHERE c.parent=p.id) AS replies
+    list:(category,before)=>withReactions(db.prepare(`SELECT p.*,EXISTS(SELECT 1 FROM board_photos WHERE id=p.id) AS hasPhoto,(SELECT count(*) FROM board_entries c WHERE c.parent=p.id) AS replies
       FROM board_entries p WHERE parent IS NULL AND id<? AND (? IS NULL OR category=?) ORDER BY id DESC LIMIT 21`).all(before,category,category)),
     change({id,commentId,owner,action,title,body,category,photo}) {
       db.exec("BEGIN IMMEDIATE");

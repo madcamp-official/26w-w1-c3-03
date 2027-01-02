@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useEffectEvent, useRef, useState } from "react";
 import { socket } from "../socket";
 import { CatProvider, ReceiverArt, CatArt } from "../Cats";
 import { useScreenBack } from "../useScreenBack";
@@ -13,8 +13,8 @@ const writingCategories = categories.filter(c => c !== "전체");
 const authorName = "몰입냥이";
 // 목록에서는 개수만 오고, 글을 열면 내가 단 이모지인지(mine)도 함께 온다.
 type Reaction = { emoji: string; count: number; mine?: number };
-type Entry = { replyTo?: number; id: number; cat: number; mine: number; writer?: number; created: number; body: string; reactions: Reaction[] };
-type Post = Entry & { photo?: string; category: string; title: string; replies: number; comments: Entry[] };
+type Entry = { replyTo?: number; id: number; cat: number; mine: number; writer?: number; anonymousNo?: number; created: number; body: string; reactions: Reaction[] };
+type Post = Entry & { photo?: string; hasPhoto?: boolean; category: string; title: string; replies: number; comments: Entry[] };
 type Feed = { cat: number; posts: Post[]; more: boolean };
 const endpoint = "/api/auth/board";
 
@@ -44,7 +44,11 @@ export function BoardCat({ index }: { index: number }) {
 
 function Author({ item }: { item: Entry }) {
   return <span className="post-author"><BoardCat index={item.cat} />
-    <span>{authorName}{item.mine ? " (나)" : ""}{!!item.writer && <em>글쓴이</em>} <time>{age(item.created)}</time></span>
+    <span className="author-label">
+      <span>{item.writer ? <b className="writer-badge">글쓴이</b> : item.anonymousNo ? "익명 " + item.anonymousNo : authorName}
+        {!!item.mine && " (나)"}</span>
+      <time dateTime={new Date(item.created).toISOString()}>{age(item.created)}</time>
+    </span>
   </span>;
 }
 
@@ -68,15 +72,41 @@ function ReactionSummary({ reactions }: { reactions: Reaction[] }) {
 function Reactions({ item, react }: { item: Entry; react: (item: Entry, emoji: string, on: boolean) => void }) {
   const [open, setOpen] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
+  const [above, setAbove] = useState(false);
+  const picker = useRef<HTMLDivElement>(null);
+  // Reserve room in the thread, including when the keyboard reduces its height.
+  useLayoutEffect(() => {
+    const row = bar.current, menu = picker.current;
+    const thread = row?.closest(".thread");
+    if (!open || !row || !menu || !thread) return;
+    function fit() {
+      if (!row || !menu || !thread) return;
+      const bounds = thread.getBoundingClientRect();
+      const buttons = row.querySelector(".reaction-buttons")!.getBoundingClientRect();
+      const below = bounds.bottom - buttons.bottom;
+      setAbove(below < menu.offsetHeight + 8 && buttons.top - bounds.top > below);
+    }
+    const observer = new ResizeObserver(() => {
+      fit();
+      row.scrollIntoView({ block: "nearest" });
+    });
+    observer.observe(thread);
+    observer.observe(menu);
+    fit();
+    return () => observer.disconnect();
+  }, [open]);
   const mine = item.reactions.filter(r => r.mine).map(r => r.emoji);
   const full = mine.length >= boardReactionLimit;
+  useLayoutEffect(() => {
+    if (open) bar.current?.scrollIntoView({block:"nearest"});
+  }, [open, above, full]);
   useEffect(() => {
     if (!open) return;
-    function outside(event: PointerEvent) {
-      if (!bar.current?.contains(event.target as Node)) setOpen(false);
+    function outside(event: MouseEvent) {
+      if (bar.current && !event.composedPath().includes(bar.current)) setOpen(false);
     }
-    document.addEventListener("pointerdown", outside);
-    return () => document.removeEventListener("pointerdown", outside);
+    document.addEventListener("click", outside);
+    return () => document.removeEventListener("click", outside);
   }, [open]);
   function button([key, symbol, label]: string[], count?: number) {
     const on = mine.includes(key);
@@ -86,13 +116,15 @@ function Reactions({ item, react }: { item: Entry; react: (item: Entry, emoji: s
     </button>;
   }
   return <div className="reactions" ref={bar} onKeyDown={e => { if (e.key === "Escape") setOpen(false); }}>
+    <div className="reaction-buttons">
     {boardReactions.map(choice => {
       const count = item.reactions.find(r => r.emoji === choice[0])?.count;
       return count ? button(choice, count) : null;
     })}
     <button type="button" className="reaction-add" aria-label="이모지 달기" aria-expanded={open}
-      onClick={() => setOpen(v => !v)}>＋ 반응</button>
-    {open && <div className="board-emoji-picker" role="group" aria-label="이모지 고르기">
+      onClick={() => setOpen(v => !v)}><span aria-hidden="true">☺</span>＋</button>
+    </div>
+    {open && <div ref={picker} data-above={above} className="board-emoji-picker" role="group" aria-label="이모지 고르기">
       {boardReactions.map(choice => button(choice))}
       {full && <small>{boardReactionLimit}개까지 달 수 있어요</small>}
     </div>}
@@ -107,8 +139,9 @@ function projectUrl(value: string) {
   } catch { return; }
 }
 
-function BoardIcon({ name }: { name: "edit" | "delete" | "photo" }) {
+function BoardIcon({ name }: { name: "edit" | "delete" | "photo" | "comment" }) {
   const paths = {
+    comment: "M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-8l-5 3v-3H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z",
     edit: "M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4",
     delete: "M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7m4-7v7",
     photo: "M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2 M3 17l6-6 5 5 3-3 4 4 M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
@@ -140,14 +173,24 @@ async function preparePhoto(file: File) {
   } finally { URL.revokeObjectURL(image.src); }
 }
 
-function ProjectBody({ text }: { text: string }) {
+function splitProject(body: string) {
+  const suffix = body.match(/\n\n(https?:\/\/\S+)$/);
+  if (!suffix) return { text: body };
+  const url = projectUrl(suffix[1]);
+  return url?.href === suffix[1] ? { text: body.slice(0, suffix.index), url } : { text: body };
+}
+
+function ProjectBody({ body }: { body: string }) {
+  const { text, url: demo } = splitProject(body);
   return <p>{text.split(/(https?:\/\/[^\s<>"']+)/gi).map((part, index) => {
     if (index % 2 === 0) return part;
     const href = part.replace(/[.,!?;:。，]+$/u, "");
     const url = projectUrl(href);
     if (!url) return part;
     return <span key={index}><a href={url.href} target="_blank" rel="noopener noreferrer ugc">{href}</a>{part.slice(href.length)}</span>;
-  })}</p>;
+  })}{demo && <a className="project-demo" href={demo.href} target="_blank" rel="noopener noreferrer ugc">
+    프로젝트 체험하기 ↗ <small>{demo.hostname}</small>
+  </a>}</p>;
 }
 
 function groupComments(comments: Entry[]) {
@@ -214,6 +257,14 @@ export function BoardScreen({ home }: { home: () => void }) {
   const thread = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const bottom = useRef(false);
+  const viewer = useRef<HTMLDialogElement>(null);
+  const cancelReply = useRef<HTMLDialogElement>(null);
+  const [zoomed, setZoomed] = useState(false);
+  const pan = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const box = pan.current;
+    if (box && zoomed) box.scrollTo((box.scrollWidth - box.clientWidth) / 2, (box.scrollHeight - box.clientHeight) / 2);
+  }, [zoomed]);
   const writing = view === "write";
   const editingPost = writing && !!post;
   const promoting = draftCategory === "홍보";
@@ -222,7 +273,8 @@ export function BoardScreen({ home }: { home: () => void }) {
   const postBody = body.trim() + (url ? "\n\n" + url.href : "");
   const issue = promoting && link.trim() && !url ? "체험 링크를 확인해 주세요. 예시 https://example.com"
     : postBody.length > 1000 ? "링크를 포함한 내용을 1,000자 이내로 줄여 주세요." : "";
-  const canPost = !processing && !!postTitle && !!body.trim() && !issue;
+  const missing = !postTitle ? (promoting ? "프로젝트 이름" : "제목") : !body.trim() ? (promoting ? "TMI" : "내용") : "";
+  const canPost = !processing && !missing && !issue;
   const drafts = useRef(new Map<number, string>());
   function updateComment(text: string) {
     if (typeof view !== "number") return;
@@ -250,11 +302,10 @@ export function BoardScreen({ home }: { home: () => void }) {
   }
   function editPost(item: Post) {
     const promo = item.category === "홍보";
-    const suffix = promo && item.body.match(/\n\n(https?:\/\/\S+)$/);
-    const hasLink = suffix && projectUrl(suffix[1])?.href === suffix[1];
+    const project = promo ? splitProject(item.body) : undefined;
     setPhoto(item.photo); setTitle(item.title);
-    setLink(hasLink ? suffix[1] : "");
-    setBody(hasLink ? item.body.slice(0, suffix.index) : item.body);
+    setLink(project?.url?.href ?? "");
+    setBody(project?.text ?? item.body);
     setDraftCategory(item.category);
     setError(""); change("write");
   }
@@ -272,8 +323,15 @@ export function BoardScreen({ home }: { home: () => void }) {
   }
   function back() {
     if (saving || processing) return;
+    if (viewer.current?.open) return viewer.current.close();
+    if (cancelReply.current?.open) return cancelReply.current.close();
     if (deleting) { confirmDelete.current?.close(); return; }
-    if (editingReply) { editReply(undefined); setError(""); return; }
+    if (editingReply) {
+      if (editingReply.text !== (editingReply.composing ? "" : post?.comments.find(c => c.id === editingReply.id)?.body)) {
+        cancelReply.current?.showModal();
+      } else { editReply(undefined); setError(""); }
+      return;
+    }
     if (writing && post) {
       if ((photo !== post.photo || postTitle !== post.title || postBody !== post.body || draftCategory !== post.category) &&
         !window.confirm("수정한 내용을 저장하지 않고 돌아갈까요?")) return;
@@ -429,7 +487,7 @@ export function BoardScreen({ home }: { home: () => void }) {
     try {
       if (writing && post) {
         await request("?id=" + post.id, { action: "edit", photo: photo ?? null, title: postTitle, body: postBody, category: draftCategory });
-        const updated = { ...post, photo, title: postTitle, body: postBody, category: draftCategory };
+        const updated = { ...post, photo, hasPhoto: !!photo, title: postTitle, body: postBody, category: draftCategory };
         if (category !== "전체" && category !== draftCategory) filter(draftCategory);
         setPost(updated);
         setPosts(items => items.map(item => item.id === post.id ? { ...updated, photo: undefined, replies: post.comments.length } : item)
@@ -540,7 +598,11 @@ export function BoardScreen({ home }: { home: () => void }) {
         </div>}
         {posts.map(p => <button key={p.id} aria-current={p.id === post?.id} className="post-row" onClick={() => openPost(p.id)}>
           <span className="board-tag" data-kind={p.category}>{p.category}</span><Author item={p} />
-          <b>{p.title}</b><span>{p.body}</span><strong><ReactionSummary reactions={p.reactions} />댓글 {p.replies}</strong>
+          <b>{p.hasPhoto && <span className="photo-mark" aria-label="사진 첨부"><BoardIcon name="photo" /></span>}{p.title}</b>
+          <span>{p.category === "홍보" ? splitProject(p.body).text : p.body}</span>
+          <strong><ReactionSummary reactions={p.reactions} /><span className="reply-count" aria-label={"댓글 " + p.replies}>
+            <BoardIcon name="comment" />{p.replies}
+          </span></strong>
         </button>)}
         {loading ? <p role="status">불러오는 중…</p> : !feedError && (more ?
           <button className="board-more" onClick={() => setBefore(posts.at(-1)?.id)}>더 보기</button> :
@@ -562,15 +624,16 @@ export function BoardScreen({ home }: { home: () => void }) {
     {writing ? <><section className="board-editor board-scroll">
       <h2>분류</h2>
       <Filters writing value={draftCategory} select={setDraftCategory} />
+      <small className="board-required" role="status">{missing ? missing + (missing === "TMI" ? "를" : "을") + " 입력해 주세요." : processing ? "사진을 준비하고 있어요." : ""}</small>
       <label className="post-field">
-        <span>{promoting ? "프로젝트 이름" : "제목"} <small>{postTitle.length} / 60</small></span>
-        <textarea rows={1} disabled={saving} aria-label={promoting ? "프로젝트 이름" : "제목"} maxLength={60} placeholder={promoting ? "예) 캠퍼스 산책 지도" : "제목을 적어 주세요"}
+        <span>{promoting ? "프로젝트 이름" : "제목"} · 필수 <small>{postTitle.length} / 60</small></span>
+        <textarea required rows={1} disabled={saving} aria-label={promoting ? "프로젝트 이름" : "제목"} maxLength={60} placeholder={promoting ? "예) 캠퍼스 산책 지도" : "제목을 적어 주세요"}
           value={title} onChange={e => setTitle(e.target.value.replace(/[\r\n]+/g, " "))} />
       </label>
       <label className="post-field post-content">
-        <span>{promoting ? "TMI" : "내용"} <small>{postBody.length} / 1000</small></span>
-        <textarea disabled={saving} aria-label={promoting ? "TMI" : "내용"} maxLength={1000} placeholder={promoting
-          ? "만들면서 생긴 에피소드나 숨은 기능을 알려 주세요.\n예) 지도 속 고양이를 세 번 누르면 비밀 산책로가 열려요!"
+        <span>{promoting ? "TMI" : "내용"} · 필수 <small>{postBody.length} / 1000</small></span>
+        <textarea required disabled={saving} aria-label={promoting ? "TMI" : "내용"} maxLength={1000} placeholder={promoting
+          ? "예) 고양이를 세 번 누르면 비밀 지도가 열려요!"
           : "몰캠 친구들에게 하고 싶은 이야기를 적어 주세요."} value={body} onChange={e => setBody(e.target.value)} />
       </label>
       {promoting && <label className="post-field">
@@ -605,8 +668,22 @@ export function BoardScreen({ home }: { home: () => void }) {
           <button className="board-tag" data-kind={post.category} disabled={locked} onClick={() => filter(post.category)}>{post.category}</button>
           <h2>{post.title}</h2>
         </div>
-        {post.category === "홍보" ? <ProjectBody text={post.body} /> : <p>{post.body}</p>}
-        {post.photo && <img className="board-photo" src={post.photo} alt={post.title + " 첨부 사진"} />}
+        {post.category === "홍보" ? <ProjectBody body={post.body} /> : <p>{post.body}</p>}
+        {post.photo && <>
+          <button className="photo-open" aria-label="첨부 사진 확대" onClick={() => viewer.current?.showModal()}>
+            <img className="board-photo" src={post.photo} alt={post.title + " 첨부 사진"} />
+            <span>확대 ↗</span>
+          </button>
+          <dialog ref={viewer} className="photo-viewer" aria-label="첨부 사진" onClose={() => setZoomed(false)}>
+            <div className="photo-controls">
+              <button onClick={() => setZoomed(v => !v)}>{zoomed ? "화면에 맞추기" : "2배 확대"}</button>
+              <button autoFocus onClick={() => viewer.current?.close()}>닫기 ✕</button>
+            </div>
+            <div className="photo-pan" ref={pan} tabIndex={0} data-zoomed={zoomed}>
+              <img src={post.photo} alt={post.title + " 첨부 사진"} />
+            </div>
+          </dialog>
+        </>}
         <Reactions key={post.id} item={post} react={react} />
         <h3>댓글 {post.comments.length}</h3>
         {groupComments(post.comments).map(({ id, original, replies }) => <div key={id} className="comment-group">
@@ -628,7 +705,7 @@ export function BoardScreen({ home }: { home: () => void }) {
             <textarea autoFocus rows={2} aria-label={editingReply.composing ? "답글" : "댓글 수정 내용"} placeholder={editingReply.composing ? "답글을 적어 주세요" : undefined} maxLength={200} readOnly={saving}
               value={editingReply.text} onChange={e => editReply({ ...editingReply, text: e.target.value })} />
             <div><small>{editingReply.text.length} / 200</small>
-              <button disabled={saving} onClick={() => { editReply(undefined); setError(""); }}>취소</button>
+              <button disabled={saving} onClick={back}>취소</button>
               <button className="board-action" disabled={saving || !editingReply.text.trim()}
                 onClick={() => editingReply.composing ? submitReply() : changeEntry("edit")}>{editingReply.composing ? "답글 등록" : "저장"}</button>
             </div>
@@ -654,6 +731,12 @@ export function BoardScreen({ home }: { home: () => void }) {
     </> : !error && <p role="status">불러오는 중…</p>)}
     </div>}
     </div>
+    <dialog className="board-confirm" ref={cancelReply} aria-labelledby="cancel-reply-title">
+      <h2 id="cancel-reply-title">{editingReply?.composing ? "답글 작성을 그만둘까요?" : "댓글 수정을 그만둘까요?"}</h2>
+      <p>작성한 내용은 저장되지 않아요.</p>
+      <div><button onClick={() => cancelReply.current?.close()}>{editingReply?.composing ? "계속 작성" : "계속 수정"}</button>
+        <button onClick={() => { cancelReply.current?.close(); editReply(undefined); setError(""); }}>{editingReply?.composing ? "작성 취소" : "수정 취소"}</button></div>
+    </dialog>
     <dialog className="board-confirm" ref={confirmDelete} aria-labelledby="delete-title" aria-describedby="delete-note"
       onCancel={e => { if (saving) e.preventDefault(); }} onClose={() => setDeleting(undefined)}>
       <BoardCat index={deleting?.cat ?? 2} />

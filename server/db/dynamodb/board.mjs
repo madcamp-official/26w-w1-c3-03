@@ -5,6 +5,13 @@ import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem,boardReactionSK,boa
 export function createBoard(db){
   const withReactions=item=>item&&{...item,reactions:boardCounts(item)};
   const removeAll=(pk,rows)=>retry(()=>db.transact(rows.map(row=>db.remove(pk,row.SK))));
+  async function feedRows(posts){
+    // Older records lack the flag. Fetch only the keys, never the image bytes.
+    const legacy=posts.filter(p=>p.hasPhoto===undefined);
+    const found=legacy.length ? await db.batchGet(legacy.map(p=>[boardPK(p.id),"PHOTO"]),"PK, SK") : [];
+    const photos=new Set(found.map(row=>row.PK));
+    return posts.sort((a,b)=>b.id-a.id).map(p=>withReactions({...p,hasPhoto:p.hasPhoto??photos.has(boardPK(p.id))}));
+  }
   async function clear(pk,prefix){
     for(;;){
       const page=await db.query(pk,prefix,100,false,true);
@@ -43,9 +50,9 @@ export function createBoard(db){
       if(posts.length!==feed.length || posts.some(p=>category&&p.category!==category)){
         const latest=await db.range(boardFeed(category),"ENTRY#"+boardId(0),"ENTRY#"+boardId(before-1),21,true);
         const refreshed=await db.batchGet(latest.map(x=>[boardPK(x.id),"META"]));
-        return refreshed.filter(p=>!category||p.category===category).sort((a,b)=>b.id-a.id).map(withReactions);
+        return feedRows(refreshed.filter(p=>!category||p.category===category));
       }
-      return posts.sort((a,b)=>b.id-a.id).map(withReactions);
+      return feedRows(posts);
     },
     async change({id,commentId,owner,action,title,body,category,photo}){
       const pk=boardPK(id),sk=commentId?"COMMENT#"+boardId(commentId):"META";
@@ -73,6 +80,11 @@ export function createBoard(db){
           values[":body"]=body;
           let update="SET #body=:body";
           if(!commentId){
+            if(photo!==undefined){
+              names["#hasPhoto"]="hasPhoto";
+              values[":photo"]=!!photo;
+              update+=", #hasPhoto=:photo";
+            }
             names["#title"]="title";
             Object.assign(values,{":title":title,":category":category});
             update+=", #title=:title, #category=:category";
@@ -142,6 +154,7 @@ export function createBoard(db){
           db.update(boardPK(entry.parent),"META","ADD replies :one",{":one":1},"attribute_exists(PK) AND entityType=:post"));
         ops.at(-1).Update.ExpressionAttributeValues[":post"]="BOARD_POST";
       }else{
+        record.hasPhoto=!!photo;
         if(photo)ops.push(db.put(boardPK(id),"PHOTO",{entityType:"BOARD_PHOTO",photo}));
         ops.push(db.put(boardPK(id),"META",record),...([null,entry.category].map(category=>
           db.put(boardFeed(category),"ENTRY#"+boardId(id),boardFeedItem(id)))));

@@ -42,11 +42,11 @@ export function createDynamoClient({ tableName = process.env.DYNAMODB_TABLE_NAME
     } while (cursor);
     return items;
   }
-  async function batchGet(keys) {
+  async function batchGet(keys, projection) {
     const items = [];
     const chunks = Array.from({length:Math.ceil(keys.length/100)},(_,i)=>keys.slice(i*100,(i+1)*100));
     await parallel(chunks,async chunk=>{
-      let request = {[tableName]:{Keys:chunk.map(([pk,sk])=>key(pk,sk)),ConsistentRead:true}};
+      let request = {[tableName]:{Keys:chunk.map(([pk,sk])=>key(pk,sk)),...(projection && {ProjectionExpression:projection}),ConsistentRead:true}};
       for(let attempt=0;;attempt++) {
         const response=await send(new BatchGetCommand({RequestItems:request}));
         items.push(...(response.Responses?.[tableName]??[]));

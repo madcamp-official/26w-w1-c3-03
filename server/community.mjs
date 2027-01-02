@@ -92,10 +92,18 @@ export async function community(db,req,res,body,send,fail,onBoardPost,username) 
     const post=await board.post(id);if(!post)return fail(404,"글을 찾을 수 없어요.");
     const [comments,reacted]=await Promise.all([board.comments(id),board.reacted(id,browser)]);
     const detail=entry=>({...publicEntry(entry,owner),reactions:publicReactions(entry.reactions,reacted[entry.id]??[])});
-    return send(200,{...detail(post),...(post.photo&&{photo:post.photo}),comments:comments.map(c=>({...detail(c),...(c.replyTo&&{replyTo:c.replyTo}),writer:Number(c.author===post.author)}))});
+    // Number commenters in this thread only. Keep private author keys on the server.
+    const numbers=new Map();
+    const replies=comments.map(c=>{
+      const entry={...detail(c),...(c.replyTo&&{replyTo:c.replyTo})};
+      if(c.author===post.author)return {...entry,writer:1};
+      if(!numbers.has(c.author))numbers.set(c.author,numbers.size+1);
+      return {...entry,writer:0,anonymousNo:numbers.get(c.author)};
+    });
+    return send(200,{...detail(post),...(post.photo&&{photo:post.photo}),comments:replies});
   }
   const before=Number(query.get("before")??Number.MAX_SAFE_INTEGER);
   if(!Number.isSafeInteger(before)||before<1)return fail(400,"목록 위치를 확인해 주세요.");
   const posts=await board.list(group||null,before);
-  return send(200,{cat,posts:posts.slice(0,20).map(p=>({...publicEntry(p,owner),replies:p.replies,reactions:publicReactions(p.reactions)})),more:posts.length>20});
+  return send(200,{cat,posts:posts.slice(0,20).map(p=>({...publicEntry(p,owner),hasPhoto:!!p.hasPhoto,replies:p.replies,reactions:publicReactions(p.reactions)})),more:posts.length>20});
 }

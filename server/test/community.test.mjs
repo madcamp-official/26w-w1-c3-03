@@ -182,6 +182,11 @@ test("board entries are shared, but author identities stay private", async t => 
   const list = await (await fetch(board + "?category=같이해요")).json();
   assert.equal(list.posts[0].mine, 0);
   assert.equal(list.posts[0].replies, 2);
+  const guest = (await fetch(board)).headers.get("set-cookie").split(";")[0];
+  await post(path, {body:"두 번째 사람"}, guest);
+  await post(path, {body:"또 왔어요"}, guest);
+  const thread = await (await fetch(board + path)).json();
+  assert.deepEqual(thread.comments.map(c => c.anonymousNo), [1, undefined, 2, 2]);
   assert.deepEqual((await (await fetch(board + "?category=잡담")).json()).posts, []);
   assert.deepEqual((await (await fetch(board + "?before=" + id)).json()).posts, []);
   await flushClients(app, reader);
@@ -266,6 +271,7 @@ test("사진은 글 상세에서만 조회되고 작성자만 변경하거나 �
   const path = "?id=" + id;
   assert.equal((await get(path)).photo, photo);
   assert.equal((await get("")).posts[0].photo, undefined);
+  assert.equal((await get("")).posts[0].hasPhoto, true);
   assert.equal((await send(path, {body:"댓글", photo})).status, 400);
   const edit = {...data, action:"edit", title:"변경"};
   assert.equal((await send(path, {...edit, photo:null}, "")).status, 403);
@@ -273,6 +279,7 @@ test("사진은 글 상세에서만 조회되고 작성자만 변경하거나 �
   assert.equal((await get(path)).photo, photo);
   assert.equal((await send(path, {...edit, photo:null})).status, 200);
   assert.equal((await get(path)).photo, undefined);
+  assert.equal((await get("")).posts[0].hasPhoto, false);
   assert.equal((await send(path, {...edit, photo})).status, 200);
   assert.equal((await get(path)).photo, photo);
   assert.equal((await send(path, {action:"delete"})).status, 200);
