@@ -191,6 +191,11 @@ CREATE TABLE IF NOT EXISTS board_reactions (
   emoji TEXT NOT NULL,
   PRIMARY KEY(entry,author,emoji)
 ) WITHOUT ROWID;
+-- Preserve replies after the original comment has been removed.
+CREATE TABLE IF NOT EXISTS board_reply_targets (
+  id INTEGER PRIMARY KEY REFERENCES board_entries(id) ON DELETE CASCADE,
+  reply_to INTEGER NOT NULL
+);
 CREATE TABLE IF NOT EXISTS board_photos (
   id INTEGER PRIMARY KEY REFERENCES board_entries(id) ON DELETE CASCADE,
   photo TEXT NOT NULL

@@ -131,6 +131,13 @@ export function createBoard(db){
       if(rate){ratePut.Put.ExpressionAttributeNames={"#v":"version"};ratePut.Put.ExpressionAttributeValues={":v":rate.version};}
       const ops=[db.update("BOARD#SYSTEM","SEQUENCE","SET #n=:next",{":next":id,":old":sequence.next},"#n=:old",{"#n":"next"}),ratePut];
       if(entry.parent){
+        if(entry.replyTo){
+          const pk=boardPK(entry.parent),sk="COMMENT#"+boardId(entry.replyTo);
+          const target=await db.get(pk,sk);
+          if(!target||target.replyTo)return {status:404};
+          ops.push({ConditionCheck:{TableName:db.tableName,Key:db.key(pk,sk),
+            ConditionExpression:"attribute_exists(PK) AND attribute_not_exists(replyTo)"}});
+        }
         ops.push(db.put(boardPK(entry.parent),"COMMENT#"+boardId(id),record),
           db.update(boardPK(entry.parent),"META","ADD replies :one",{":one":1},"attribute_exists(PK) AND entityType=:post"));
         ops.at(-1).Update.ExpressionAttributeValues[":post"]="BOARD_POST";

@@ -6,11 +6,14 @@ import { go } from "../motion";
 import { cats, boardReactions, boardReactionLimit } from "../../../server/catalog.json";
 import "./board.css";
 
-const categories = ["전체", "같이해요", "질문", "잡담", "홍보"];
+const defaultCategory = "홍보";
+const categoryCats: Record<string, number> = { 홍보: 4, 전체: 1, 같이해요: 0, 질문: 2, 잡담: 3 };
+const categories = Object.keys(categoryCats);
+const writingCategories = categories.filter(c => c !== "전체");
 const authorName = "몰입냥이";
 // 목록에서는 개수만 오고, 글을 열면 내가 단 이모지인지(mine)도 함께 온다.
 type Reaction = { emoji: string; count: number; mine?: number };
-type Entry = { id: number; cat: number; mine: number; writer?: number; created: number; body: string; reactions: Reaction[] };
+type Entry = { replyTo?: number; id: number; cat: number; mine: number; writer?: number; created: number; body: string; reactions: Reaction[] };
 type Post = Entry & { photo?: string; category: string; title: string; replies: number; comments: Entry[] };
 type Feed = { cat: number; posts: Post[]; more: boolean };
 const endpoint = "/api/auth/board";
@@ -147,8 +150,20 @@ function ProjectBody({ text }: { text: string }) {
   })}</p>;
 }
 
+function groupComments(comments: Entry[]) {
+  const groups = new Map<number, { original?: Entry; replies: Entry[] }>();
+  for (const item of comments) {
+    const id = item.replyTo ?? item.id;
+    if (!groups.has(id)) groups.set(id, { replies: [] });
+    const group = groups.get(id)!;
+    if (item.replyTo) group.replies.push(item);
+    else group.original = item;
+  }
+  return Array.from(groups, ([id, group]) => ({ id, ...group }));
+}
+
 function Filters({ value, select, writing = false }: { value: string; select: (s: string) => void; writing?: boolean }) {
-  return <nav aria-label="게시글 분류">{categories.slice(writing ? 1 : 0).map(c =>
+  return <nav aria-label="게시글 분류">{(writing ? writingCategories : categories).map(c =>
     <button type="button" key={c} data-kind={c} aria-pressed={value === c} onClick={() => select(c)}>{c}</button>)}</nav>;
 }
 
@@ -162,17 +177,18 @@ const prompts: Record<string, string> = {
 
 export function BoardScreen({ home }: { home: () => void }) {
   const [alias, setAlias] = useState<number>();
-  const [category, select] = useState("전체");
+  const [category, select] = useState(defaultCategory);
   const [view, change] = useState<number | "write" | null>(null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [more, setMore] = useState(false);
   const [post, setPost] = useState<Post>();
-  const [editingReply, editReply] = useState<{ id: number; text: string }>();
+  const [editingReply, editReply] = useState<{ id: number; text: string; composing?: boolean }>();
+  const newReply = useRef<number | undefined>(undefined);
   const [deleting, setDeleting] = useState<Entry>();
   const confirmDelete = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [draftCategory, setDraftCategory] = useState("잡담");
+  const [draftCategory, setDraftCategory] = useState(defaultCategory);
   const [photo, setPhoto] = useState<string>();
   const photoInput = useRef<HTMLInputElement>(null);
   const [processing, setProcessing] = useState(false);
@@ -236,7 +252,7 @@ export function BoardScreen({ home }: { home: () => void }) {
   }
   function writePost(group = category) {
     go("forward", () => {
-      setDraftCategory(group === "전체" ? "잡담" : group);
+      setDraftCategory(group === "전체" ? defaultCategory : group);
       setError(""); change("write");
     });
   }
@@ -363,6 +379,13 @@ export function BoardScreen({ home }: { home: () => void }) {
     };
   }, [view, category, revision, before, writing]);
   useEffect(() => {
+    if (post && newReply.current) {
+      const row = thread.current?.querySelector('[data-comment="' + newReply.current + '"]');
+      if (row) {
+        row.scrollIntoView({ block: "nearest" });
+        newReply.current = undefined;
+      }
+    }
     if (post && bottom.current && thread.current) {
       thread.current.scrollTop = thread.current.scrollHeight;
       bottom.current = false;
@@ -402,6 +425,19 @@ export function BoardScreen({ home }: { home: () => void }) {
       setError(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : "등록하지 못했어요. 다시 시도해 주세요.");
     } finally { setSaving(false); }
   }
+  async function submitReply() {
+    if (!post || saving || !editingReply?.composing || !editingReply.text.trim()) return;
+    setSaving(true); setError("");
+    try {
+      const result = await request("?id=" + post.id, { replyTo: editingReply.id, body: editingReply.text.trim() });
+      newReply.current = result.replyId;
+      editReply(undefined);
+      setPosts(items => items.map(item => item.id === post.id ? { ...item, replies: item.replies + 1 } : item));
+      reload(v => v + 1);
+    } catch (e) {
+      setError(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : "답글을 등록하지 못했어요. 다시 시도해 주세요.");
+    } finally { setSaving(false); }
+  }
   async function changeEntry(action: "edit" | "delete") {
     if (!post || saving) return;
     const target = action === "delete" ? deleting : editingReply;
@@ -433,7 +469,7 @@ export function BoardScreen({ home }: { home: () => void }) {
   }
   function byline(item: Entry) {
     const isPost = item.id === post?.id;
-    const kind = isPost ? "게시글" : "댓글";
+    const kind = isPost ? "게시글" : item.replyTo ? "답글" : "댓글";
     return <div className="board-byline">
       <Author item={item} />
       {!!item.mine && !editingReply && <div className="board-tools">
@@ -482,7 +518,7 @@ export function BoardScreen({ home }: { home: () => void }) {
         {loading ? <p role="status">불러오는 중…</p> : !error && (more ?
           <button className="board-more" onClick={() => setBefore(posts.at(-1)?.id)}>더 보기</button> :
           posts.length < (category === "홍보" ? 1 : 3) && <div className={"board-empty feed-invite" + (posts.length ? " compact" : "")}>
-            <BoardCat index={[1, 0, 2, 3, 4][categories.indexOf(category)]} />
+            <BoardCat index={categoryCats[category]} />
             {!posts.length && <h2>{category === "홍보" ? "프로젝트를 소개해요" : "아직 글이 없어요"}</h2>}
             <p>{posts.length && category === "전체" ? "몰캠 친구들에게 어떤 이야기를 들려줄까요?" : prompts[category]}</p>
             <button className="board-action" onClick={() => writePost()}>{category === "홍보" ? "프로젝트 홍보하기" : posts.length ? "새 글 쓰기" : "첫 글 쓰기"}</button>
@@ -532,18 +568,32 @@ export function BoardScreen({ home }: { home: () => void }) {
         {post.photo && <img className="board-photo" src={post.photo} alt={post.title + " 첨부 사진"} />}
         <Reactions key={post.id} item={post} react={react} />
         <h3>댓글 {post.comments.length}</h3>
-        {post.comments.map(reply => <article key={reply.id}>
+        {groupComments(post.comments).map(({ id, original, replies }) => <div key={id} className="comment-group">
+          {!original && <div className="removed-comment">삭제된 댓글입니다.</div>}
+          {(original ? [original, ...replies] : replies).map(reply => <article key={reply.id}
+            data-comment={reply.id} className={reply.replyTo ? "nested-reply" : undefined}>
           {byline(reply)}
-          {editingReply?.id === reply.id ? <div className="board-reply-edit">
-            <textarea autoFocus rows={2} aria-label="댓글 수정 내용" maxLength={200} readOnly={saving}
-              value={editingReply.text} onChange={e => editReply({ id: reply.id, text: e.target.value })} />
+          {(editingReply?.id !== reply.id || editingReply.composing) && <>
+            <p>{reply.body}</p>
+            <div className="comment-actions">
+              <Reactions item={reply} react={react} />
+              {!reply.replyTo && !editingReply && <button type="button" className="reply-start" disabled={saving}
+                onClick={() => { setError(""); editReply({ id: reply.id, text: "", composing: true }); }}>
+                <span aria-hidden="true">↳</span> 답글
+              </button>}
+            </div>
+          </>}
+          {editingReply?.id === reply.id && <div className="board-reply-edit">
+            <textarea autoFocus rows={2} aria-label={editingReply.composing ? "답글" : "댓글 수정 내용"} placeholder={editingReply.composing ? "답글을 적어 주세요" : undefined} maxLength={200} readOnly={saving}
+              value={editingReply.text} onChange={e => editReply({ ...editingReply, text: e.target.value })} />
             <div><small>{editingReply.text.length} / 200</small>
               <button disabled={saving} onClick={() => { editReply(undefined); setError(""); }}>취소</button>
               <button className="board-action" disabled={saving || !editingReply.text.trim()}
-                onClick={() => changeEntry("edit")}>저장</button>
+                onClick={() => editingReply.composing ? submitReply() : changeEntry("edit")}>{editingReply.composing ? "답글 등록" : "저장"}</button>
             </div>
-          </div> : <><p>{reply.body}</p><Reactions item={reply} react={react} /></>}
-        </article>)}
+          </div>}
+          </article>)}
+        </div>)}
         {!post.comments.length && <div className="board-empty"><BoardCat index={1} />첫 댓글을 남겨 보세요!</div>}
       </div>
       {!editingReply && <form onSubmit={e => { e.preventDefault(); void submit(); }}>
@@ -563,11 +613,11 @@ export function BoardScreen({ home }: { home: () => void }) {
     </> : !error && <p role="status">불러오는 중…</p>)}
     <dialog className="board-confirm" ref={confirmDelete} aria-labelledby="delete-title" aria-describedby="delete-note"
       onCancel={e => { if (saving) e.preventDefault(); }} onClose={() => setDeleting(undefined)}>
-      <h2 id="delete-title">{deleting?.id === post?.id ? "게시글을 삭제할까요?" : "댓글을 삭제할까요?"}</h2>
+      <h2 id="delete-title">{deleting?.id === post?.id ? "게시글을 삭제할까요?" : deleting?.replyTo ? "답글을 삭제할까요?" : "댓글을 삭제할까요?"}</h2>
       <blockquote>{deleting?.id === post?.id ? post?.title : deleting?.body}</blockquote>
       <p id="delete-note">{post && deleting?.id === post.id && post.comments.length > 0 && <>
         댓글 {post.comments.length}개도 함께 삭제돼요.<br />
-      </>}삭제한 내용은 복구할 수 없어요.</p>
+      </>}{deleting && post?.comments.some(c => c.replyTo === deleting.id) && <>이 댓글에 달린 답글은 남아요.<br /></>}삭제한 내용은 복구할 수 없어요.</p>
       <div><button disabled={saving} onClick={() => confirmDelete.current?.close()}>취소</button>
         <button disabled={saving} onClick={() => changeEntry("delete")}>{saving ? "삭제 중…" : "삭제하기"}</button></div>
     </dialog>

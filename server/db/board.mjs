@@ -9,7 +9,7 @@ export function boardRepository(db) {
   }
   return {
     post:id=>withReactions(db.prepare("SELECT b.*,p.photo FROM board_entries b LEFT JOIN board_photos p ON p.id=b.id WHERE b.id=? AND b.parent IS NULL").all(id))[0],
-    comments:id=>withReactions(db.prepare("SELECT * FROM board_entries WHERE parent=? ORDER BY id").all(id)),
+    comments:id=>withReactions(db.prepare("SELECT c.*,r.reply_to AS replyTo FROM board_entries c LEFT JOIN board_reply_targets r ON c.id=r.id WHERE c.parent=? ORDER BY c.id").all(id)),
     // 한 사람이 글과 그 댓글에 단 이모지. { 항목 ID: [이모지] }
     reacted(post,author) {
       const mine={};
@@ -68,11 +68,16 @@ export function boardRepository(db) {
         if(entry.parent&&!db.prepare("SELECT 1 FROM board_entries WHERE id=? AND parent IS NULL").get(entry.parent)){
           db.exec("ROLLBACK");return {status:404};
         }
+        if(entry.replyTo&&!db.prepare(`SELECT 1 FROM board_entries c WHERE c.id=? AND c.parent=?
+          AND NOT EXISTS (SELECT 1 FROM board_reply_targets WHERE id=c.id)`).get(entry.replyTo,entry.parent)){
+          db.exec("ROLLBACK");return {status:404};
+        }
         // Older databases use INTEGER PRIMARY KEY, which can reuse the last deleted ID.
         const result=db.prepare(`INSERT INTO board_entries(id,parent,category,title,body,author,cat,created)
           VALUES(max(?,coalesce((SELECT max(id)+1 FROM board_entries),1),
             coalesce((SELECT max(id)+1 FROM board_recent),1)),?,?,?,?,?,?,?)`)
           .run(entry.created,entry.parent,entry.category,entry.title,entry.body,entry.author,entry.cat,entry.created);
+        if(entry.replyTo)db.prepare("INSERT INTO board_reply_targets(id,reply_to) VALUES(?,?)").run(result.lastInsertRowid,entry.replyTo);
         if(entry.photo)db.prepare("INSERT INTO board_photos(id,photo) VALUES(?,?)").run(result.lastInsertRowid,entry.photo);
         db.exec("COMMIT");return {id:Number(result.lastInsertRowid)};
       }catch(error){if(db.isTransaction)db.exec("ROLLBACK");throw error;}

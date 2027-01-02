@@ -278,3 +278,41 @@ test("사진은 글 상세에서만 조회되고 작성자만 변경하거나 �
   assert.equal((await send(path, {action:"delete"})).status, 200);
   assert.equal(app.store.database.prepare("SELECT count(*) AS n FROM board_photos").get().n, 0);
 });
+
+test("같은 글의 원댓글에만 답글을 달고 원댓글 삭제 후에도 답글 소유권과 개수를 유지한다", async t => {
+  const app = await startServer(t);
+  const board = app.url + "/api/auth/board";
+  const session = async () => (await fetch(board)).headers.get("set-cookie").split(";")[0];
+  const a = await session(), b = await session();
+  const send = (path, data, cookie = a) => fetch(board + path, {
+    method:"POST", headers:{cookie,"Content-Type":"application/json"}, body:JSON.stringify(data),
+  });
+  const get = async path => (await fetch(board + path, {headers:{cookie:b}})).json();
+  const data = {category:"홍보",title:"프로젝트",body:"테스트"};
+  const create = async () => "?id=" + (await (await send("",data)).json()).id;
+  const path = await create(), other = await create();
+  await send(path,{body:"원댓글"});
+  const replyTo = (await get(path)).comments[0].id;
+  const reply = {body:"답글",replyTo};
+  assert.equal((await send(other,reply,b)).status,404);
+  assert.equal((await send("",{...data,replyTo})).status,400);
+  assert.equal((await send(path,{...reply,replyTo:0})).status,400);
+  const {replyId} = await (await send(path,reply,b)).json();
+  const child = (await get(path)).comments[1];
+  assert.equal(child.id,replyId);
+  assert.equal(child.replyTo,replyTo);
+  assert.equal(child.mine,1);
+  assert.equal((await send(path,{body:"중첩",replyTo:replyId})).status,404);
+  const edit = {action:"edit",commentId:replyId,body:"수정"};
+  assert.equal((await send(path,edit)).status,403);
+  assert.equal((await send(path,{action:"delete",commentId:replyTo})).status,200);
+  assert.equal((await send(path,reply,b)).status,404);
+  assert.equal((await send(path,edit,b)).status,200);
+  const remaining = (await get(path)).comments;
+  assert.equal(remaining.length,1);
+  assert.equal(remaining[0].body,"수정");
+  assert.equal(remaining[0].replyTo,replyTo);
+  assert.equal((await get("")).posts[1].replies,1);
+  assert.equal((await send(path,{action:"delete",commentId:replyId},b)).status,200);
+  assert.equal(app.store.database.prepare("SELECT count(*) AS n FROM board_reply_targets").get().n,0);
+});

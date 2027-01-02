@@ -63,6 +63,9 @@ export async function community(db,req,res,body,send,fail,onBoardPost,username) 
   const comment=changing ? commentId!==null : !!id;
   if(!comment&&action!=="delete"&&(writing||group)&&!boardGroups.includes(group))return fail(400,"분류를 선택해 주세요.");
   if(writing){
+    const replyTo=body?.replyTo;
+    if(replyTo!==undefined&&(!id||changing||!Number.isSafeInteger(replyTo)||replyTo<1))
+      return fail(400,"답글을 달 댓글을 확인해 주세요.");
     const photo=body?.photo;
     if(photo!==undefined&&(comment||action==="delete"||(photo!==null&&!validPhoto(photo))))
       return fail(400,"사진을 첨부할 수 없어요. 다른 사진을 선택해 주세요.");
@@ -78,17 +81,18 @@ export async function community(db,req,res,body,send,fail,onBoardPost,username) 
       onBoardPost?.({id,action,commentId,category:comment||action==="delete"?result.category:group,previous:result.category});
       return send(200,{id});
     }
-    const result=await board.create({photo,parent:id||null,category:id?null:group,title:id?null:title,body:text,author:owner,cat,created:Date.now()});
+    const result=await board.create({photo,...(replyTo&&{replyTo}),parent:id||null,category:id?null:group,title:id?null:title,body:text,author:owner,cat,created:Date.now()});
+    if(result.status===404&&replyTo)return fail(404,"답글을 달 수 없는 댓글이에요. 글을 다시 열어 주세요.");
     if(result.status===429)return fail(429,"잠시 후 다시 등록해 주세요.");
     if(result.status===404)return fail(404,"글을 찾을 수 없어요.");
     if(!id)onBoardPost?.({id:result.id,category:group});
-    return send(201,{id:id||result.id});
+    return send(201,{id:id||result.id,...(replyTo&&{replyId:result.id})});
   }
   if(id){
     const post=await board.post(id);if(!post)return fail(404,"글을 찾을 수 없어요.");
     const [comments,reacted]=await Promise.all([board.comments(id),board.reacted(id,browser)]);
     const detail=entry=>({...publicEntry(entry,owner),reactions:publicReactions(entry.reactions,reacted[entry.id]??[])});
-    return send(200,{...detail(post),...(post.photo&&{photo:post.photo}),comments:comments.map(c=>({...detail(c),writer:Number(c.author===post.author)}))});
+    return send(200,{...detail(post),...(post.photo&&{photo:post.photo}),comments:comments.map(c=>({...detail(c),...(c.replyTo&&{replyTo:c.replyTo}),writer:Number(c.author===post.author)}))});
   }
   const before=Number(query.get("before")??Number.MAX_SAFE_INTEGER);
   if(!Number.isSafeInteger(before)||before<1)return fail(400,"목록 위치를 확인해 주세요.");

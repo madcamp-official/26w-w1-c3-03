@@ -74,7 +74,13 @@
 .reaction-summary { margin-right:10px }
 .reaction-summary > span { margin-right:4px; letter-spacing:1px }
 .reactions { position:relative; display:flex; flex-wrap:wrap; gap:6px; margin-top:12px }
-.thread article .reactions { margin:8px 0 0 43px }
+.comment-actions { display:flex; margin:8px 0 0 43px; align-items:flex-start; gap:6px; flex-wrap:wrap }
+.comment-actions .reactions { margin:0 }
+.comment-actions .reply-start { padding:0 12px; min-height:38px; background:#edf3da; color:#385322; font:700 14px var(--text) }
+.comment-actions .reply-start:hover { background:var(--green) }
+.thread .nested-reply { margin-left:clamp(10px,4cqw,26px); padding-left:12px; border-left:2px solid #c7dba2; background:#f6f8ed }
+.removed-comment { padding:16px 0; color:var(--muted) }
+.board-reply-edit button { white-space:nowrap }
 .reactions button { display:flex; align-items:center; justify-content:center; gap:5px; min-width:44px; min-height:36px; padding:0 10px; border:1px solid #d3d4c6; background:white; font:700 14px var(--text) }
 .reactions button > span { font-size:17px; line-height:1 }
 .reactions [aria-pressed=true] { background:var(--green); border-color:var(--ink) }

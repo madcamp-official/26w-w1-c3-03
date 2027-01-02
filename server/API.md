@@ -370,8 +370,8 @@ node server/index.mjs
 | --- | --- | --- |
 | GET /api/auth/board | 선택 쿼리 `category`, `before` (마지막 글 ID) | `cat`, 최신순 `posts` 최대 20개, `more` |
 | POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담, 홍보), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
-| GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments` |
-| POST /api/auth/board?id=글ID | JSON `body` 1~200자 | 201 및 부모 글 `id` |
+| GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments`. 답글은 `replyTo` 포함. 원댓글 삭제 시에도 답글 유지 |
+| POST /api/auth/board?id=글ID | JSON `body` 1~200자, 답글은 같은 글의 원댓글 ID인 `replyTo` 추가 | 201 및 부모 글 `id`, 답글은 `replyId` 포함 |
 | POST /api/auth/board?id=글ID | JSON `reaction` (heart, laugh, sad, ok, no, zzz), `on` (true면 달기, false면 취소), 선택 `entry` (댓글 ID, 없으면 글) | 200 및 해당 글·댓글의 `reactions` |
 | POST /api/auth/board?id=글ID | `action: "edit"` 및 글 등록과 같은 세 필드. 댓글은 `commentId`와 `body`만 추가 | 200 및 글 `id` |
 | POST /api/auth/board?id=글ID | `action: "delete"`와 선택 항목 `commentId` | 200 및 글 `id` |
