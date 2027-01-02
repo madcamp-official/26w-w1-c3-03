@@ -6,7 +6,7 @@ import type { BoardKind, Game, GameAction } from "../types";
 import { TurnPicker } from "./Countdown";
 import { GamePanel } from "./GamePanel";
 import { SoloResult } from "./SoloResult";
-import { saveRecord } from "./soloRecords";
+import { reportPlay, saveRecord } from "./soloRecords";
 import { gomokuMove, ticMove } from "./soloAi";
 import { useSecondsLeft } from "./useSecondsLeft";
 
@@ -47,6 +47,7 @@ function BoardRun({ kind, turnSeconds, again }: { kind: BoardKind; turnSeconds: 
   const over = game.phase === "over";
   const won = game.winner === mine;
   const lost = over && !!game.winner && !won;
+  useEffect(() => reportPlay(kind), [round]);
 
   function commit(next: object) {
     const state = { ...game, ...next, revision: game.revision + 1,

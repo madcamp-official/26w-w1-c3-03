@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { categories, emptyScores, roll, ROLLS, totals } from "../../../server/games/yachtRules.mjs";
 import type { YachtScores } from "../types";
 import type { RankProps } from "./RankingScreen";
 import { SoloResult, YachtSummary } from "./SoloResult";
-import { saveRecord, useRankingAtEnd } from "./soloRecords";
+import { reportPlay, saveRecord, useRankingAtEnd } from "./soloRecords";
 import { yachtHint, YachtTable } from "./YachtGame";
 
 const one = () => Math.floor(Math.random() * 6) + 1;
@@ -17,6 +17,7 @@ export function SoloYacht(rank: RankProps) {
   const { dice, kept, rolls, scores } = game;
   const over = !scores.includes(null);
   const { total } = totals(scores);
+  useEffect(() => reportPlay("yacht"), []);
   useRankingAtEnd(over, () => rank.onRank(scores as number[], total));
 
   function score(category: number) {
@@ -31,7 +32,7 @@ export function SoloYacht(rank: RankProps) {
       onRoll={keep => { const next = roll(dice, rolls, keep, one); if (next) setGame({ dice: next, kept: rolls ? keep : [], rolls: rolls + 1, scores }); }}
       onScore={score} />
     {over ? <SoloResult kind="yacht" value={total} rank={{ ...rank, scores: scores as number[] }}
-      again={() => { setGame(start()); setBest(false); }} />
+      again={() => { setGame(start()); setBest(false); reportPlay("yacht"); }} />
       : <p className="yacht-hint" role="status">{yachtHint(rolls)}<span>굴림 {rolls} / {ROLLS}</span></p>}
   </section>;
 }

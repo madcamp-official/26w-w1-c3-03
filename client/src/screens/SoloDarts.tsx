@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { land } from "../../../server/games/darts.mjs";
 import rules from "../../../server/games/rules.json";
 import { Dartboard, useFlight, useThrow } from "./DartsGame";
 import type { RankProps } from "./RankingScreen";
 import { useSoloScale } from "./SoloPC";
 import { SoloResult } from "./SoloResult";
-import { bestRecord, saveRecord, useRankingAtEnd } from "./soloRecords";
+import { bestRecord, reportPlay, saveRecord, useRankingAtEnd } from "./soloRecords";
 
 const ROUNDS = rules.darts.soloRounds; // 둘이 할 때처럼 3발씩 세 번 던진다.
 const perRound = rules.darts.throws;
@@ -22,6 +22,7 @@ export function SoloDarts(rank: RankProps) {
   const [weak, warn] = useState(false);
   const flying = useFlight(throws.length);
   const over = throws.length === ROUNDS * perRound;
+  useEffect(() => reportPlay("darts"), []);
   useRankingAtEnd(over && !flying, () => rank.onRank(scores, sum(throws)));
   const ready = !over && !flying;
   const hand = useThrow(ready, (vx, vy) => {
@@ -41,7 +42,7 @@ export function SoloDarts(rank: RankProps) {
     flying={flying} ready={ready} hand={!over} {...hand} />;
   const result = over && !flying;
   const retry = <SoloResult kind="darts" value={sum(throws)} fresh={fresh} rank={{ ...rank, scores }}
-    again={() => { setPrevious(bestRecord("darts")); setThrows([]); setFresh(false); }} />;
+    again={() => { setPrevious(bestRecord("darts")); setThrows([]); setFresh(false); reportPlay("darts"); }} />;
   if (desktop) {
     const total = sum(shown);
     const rounds = Array.from({ length: ROUNDS }, (_, i) => shown.slice(i * perRound, (i + 1) * perRound));
