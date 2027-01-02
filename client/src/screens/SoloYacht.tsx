@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { categories, emptyScores, roll, ROLLS, totals } from "../../../server/games/yachtRules.mjs";
-import type { YachtScores } from "../types";
+import type { YachtGame, YachtScores } from "../types";
 import type { RankProps } from "./RankingScreen";
 import { SoloResult, YachtSummary } from "./SoloResult";
 import { reportPlay, saveRecord, useRankingAtEnd } from "./soloRecords";
@@ -8,13 +8,13 @@ import { yachtHint, YachtTable } from "./YachtGame";
 
 const one = () => Math.floor(Math.random() * 6) + 1;
 const fresh = { dice: [] as number[], kept: [] as boolean[], rolls: 0 };
-const start = () => ({ ...fresh, scores: emptyScores() as YachtScores });
+const start = () => ({ ...fresh, scores: emptyScores() as YachtScores, last: undefined as YachtGame["last"] });
 
 // 혼자서는 승패 없이 합계만 기록한다.
 export function SoloYacht(rank: RankProps) {
   const [game, setGame] = useState(start);
   const [best, setBest] = useState(false);
-  const { dice, kept, rolls, scores } = game;
+  const { dice, kept, rolls, scores, last } = game;
   const over = !scores.includes(null);
   const { total } = totals(scores);
   useEffect(() => reportPlay("yacht"), []);
@@ -22,14 +22,14 @@ export function SoloYacht(rank: RankProps) {
 
   function score(category: number) {
     const next = scores.map((old, i) => i === category ? categories[category].points(dice) : old);
-    setGame({ ...fresh, scores: next });
+    setGame({ ...fresh, scores: next, last: { player: 1, category, points: next[category]!, dice } });
     if (!next.includes(null)) setBest(saveRecord("yacht", totals(next).total));
   }
 
   return <section className={"game-panel yacht-game" + (over ? " over" : "")}>
     {over && <YachtSummary total={total} title={best ? "최고 기록 갱신!" : scores.length + "턴 완료!"} />}
-    <YachtTable dice={dice} kept={kept} rolls={rolls} scores={[scores]} mine={0} turn={0} ready={!over} over={over}
-      onRoll={keep => { const next = roll(dice, rolls, keep, one); if (next) setGame({ dice: next, kept: rolls ? keep : [], rolls: rolls + 1, scores }); }}
+    <YachtTable dice={dice} kept={kept} rolls={rolls} scores={[scores]} names={["나"]} last={last} mine={0} turn={0} ready={!over} over={over}
+      onRoll={keep => { const next = roll(dice, rolls, keep, one); if (next) setGame({ dice: next, kept: rolls ? keep : [], rolls: rolls + 1, scores, last }); }}
       onScore={score} />
     {over ? <SoloResult kind="yacht" value={total} rank={{ ...rank, scores: scores as number[] }}
       again={() => { setGame(start()); setBest(false); reportPlay("yacht"); }} />

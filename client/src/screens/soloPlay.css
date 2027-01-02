@@ -121,10 +121,6 @@
   border: 2px solid var(--ink); border-radius: 22px;
   background: radial-gradient(#eac7b6 1px, transparent 1.5px) 0 0 / 16px 16px, #fff1e9;
 }
-.solo-play .yacht-block, .solo-play .yacht-total, .solo-play .yacht-sum { border-radius: 10px; overflow: hidden; }
-.solo-play .yacht-total { background: var(--ink); }
-.solo-play .yacht-total b { background: var(--accent); }
-.solo-play .yacht-row + .yacht-row { border-color: #d9d3c6; }
 
 @media (min-width: 800px) {
   .solo-play > header { padding: 12px 28px 6px; }
