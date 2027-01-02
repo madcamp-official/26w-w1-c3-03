@@ -1,6 +1,20 @@
 import { BatchGetCommand } from "@aws-sdk/lib-dynamodb";
 import { parallel } from "./client.mjs";
 
+// Conditions that keep a write from committing after the administrator signs out, is demoted or is revoked.
+export function adminChecks({ accountsTable, administratorsTable, sessionsTable }, actor, session) {
+  const username = actor.toLowerCase();
+  return {
+    account: { ConditionCheck: { TableName: accountsTable, Key: { username },
+      ConditionExpression: "authVersion = :version", ExpressionAttributeValues: { ":version": session.authVersion } } },
+    role: { ConditionCheck: { TableName: administratorsTable, Key: { username },
+      ConditionExpression: "attribute_exists(username)" } },
+    login: { ConditionCheck: { TableName: sessionsTable, Key: { token_hash: session.tokenHash },
+      ConditionExpression: "username = :username AND authVersion = :version AND expires_at > :now",
+      ExpressionAttributeValues: { ":username": username, ":version": session.authVersion, ":now": Date.now() } } },
+  };
+}
+
 // Return the lowercase usernames that are administrators. Daily plays and game rankings leave them out.
 export async function findAdministrators(client, table, usernames) {
   const names = [...new Set(usernames.map(username => username.toLowerCase()))];

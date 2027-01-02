@@ -151,3 +151,40 @@ test("large post cleanup follows scan cursors and removes dependencies before ch
     ["photos", { id: "1" }], ["board", { id: "POST#1" }],
   ]);
 });
+
+test("an administrator's delete commits the mark, the audit record and the permission checks once", async () => {
+  const tables = { entriesTable: "board", reactionsTable: "reactions", photosTable: "photos", replyTargetsTable: "links",
+    accountsTable: "accounts", administratorsTable: "admins", sessionsTable: "sessions", adminEventsTable: "events" };
+  const item = { id: "POST#1", author: "writer", category: "질문" };
+  const transactions = [];
+  let interrupted = true;
+  const client = { async send(cmd) {
+    if (cmd instanceof GetCommand) return { Item: item };
+    if (cmd instanceof ScanCommand) {
+      if (interrupted) throw new Error("interrupted cleanup");
+      return { Items: [] };
+    }
+    transactions.push(cmd.input.TransactItems);
+    if (transactions.length === 1) Object.assign(item, { deleting: true, deletingCategory: "질문" });
+    return {};
+  } };
+  const board = createSplitBoard(client, tables);
+  const admin = { username: "Operator", authVersion: 4, tokenHash: "hash" };
+  const request = { id: 1, owner: "operator", action: "delete", admin };
+  assert.deepEqual(await board.change({ ...request, admin: undefined }), { status: 403 });
+  assert.deepEqual(await board.change({ ...request, action: "edit", body: "new" }), { status: 403 });
+  assert.equal(transactions.length, 0);
+
+  await assert.rejects(board.change(request), /interrupted cleanup/);
+  const [mark, event, ...checks] = transactions[0];
+  assert.equal(mark.Update.ExpressionAttributeValues[":owner"], "writer");
+  const { id, created_at, ...record } = event.Put.Item;
+  assert.ok(id && created_at);
+  assert.deepEqual(record, { actor: "Operator", action: "delete_post", target: "글 1" });
+  assert.deepEqual(checks.map(({ ConditionCheck: { TableName, Key } }) => [TableName, Key]), [
+    ["accounts", { username: "operator" }], ["admins", { username: "operator" }], ["sessions", { token_hash: "hash" }]]);
+
+  interrupted = false;
+  assert.deepEqual(await board.change(request), { category: "질문" });
+  assert.ok(transactions.slice(1).flat().every(operation => operation.Delete));
+});

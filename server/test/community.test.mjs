@@ -341,3 +341,55 @@ test("같은 글의 원댓글에만 답글을 달고 원댓글 삭제 후에도 
   assert.equal((await send(path,{action:"delete",commentId:replyId},b)).status,200);
   assert.equal(app.store.database.prepare("SELECT count(*) AS n FROM board_reply_targets").get().n,0);
 });
+
+test("관리자는 회원과 비회원의 글과 댓글을 지울 수 있지만 고칠 수는 없고, 지운 기록이 남는다", async t => {
+  const app = await startServer(t), db = app.store.database;
+  const call = async (path, cookie, data) => {
+    const response = await fetch(app.url + "/api/auth/" + path, {
+      method:data ? "POST" : "GET", headers:{cookie,"Content-Type":"application/json"}, body:JSON.stringify(data),
+    });
+    return {status:response.status, data:await response.json(), cookie:response.headers.get("set-cookie")?.split(";")[0]};
+  };
+  const login = async username => {
+    const credentials = {username, password:"test-password"};
+    await call("signup", "", credentials);
+    return (await call("login", "", credentials)).cookie;
+  };
+  const admin = await login("Operator"), member = await login("Member"), stranger = await login("Stranger");
+  db.exec("INSERT INTO administrators VALUES ('Operator')");
+  const guest = (await call("board", "")).cookie;
+  const write = async cookie => (await call("board", cookie, {category:"잡담", title:"비밀 제목", body:"비밀 본문"})).data.id;
+  const path = id => "board?id=" + id, remove = {action:"delete"};
+  const [byMember, byGuest, byAdmin] = [await write(member), await write(guest), await write(admin)];
+  await call(path(byMember), guest, {body:"비회원 댓글"});
+  await call(path(byMember), member, {body:"회원 댓글"});
+  const [first, second] = (await call(path(byMember), admin)).data.comments.map(comment => comment.id);
+
+  for (const data of [{action:"edit", category:"잡담", title:"바꿈", body:"바꿈"}, {action:"edit", commentId:first, body:"바꿈"}])
+    assert.equal((await call(path(byMember), admin, data)).status, 403);
+  for (const cookie of [stranger, guest]) assert.equal((await call(path(byMember), cookie, {...remove, isAdmin:true})).status, 403);
+
+  assert.equal((await call(path(byMember), admin, {...remove, commentId:first})).status, 200);
+  assert.deepEqual((await call(path(byMember), member)).data.comments.map(comment => comment.id), [second]);
+  for (const id of [byMember, byGuest, byAdmin]) {
+    assert.equal((await call(path(id), admin, remove)).status, 200);
+    assert.equal((await call(path(id), admin)).status, 404);
+    assert.equal((await call(path(id), admin, remove)).status, 404);
+  }
+  assert.equal(db.prepare("SELECT count(*) n FROM board_entries").get().n, 0);
+  const {events} = (await call("admin/dashboard?view=security", admin)).data;
+  // 관리자가 쓴 글을 본인이 지운 것은 기록하지 않는다.
+  assert.deepEqual(events.map(event => [event.actor, event.action, event.target]), [
+    ["Operator", "delete_post", "글 " + byGuest], ["Operator", "delete_post", "글 " + byMember],
+    ["Operator", "delete_comment", "글 " + byMember + " 댓글 " + first],
+  ]);
+  assert.doesNotMatch(JSON.stringify(events), /비밀|Member/);
+
+  // 권한을 잃으면 바로 막히고, 기록하지 못하면 삭제도 취소한다.
+  const last = await write(member);
+  db.exec("DELETE FROM administrators");
+  assert.equal((await call(path(last), admin, remove)).status, 403);
+  db.exec("INSERT INTO administrators VALUES ('Operator'); ALTER TABLE admin_events RENAME TO unavailable");
+  assert.equal((await call(path(last), admin, remove)).status, 503);
+  assert.equal((await call(path(last), member)).status, 200);
+});

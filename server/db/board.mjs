@@ -1,3 +1,5 @@
+import { moderationEvent } from "../moderation.mjs";
+
 export function boardRepository(db) {
   if(db?.driver==="dynamodb")return db.board;
   function withReactions(entries) {
@@ -33,12 +35,14 @@ export function boardRepository(db) {
     },
     list:(category,before)=>withReactions(db.prepare(`SELECT p.*,EXISTS(SELECT 1 FROM board_photos WHERE id=p.id) AS hasPhoto,(SELECT count(*) FROM board_entries c WHERE c.parent=p.id) AS replies
       FROM board_entries p WHERE parent IS NULL AND id<? AND (? IS NULL OR category=?) ORDER BY id DESC LIMIT 21`).all(before,category,category)),
-    change({id,commentId,owner,action,title,body,category,photo}) {
+    change({id,commentId,owner,admin,action,title,body,category,photo}) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const post=db.prepare("SELECT author,category FROM board_entries WHERE id=? AND parent IS NULL").get(id);
         const target=commentId?db.prepare("SELECT author FROM board_entries WHERE id=? AND parent=?").get(commentId,id):post;
-        if(!post||!target||target.author!==owner){
+        const own=target?.author===owner;
+        const allowed=own||action==="delete"&&admin&&db.prepare("SELECT 1 FROM administrators WHERE username=?").get(admin.username);
+        if(!post||!target||!allowed){
           db.exec("ROLLBACK");
           return {status:!post||!target?404:403};
         }
@@ -46,7 +50,12 @@ export function boardRepository(db) {
           // Keep the rate limit intact even when a post and its replies are removed.
           db.prepare("INSERT INTO board_recent SELECT id,author,created FROM board_entries WHERE (id=? OR parent=?) AND created>?")
             .run(commentId??id,commentId??id,Date.now()-60000);
-          db.prepare("DELETE FROM board_entries WHERE id=? AND author=?").run(commentId??id,owner);
+          db.prepare("DELETE FROM board_entries WHERE id=? AND author=?").run(commentId??id,target.author);
+          if(!own){
+            const event=moderationEvent(admin.username,id,commentId);
+            db.prepare("INSERT INTO admin_events(created_at,actor,action,target) VALUES(?,?,?,?)")
+              .run(Date.now(),event.actor,event.action,event.target);
+          }
         }else if(commentId){
           db.prepare("UPDATE board_entries SET body=? WHERE id=? AND parent=? AND author=?").run(body,commentId,id,owner);
         }else{
