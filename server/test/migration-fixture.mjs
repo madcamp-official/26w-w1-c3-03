@@ -42,5 +42,7 @@ export function migrationFixture(path, now) {
   db.prepare("INSERT INTO daily_words VALUES(?,?)").run("2027-01-10","수박");
   for(const play of [["1".repeat(64),"fixturea",now-500,now-100,now-100,'["ㄱㅡㄴㅓㅣ","ㅅㅜㅂㅏㄱ"]'],["2".repeat(64),null,now-400,null,null,"[]"]])
     db.prepare("INSERT INTO daily_plays VALUES('2027-01-10',?,?,?,?,?,?)").run(...play);
+  for(const score of [["yacht","account:fixturea","FixtureA",1,210,now-90],["darts","browser:"+"3".repeat(64)+":치즈","치즈",0,120,now-80]])
+    db.prepare("INSERT INTO game_scores VALUES(?,?,?,?,?,?)").run(...score);
   return {store,salt,passwordHash,password,hash,token,boardToken,boardAuthor};
 }

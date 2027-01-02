@@ -21,6 +21,7 @@
 | [db/schema.sql](./db/schema.sql) | 테이블, 외래키, 인덱스, 제약과 트리거 |
 | [db/store.mjs](./db/store.mjs) | 파일 생성, prepared statement, 트랜잭션, 저장 실패 처리 |
 | [db/daily.mjs](./db/daily.mjs) | 오늘의 단어의 정답과 참여 기록 |
+| [db/ranking.mjs](./db/ranking.mjs) | 혼자 하는 다트와 요트 다이스의 랭킹 |
 | [db/init.mjs](./db/init.mjs) | 서버 실행 없이 DB 초기화 |
 | [identity.mjs](./identity.mjs) | auth.clientId 검증과 SHA-256 해시 생성 |
 | [services/rooms.mjs](./services/rooms.mjs) | 실시간 방과 DB 방 ID 연결, 생성·종료 저장 |
@@ -60,6 +61,8 @@ SQLite에는 README의 BIGINT 자동 증가 PK와 DATETIME을 그대로 적용�
 실시간 방 ID는 기존 UUID를 유지한다. DB에는 별도의 정수 방 ID를 사용하며 메모리 방의 databaseRecord로 두 식별자를 연결한다. DB ID나 브라우저 ID 해시는 소켓 응답으로 공개하지 않는다.
 
 오늘의 단어는 대화와 따로 저장한다. `daily_words`는 한국 시간 날짜마다 정답 하나를, `daily_plays`는 날짜와 브라우저마다 기록 하나를 갖는다. 같은 계정은 하루에 기록을 하나만 가질 수 있다. 브라우저 값은 오늘의 단어 전용 쿠키의 해시이며 `participants.client_id_hash`와 이어지지 않는다. 랭킹은 `solved_at` 순서로 읽는다.
+
+혼자 하는 다트와 요트 다이스의 랭킹은 `game_scores`에 저장한다. `owner`는 회원이면 `account:아이디`, 손님이면 `browser:랭킹 전용 쿠키의 해시:이름`이고, 게임과 `owner`마다 최고 점수 하나만 둔다. 손님도 같은 표에 있어서 계정 외래키는 두지 않는다. 이 쿠키도 `participants.client_id_hash`와 이어지지 않는다.
 
 ## 개념과 설계 이유
 

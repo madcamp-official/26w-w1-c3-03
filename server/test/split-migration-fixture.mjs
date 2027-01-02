@@ -25,7 +25,10 @@ export function splitMigrationFixture(now = Date.now()) {
     }
     fixture.store.close();
     const input = migrationPlan(path, { now, preserveSessions: true });
-    const rows = input.items.map(({ pk, sk, item }) => ({ ...item, PK: pk, SK: sk }));
+    const all = input.items.map(({ pk, sk, item }) => ({ ...item, PK: pk, SK: sk }));
+    // Split storage does not support game rankings yet. The plan must refuse them; see split-migration.test.mjs.
+    const scores = all.filter(row => row.entityType === "GAME_SCORE");
+    const rows = all.filter(row => row.entityType !== "GAME_SCORE");
     const room = rows.find(row => row.entityType === "ROOM" && row.legacyId === 1);
     // Production stores message rows, whereas the newer SQLite converter stores a room count.
     delete room.messageCount;
@@ -37,7 +40,7 @@ export function splitMigrationFixture(now = Date.now()) {
       if (["ACCOUNT", "MEMBER", "SESSION", "SESSION_REF"].includes(row.entityType)) row.authVersion = 3;
       if (row.entityType === "ACCOUNT") { row.passwordVersion = 5; row.sessionSetVersion = 7; }
     }
-    return { rows, now, room, hash: fixture.hash, salt: fixture.salt, passwordHash: fixture.passwordHash };
+    return { rows, scores, now, room, hash: fixture.hash, salt: fixture.salt, passwordHash: fixture.passwordHash };
   } finally {
     fixture?.store.close();
     rmSync(directory, { recursive: true, force: true });

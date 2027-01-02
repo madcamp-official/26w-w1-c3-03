@@ -124,19 +124,20 @@
       & .game-ticket { font-size: 17px; }
     }
     & > .top {
-      grid-area: 1 / 2; height: min(14.45cqh, 112px); gap: 1.1cqw;
-      padding: 0 var(--side-gap); border-bottom-color: #b9c98e;
+      grid-area: 1 / 2; height: auto; min-height: min(14.45cqh, 112px); gap: 1.1cqw;
+      padding: 8px var(--side-gap); border-bottom-color: #b9c98e;
     }
     & .avatar { background: var(--paper); border: 1.5px solid var(--brown); }
     & .top .avatar { width: 4.69cqw; height: 4.69cqw; }
-    & .top h1:not(.long-name) { font-size: 2cqw; }
-    & .top .partner-info > span { font-size: max(13px, 1.17cqw); }
+    & .top h1:not(.long-name) { font-size: min(2cqw, 4cqh); }
+    & .top .partner-info h1, & .top .partner-title { line-height: 1.25; }
+    & .top .partner-info > span { font-size: max(13px, 1.17cqw); line-height: 1.25; }
     & .chat-timer {
-      height: 4.4cqw; min-height: 46px; grid-template-columns: 2.35cqw 5cqw;
-      grid-template-rows: 1.4cqw 1.9cqw; padding: 0 1cqw; gap: 0 .8cqw;
+      height: auto; min-height: max(46px, 4.4cqw); grid-template-columns: 2.35cqw minmax(5cqw, max-content);
+      grid-template-rows: auto auto; padding: 5px 1cqw; gap: 0 .8cqw;
     }
-    & .chat-timer small { font-size: max(12px, 1.02cqw); }
-    & .chat-timer strong { font-size: 1.875cqw; }
+    & .chat-timer small { font-size: max(12px, 1.02cqw); line-height: 1.25; }
+    & .chat-timer strong { font-size: 1.875cqw; line-height: 1.2; }
     & > .log { padding: 1.7cqw var(--side-gap); gap: 1.4cqw; }
     & .log > small { display: none; }
     & .picker-connected { display: block; text-align: center; color: var(--muted); font-size: max(13px,1.1cqw); margin-bottom: 1cqw; }

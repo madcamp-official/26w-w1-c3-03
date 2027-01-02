@@ -136,7 +136,7 @@ function Wheel({ choices, category, filters, spinning, finish, startSpin, pick }
 
 type View = "custom" | "picker" | "list" | "spin" | "result";
 
-export function LunchScreen({ home }: { home: () => void }) {
+export function LunchScreen({ home, recruit }: { home: () => void; recruit: (name: string, place: string) => void }) {
   const track = useContext(TrackAchievement);
   const [view, show] = useState<View>("list");
   const [group, select] = useState<LunchGroup | null>(null);
@@ -169,6 +169,7 @@ export function LunchScreen({ home }: { home: () => void }) {
   const [snack, setSnack] = useState("");
   const page = useRef<HTMLElement>(null);
   const item = winner?.item;
+  const destination = item?.outing;
   const picker = view === "picker";
   const generic = !group;
   const result = view === "result";
@@ -238,16 +239,17 @@ export function LunchScreen({ home }: { home: () => void }) {
       </section>
       <button className="primary" onClick={() => go("forward", () => show("spin"))}>이 6곳으로 돌리기</button>
       <small>식당을 누르면 추천 정보가 바로 열려요.</small>
-    </> : result && item?.outing ? <>
+    </> : result && item && destination ? <>
       <section className="outing-result" role="status">
         <p className="pen">오늘은 여기다냥!</p>
         <h1>{item.name}</h1>
         <div aria-hidden="true">{item.icon}</div>
-        <strong>{item.outing.search} · {item.outing.theme}</strong>
+        <strong>{destination.search} · {destination.theme}</strong>
         <p>{item.question}</p>
+        <a className="outing-map" href={"https://map.naver.com/p/search/" + encodeURIComponent(destination.search)}
+          target="_blank" rel="noopener noreferrer">네이버 지도에서 보기 ↗</a>
       </section>
-      <a className="primary" href={"https://map.naver.com/p/search/" + encodeURIComponent(item.outing.search)}
-        target="_blank" rel="noopener noreferrer">네이버 지도에서 보기　↗</a>
+      <button className="primary" onClick={() => recruit(item.name, destination.search)}>같이 갈 사람 모집</button>
       <footer><button className="outline" onClick={() => go("back", () => show("spin"))}>다시 돌리기</button>
         <button onClick={back}>다른 놀거리 고르기</button></footer>
     </> : result && item ? <>

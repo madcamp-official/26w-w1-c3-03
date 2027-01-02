@@ -7,7 +7,7 @@ test("대전 놀거리는 이름이 고유하고 공동 룰렛과 지도 검색�
   assert.equal(new Set(outings.map(item => item.name)).size, outings.length);
   for (const item of outings) {
     assert.ok(!meals.has(item.name) && item.name.length <= 12 && item.name.trim());
-    assert.ok(item.outing.search.startsWith("대전 "));
+    assert.match(item.outing.search, /^대전(?! 대전)/);
     assert.ok(outingCategories.includes(item.outing.theme));
   }
 });

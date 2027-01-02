@@ -75,6 +75,13 @@ test("production data is written only to production split tables and certified a
   assert.throws(() => createSplitMigrationTarget(client, { source: "other" }), /Unsupported migration source/);
 });
 
+test("plan refuses game rankings until split storage can keep them", () => {
+  const { rows, scores, now } = splitMigrationFixture();
+  assert.ok(scores.length > 0);
+  assert.throws(() => planSplitMigration([...rows, ...scores], { source: "flowcat-chat-prod", now, ...rules }),
+    /Game rankings are not supported by split storage yet/);
+});
+
 test("plan rejects an unknown entity, missing room message metadata, or inconsistent derived data", () => {
   const { rows, now } = splitMigrationFixture();
   const make = input => planSplitMigration(input, { source: "flowcat-chat-dev", now, ...rules });

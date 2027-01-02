@@ -200,7 +200,7 @@ export type OutingCategory = typeof outingCategories[number];
 export type DrawCategory = Category | OutingCategory;
 
 function outing(theme: Exclude<OutingCategory, "대전">, name: string, icon: string, search: string, question: string): Choice {
-  return { name, icon, meal: "", place: "", question, outing: { theme, search: "대전 " + search } };
+  return { name, icon, meal: "", place: "", question, outing: { theme, search: search.startsWith("대전") ? search : "대전 " + search } };
 }
 
 export const outings = [

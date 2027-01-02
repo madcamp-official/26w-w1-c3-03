@@ -230,7 +230,9 @@ const prompts: Record<string, string> = {
   홍보: "몰입캠프에서 만든 프로젝트 이름과 TMI를 들려주세요.",
 };
 
-export function BoardScreen({ home }: { home: () => void }) {
+export type BoardDraft = Pick<Post, "category" | "title" | "body">;
+
+export function BoardScreen({ home, initialDraft }: { home: () => void; initialDraft?: BoardDraft }) {
   const [wide, setWide] = useState(() => matchMedia("(min-width: 960px)").matches);
   useEffect(() => {
     const media = matchMedia("(min-width: 960px)");
@@ -239,8 +241,8 @@ export function BoardScreen({ home }: { home: () => void }) {
     return () => media.removeEventListener("change", resize);
   }, []);
   const [alias, setAlias] = useState<number>();
-  const [category, select] = useState(defaultCategory);
-  const [view, change] = useState<number | "write" | null>(null);
+  const [category, select] = useState(initialDraft?.category ?? defaultCategory);
+  const [view, change] = useState<number | "write" | null>(initialDraft ? "write" : null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [more, setMore] = useState(false);
   const [post, setPost] = useState<Post>();
@@ -248,9 +250,9 @@ export function BoardScreen({ home }: { home: () => void }) {
   const newReply = useRef<number | undefined>(undefined);
   const [deleting, setDeleting] = useState<Entry>();
   const confirmDelete = useRef<HTMLDialogElement>(null);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [draftCategory, setDraftCategory] = useState(defaultCategory);
+  const [title, setTitle] = useState(initialDraft?.title ?? "");
+  const [body, setBody] = useState(initialDraft?.body ?? "");
+  const [draftCategory, setDraftCategory] = useState(initialDraft?.category ?? defaultCategory);
   const [photo, setPhoto] = useState<string>();
   const photoInput = useRef<HTMLInputElement>(null);
   const [processing, setProcessing] = useState(false);
@@ -355,10 +357,10 @@ export function BoardScreen({ home }: { home: () => void }) {
     }
     next?.();
   }
-  function navigateBoard(next: string) {
+  function navigateBoard(next: () => void) {
     if (!canLeaveEditor()) return;
     setPhoto(undefined); setTitle(""); setLink("");
-    filter(next);
+    leaveReply(next);
   }
   function back() {
     if (saving || processing) return;
@@ -531,7 +533,7 @@ export function BoardScreen({ home }: { home: () => void }) {
       setTitle(""); setBody("");
       if (writing) {
         setPhoto(undefined); setLink("");
-        filter(promoting ? "홍보" : "전체");
+        filter(category === draftCategory || promoting ? draftCategory : "전체");
         change(result.id);
       } else {
         updateComment("");
@@ -608,10 +610,10 @@ export function BoardScreen({ home }: { home: () => void }) {
     onClick={() => leaveReply(() => writePost())}>{wide ? <BoardIcon name="edit" /> : "＋　"}{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
   return <main className="community" data-wide={wide}>
     {wide && <header className="board-desktop">
-      <button type="button" className="board-home" disabled={navigationLocked || writing} onClick={() => leaveReply(home)} aria-label="몰입 냥이 홈으로" title="홈으로">
+      <button type="button" className="board-home" disabled={navigationLocked} onClick={() => navigateBoard(home)} aria-label="몰입 냥이 홈으로" title="홈으로">
         <BoardCat index={2} /><b>몰입 냥이</b>
       </button>
-      <div inert={navigationLocked}><Filters icons value={category} select={next => leaveReply(() => navigateBoard(next))} /></div>
+      <div inert={navigationLocked}><Filters icons value={category} select={next => navigateBoard(() => filter(next))} /></div>
       {!writing && writeButton}
     </header>}
     <div className="board-layout" data-writing={writing}>

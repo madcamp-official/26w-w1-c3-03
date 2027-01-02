@@ -4,23 +4,24 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
-import { accountKey, sessionKey, shard, dayOf, dayMs, ttl, directoryItem, dailyAccountSK, dailyPK, dailyPlay, dailyPlaySK, dailyWords } from "./model.mjs";
+import { accountKey, sessionKey, shard, dayOf, dayMs, ttl, directoryItem, dailyAccountSK, dailyPK, dailyPlay, dailyPlaySK, dailyWords, gameScore, rankingPK, rankingSK } from "./model.mjs";
 import catalog from "../../catalog.json" with { type: "json" };
+import { rankedGames } from "../../games/rankingRules.mjs";
 import { secretIds } from "../../achievements.mjs";
 import { boardGroups,boardEmojis,boardReactionLimit } from "../../community.mjs";
 import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem,boardReactionSK,boardCount } from "./board-model.mjs";
 
 export const sourceTables=["accounts","account_activity","administrators","sessions","cat_album","album_imports","album_encounters",
-  "achievement_counts","achievement_secrets","rooms","participants","messages","admin_events","client_errors","album_error_details","server_events","board_entries","board_reactions","board_photos","board_reply_targets","daily_words","daily_plays"];
-// 게시판, 이모지, 오늘의 단어가 추가되기 전의 백업에는 없는 테이블이다.
-const optionalTables=["board_entries","board_reactions","board_photos","board_reply_targets","daily_words","daily_plays"];
+  "achievement_counts","achievement_secrets","rooms","participants","messages","admin_events","client_errors","album_error_details","server_events","board_entries","board_reactions","board_photos","board_reply_targets","daily_words","daily_plays","game_scores"];
+// 게시판, 이모지, 오늘의 단어, 게임 랭킹이 추가되기 전의 백업에는 없는 테이블이다.
+const optionalTables=["board_entries","board_reactions","board_photos","board_reply_targets","daily_words","daily_plays","game_scores"];
 const columns={accounts:"username salt password_hash",account_activity:"username registered_at last_login",administrators:"username",
   sessions:"token_hash username expires_at",cat_album:"username cat first_met encounters unread",album_imports:"digest username",
   album_encounters:"username request_id created_at",achievement_counts:"username source clicks wins spins",achievement_secrets:"username secret",
   rooms:"id started_at ended_at",participants:"id room_id client_id_hash nickname",messages:"id room_id participant_id text sent_at",
   admin_events:"id created_at actor action target",client_errors:"id created_at kind retry build browser line column_no",
   album_error_details:"error_id operation status reason retries",server_events:"id created_at area operation code",
-  daily_words:"day word",daily_plays:"day browser username started_at guessed_at solved_at guesses",
+  daily_words:"day word",daily_plays:"day browser username started_at guessed_at solved_at guesses",game_scores:"game owner name member score created_at",
   board_reply_targets:"id reply_to",board_photos:"id photo",board_entries:"id parent category title body author cat created",board_reactions:"entry author emoji"};
 export async function snapshot(source,destination) {
   source=resolve(source);destination=resolve(destination);
@@ -163,6 +164,12 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
     put(dailyPK(row.day),dailyPlaySK(row.browser),dailyPlay({day:row.day,browser:row.browser,username:account?.username,
       startedAt:row.started_at,guessedAt:row.guessed_at,solvedAt:row.solved_at,guesses}));
     if(account)put(dailyPK(row.day),dailyAccountSK(row.username),{entityType:"DAILY_ACCOUNT",browser:row.browser});
+  }
+  for(const row of rows.game_scores){
+    const owned=row.member?row.owner==="account:"+row.name.toLowerCase()&&profiles.has(accountKey(row.name))
+      :/^browser:[a-f0-9]{64}:/.test(row.owner)&&row.owner.slice(73)===row.name.toLowerCase();
+    if(!rankedGames.includes(row.game)||!owned||!integer(row.score)||!integer(row.created_at))throw new Error("Invalid source game score");
+    put(rankingPK(row.game),rankingSK(row.owner),gameScore({name:row.name,member:!!row.member,score:row.score,createdAt:row.created_at}));
   }
   const rooms=new Map(rows.rooms.map(r=>[r.id,r])), participants=new Map(rows.participants.map(p=>[p.id,p]));
   const legacy=value=>"legacy#"+id+"#"+value;

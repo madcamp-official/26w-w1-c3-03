@@ -1,17 +1,19 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { land } from "../../../server/games/darts.mjs";
 import rules from "../../../server/games/rules.json";
 import { Dartboard, useFlight, useThrow } from "./DartsGame";
+import type { RankProps } from "./RankingDialog";
 import { SoloResult } from "./SoloResult";
 import { saveRecord } from "./soloRecords";
 
-const ROUNDS = 3; // 둘이 할 때처럼 3발씩 세 번 던진다.
+const ROUNDS = rules.darts.soloRounds; // 둘이 할 때처럼 3발씩 세 번 던진다.
 const perRound = rules.darts.throws;
 type Landed = { x: number; y: number; score: number };
 const sum = (throws: Landed[]) => throws.reduce((total, { score }) => total + score, 0);
 
-export function SoloDarts() {
+export function SoloDarts(rank: RankProps) {
   const [throws, setThrows] = useState<Landed[]>([]);
+  const scores = useMemo(() => throws.map(({ score }) => score), [throws]);
   const [fresh, setFresh] = useState(false);
   const [weak, warn] = useState(false);
   const flying = useFlight(throws.length);
@@ -43,7 +45,8 @@ export function SoloDarts() {
       })}
     </div>
     <Dartboard throws={throws.slice(round * perRound).map(one => ({ ...one, mine: true }))} flying={flying} ready={ready} hand={!over} {...hand} />
-    {over && !flying ? <SoloResult kind="darts" value={sum(throws)} fresh={fresh} again={() => { setThrows([]); setFresh(false); }} />
+    {over && !flying ? <SoloResult kind="darts" value={sum(throws)} fresh={fresh} rank={{ ...rank, scores }}
+      again={() => { setThrows([]); setFresh(false); }} />
       : <p role="status">{weak ? "위로 더 빠르게 쓸어 주세요." : flying ? "어디에 꽂힐까요?"
         : last ? last.score ? last.score + "점! 합계 " + sum(shown) + "점" : "빗나갔어요!" : "다트를 잡고 위로 쓸어 던져요."}</p>}
   </section>;

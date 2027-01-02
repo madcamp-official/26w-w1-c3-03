@@ -402,6 +402,8 @@ export function planDailyAndLogs(byType, put, owner, now) {
 export function planSplitMigration(rows, { source, now, ...rules }) {
   requireData(typeof source === "string" && source.length > 0 && count(now), "migration origin");
   const keys = new Set();
+  // Split storage has no game ranking table yet. Stop instead of dropping saved scores.
+  if (rows.some(row => row.entityType === "GAME_SCORE")) throw new Error("Game rankings are not supported by split storage yet");
   for (const row of rows) {
     const id = JSON.stringify([row.PK, row.SK]);
     requireData(typeof row.PK === "string" && typeof row.SK === "string" && !keys.has(id), "key");
