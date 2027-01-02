@@ -4,7 +4,7 @@
 
 ## 목표
 
-최신 단일 DynamoDB의 데이터를 [21개 분리 테이블](./SPLIT-TABLE-KEYS.md)로 옮긴다. 채팅 메시지는 본문 없이 방별 건수와 일별 집계만 보존한다.
+최신 단일 DynamoDB의 데이터를 [22개 분리 테이블](./SPLIT-TABLE-KEYS.md)로 옮긴다. 채팅 메시지는 본문 없이 방별 건수와 일별 집계만 보존한다.
 
 | SQLite 테이블 | 현 운영 DynamoDB의 주요 원본 |
 |---|---|
@@ -81,7 +81,7 @@ node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-dev --referen
 node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-dev --reference-time $ref --action verify --expected-project $project
 ```
 
-복사 도중 실패하면 쓰기를 재개하기 전에 같은 원본·기준 시각·digest로 다시 실행한다. 정확히 일치하는 항목은 재사용하고, 누락된 항목만 쓴다. 같은 키의 값이 다르거나 예상 외 항목이 있으면 중단한다. 완료 처리는 21개 테이블의 전체 필드와 초과·누락 항목을 대조하고 원본 계획을 다시 읽어 일치한 뒤에 한다. 원본 변경이나 TTL 정리로 계획이 달라졌다면 기존 진행 기록을 덮어쓰지 말고 고정된 원본과 새 대상을 준비한다.
+복사 도중 실패하면 쓰기를 재개하기 전에 같은 원본·기준 시각·digest로 다시 실행한다. 정확히 일치하는 항목은 재사용하고, 누락된 항목만 쓴다. 같은 키의 값이 다르거나 예상 외 항목이 있으면 중단한다. 완료 처리는 22개 테이블의 전체 필드와 초과·누락 항목을 대조하고 원본 계획을 다시 읽어 일치한 뒤에 한다. 원본 변경이나 TTL 정리로 계획이 달라졌다면 기존 진행 기록을 덮어쓰지 말고 고정된 원본과 새 대상을 준비한다.
 
 ## 운영 전환 전 확인
 

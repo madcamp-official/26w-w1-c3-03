@@ -4,6 +4,7 @@ import { dayMs, dayOf, shard, ttl } from "./model.mjs";
 import { boardCounts } from "./board-model.mjs";
 import { splitMessageMetric } from "./split-admin-report.mjs";
 import { sqliteTables } from "./sqlite-table-schema.mjs";
+import { rankedGames } from "../../games/rankingRules.mjs";
 
 export const migrationVersion = 1;
 const hex = (value, length) => typeof value === "string" && value.length === length && /^[a-f0-9]+$/.test(value);
@@ -64,6 +65,7 @@ const selection = {
   DAILY_WORD: "PK SK entityType word",
   DAILY_PLAY: "PK SK entityType day browser username startedAt guessedAt solvedAt guesses version name",
   DAILY_ACCOUNT: "PK SK entityType browser",
+  GAME_SCORE: "PK SK entityType name member score createdAt",
   ADMIN_EVENT: "PK SK entityType created_at actor action target",
   CLIENT_ERROR: "PK SK entityType sequence eventId created_at kind retry build browser line column_no operation status reason retries",
   SERVER_ERROR: "PK SK entityType sequence eventId created_at area operation code",
@@ -400,11 +402,25 @@ export function planDailyAndLogs(byType, put, owner, now) {
   }
 }
 
+export function planRanking(byType, put, owner) {
+  for (const row of byType("GAME_SCORE")) {
+    const game = row.PK.slice("RANKING#".length), by = row.SK.slice("SCORE#".length);
+    requireData(row.PK.startsWith("RANKING#") && rankedGames.includes(game) && row.SK.startsWith("SCORE#") &&
+      typeof row.name === "string" && row.name.length > 0 && typeof row.member === "boolean" &&
+      count(row.score) && row.score > 0 && count(row.createdAt), "game score");
+    if (row.member) {
+      requireData(by === "account:" + row.name.toLowerCase(), "game score owner");
+      owner("ACCOUNT#" + row.name.toLowerCase());
+    } else {
+      requireData(/^browser:[a-f0-9]{64}:/.test(by) && by.slice(73) === row.name.toLowerCase(), "game score owner");
+    }
+    put("game_scores", { game, owner: by, name: row.name, member: row.member, score: row.score, createdAt: row.createdAt });
+  }
+}
+
 export function planSplitMigration(rows, { source, now, ...rules }) {
   requireData(typeof source === "string" && source.length > 0 && count(now), "migration origin");
   const keys = new Set();
-  // Split storage has no game ranking table yet. Stop instead of dropping saved scores.
-  if (rows.some(row => row.entityType === "GAME_SCORE")) throw new Error("Game rankings are not supported by split storage yet");
   for (const row of rows) {
     const id = JSON.stringify([row.PK, row.SK]);
     requireData(typeof row.PK === "string" && typeof row.SK === "string" && !keys.has(id), "key");
@@ -430,6 +446,7 @@ export function planSplitMigration(rows, { source, now, ...rules }) {
   checkReportTotals(byType);
   planBoard(byType, put, now, rules);
   planDailyAndLogs(byType, put, owner, now);
+  planRanking(byType, put, owner);
   const targetRows = Object.entries(tables).flatMap(([table, items]) => [...items.keys()].sort().map(key =>
     [table, canonical(items.get(key))]));
   const sourceCounts = Object.fromEntries([...types.keys()].sort().map(type => [type, byType(type).length]));
