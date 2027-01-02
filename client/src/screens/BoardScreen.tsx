@@ -259,6 +259,7 @@ export function BoardScreen({ home }: { home: () => void }) {
   const bottom = useRef(false);
   const viewer = useRef<HTMLDialogElement>(null);
   const cancelReply = useRef<HTMLDialogElement>(null);
+  const afterDiscard = useRef<(() => void) | undefined>(undefined);
   const [zoomed, setZoomed] = useState(false);
   const pan = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -329,6 +330,19 @@ export function BoardScreen({ home }: { home: () => void }) {
       link !== (original?.url?.href ?? "") || draftCategory !== post.category;
     return !changed || window.confirm("수정한 내용을 저장하지 않고 이동할까요?");
   }
+  function leaveReply(next?: () => void) {
+    if (editingReply) {
+      const original = editingReply.composing ? "" : post?.comments.find(c => c.id === editingReply.id)?.body;
+      if (editingReply.text !== original) {
+        afterDiscard.current = next;
+        cancelReply.current?.showModal();
+        return;
+      }
+      editReply(undefined);
+      setError("");
+    }
+    next?.();
+  }
   function navigateBoard(next: string) {
     if (!canLeaveEditor()) return;
     setPhoto(undefined); setTitle(""); setLink("");
@@ -339,12 +353,7 @@ export function BoardScreen({ home }: { home: () => void }) {
     if (viewer.current?.open) return viewer.current.close();
     if (cancelReply.current?.open) return cancelReply.current.close();
     if (deleting) { confirmDelete.current?.close(); return; }
-    if (editingReply) {
-      if (editingReply.text !== (editingReply.composing ? "" : post?.comments.find(c => c.id === editingReply.id)?.body)) {
-        cancelReply.current?.showModal();
-      } else { editReply(undefined); setError(""); }
-      return;
-    }
+    if (editingReply) return leaveReply();
     if (!canLeaveEditor()) return;
     if (writing && post) {
       leaveEditor(post.id);
@@ -581,19 +590,19 @@ export function BoardScreen({ home }: { home: () => void }) {
       </div>}
     </div>;
   }
-  const navigationLocked = saving || processing || !!editingReply;
-  const locked = navigationLocked || writing;
-  const writeButton = <button className="board-action write-post" disabled={locked}
-    onClick={() => writePost()}>＋　{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
+  const navigationLocked = saving || processing;
+  const locked = navigationLocked || writing || !!editingReply;
+  const writeButton = <button className="board-action write-post" disabled={navigationLocked || writing}
+    onClick={() => leaveReply(() => writePost())}>＋　{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
   return <main className="community" data-wide={wide}>
     {wide && <header className="board-desktop">
       <div className="board-brand">
-        <button type="button" className="board-home" disabled={locked} onClick={home} aria-label="몰입 냥이 홈으로" title="홈으로">
+        <button type="button" className="board-home" disabled={navigationLocked || writing} onClick={() => leaveReply(home)} aria-label="몰입 냥이 홈으로" title="홈으로">
           <BoardCat index={2} /><b>몰입 냥이</b>
         </button>
         <span className="board-location">몰캠 게시판</span>
       </div>
-      <div inert={navigationLocked}><Filters value={category} select={navigateBoard} /></div>
+      <div inert={navigationLocked}><Filters value={category} select={next => leaveReply(() => navigateBoard(next))} /></div>
       {!writing && writeButton}
     </header>}
     <div className="board-layout" data-writing={writing}>
@@ -724,7 +733,12 @@ export function BoardScreen({ home }: { home: () => void }) {
           </>}
           {editingReply?.id === reply.id && <div className="board-reply-edit">
             <textarea autoFocus rows={2} aria-label={editingReply.composing ? "답글" : "댓글 수정 내용"} placeholder={editingReply.composing ? "답글을 적어 주세요" : undefined} maxLength={200} readOnly={saving}
-              value={editingReply.text} onChange={e => editReply({ ...editingReply, text: e.target.value })} />
+              value={editingReply.text} onChange={e => editReply({ ...editingReply, text: e.target.value })}
+              onKeyDown={e => {
+                if (!editingReply.composing || e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
+                e.preventDefault();
+                if (!e.repeat) void submitReply();
+              }} />
             <div><small>{editingReply.text.length} / 200</small>
               <button disabled={saving} onClick={back}>취소</button>
               <button className="board-action" disabled={saving || !editingReply.text.trim()}
@@ -752,11 +766,17 @@ export function BoardScreen({ home }: { home: () => void }) {
     </> : !error && <p role="status">불러오는 중…</p>)}
     </div>}
     </div>
-    <dialog className="board-confirm" ref={cancelReply} aria-labelledby="cancel-reply-title">
+    <dialog className="board-confirm" ref={cancelReply} aria-labelledby="cancel-reply-title"
+      onClose={() => { afterDiscard.current = undefined; }}>
       <h2 id="cancel-reply-title">{editingReply?.composing ? "답글 작성을 그만둘까요?" : "댓글 수정을 그만둘까요?"}</h2>
       <p>작성한 내용은 저장되지 않아요.</p>
       <div><button onClick={() => cancelReply.current?.close()}>{editingReply?.composing ? "계속 작성" : "계속 수정"}</button>
-        <button onClick={() => { cancelReply.current?.close(); editReply(undefined); setError(""); }}>{editingReply?.composing ? "작성 취소" : "수정 취소"}</button></div>
+        <button onClick={() => {
+          const next = afterDiscard.current;
+          cancelReply.current?.close();
+          editReply(undefined); setError("");
+          next?.();
+        }}>{editingReply?.composing ? "작성 취소" : "수정 취소"}</button></div>
     </dialog>
     <dialog className="board-confirm" ref={confirmDelete} aria-labelledby="delete-title" aria-describedby="delete-note"
       onCancel={e => { if (saving) e.preventDefault(); }} onClose={() => setDeleting(undefined)}>
