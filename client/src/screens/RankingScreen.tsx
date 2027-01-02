@@ -4,10 +4,11 @@ import { names } from "./GamePanel";
 import { GameSticker } from "./GameSticker";
 import { RankingForm } from "./RankingForm";
 import { useSoloScale } from "./SoloPC";
+import { formatRecord, isTimed } from "./soloRecords";
 
-export type RankedGame = "darts" | "yacht";
-// 끝난 판을 랭킹으로 넘기는 값. scores는 서버가 합계를 확인할 다트나 족보별 점수이고,
-// registered는 이미 올린 판의 점수다.
+export type RankedGame = "baseball" | "word" | "darts" | "yacht";
+// 끝난 판을 랭킹으로 넘기는 값. scores는 서버가 합계를 확인할 다트나 족보별 점수이거나 걸린 시간(ms) 하나이고,
+// registered는 이미 올린 판의 scores다.
 export type RankProps = { registered?: number[]; onRank: (scores: number[], total: number) => void };
 
 type Entry = { rank: number; name: string; member: boolean; score: number; createdAt: number; mine?: boolean };
@@ -15,7 +16,7 @@ type Ranking = { username: string | null; admin: boolean; total: number; ranking
 
 const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
 
-// 게임이 끝나면 바로 열리는 전체 화면. total은 이번 판의 점수이고, scores는 아직 올리지 않은 점수다.
+// 게임이 끝나면 바로 열리는 전체 화면. total은 이번 판의 점수나 걸린 시간이고, scores는 아직 올리지 않은 기록이다.
 // 회원이면 열자마자 아이디로 올리고, 손님이면 이름을 적고 눌러야 올린다.
 export function RankingScreen({ game, scores, total, onRegistered, again, close }: {
   game: RankedGame; scores?: number[]; total?: number; onRegistered: () => void; again: () => void; close: () => void;
@@ -77,20 +78,20 @@ export function RankingScreen({ game, scores, total, onRegistered, again, close 
       <button onClick={close}><span aria-hidden="true">‹</span> 돌아가기</button>
     </header>
     <section className="game-panel ranking-panel">
-      <div className="game-title">{ended && <p className="pen">이번 점수 {total}점</p>}<h2 role="status">{title}</h2></div>
+      <div className="game-title">{ended && <p className="pen">이번 {isTimed(game) ? "기록" : "점수"} {formatRecord(game, total)}</p>}<h2 role="status">{title}</h2></div>
       {total === 0 ? <p>0점은 랭킹에 올라가지 않아요.</p>
         : ended && data?.admin ? <p>관리자는 랭킹에 올라가지 않아요.</p>
         : waiting ? data && !data.username ? <RankingForm busy={busy} submit={name => run(() => register(name), "기록을 올리지 못했어요.")} />
           : data && !notice && <p>기록을 올리는 중이에요.</p>
-        : mine && mine.score !== total && <p>내 최고 기록은 {mine.score}점이에요.</p>}
+        : mine && mine.score !== total && <p>내 최고 기록은 {formatRecord(game, mine.score)}{isTimed(game) ? "예요." : "이에요."}</p>}
       {notice && <p role="alert">{notice}</p>}
       <div className="daily-ranking">
-        <b>전체 랭킹 <small>같은 점수는 먼저 올린 순서</small></b>
+        <b>전체 랭킹 <small>{isTimed(game) ? "빨리 맞힌 순서" : "같은 점수는 먼저 올린 순서"}</small></b>
         {data?.ranking.length ? <ol>
           {data.ranking.map(({ rank, name, member, score, createdAt, mine }) => <li key={rank} data-mine={mine}>
             <strong>{rank}등</strong>
             <span>{name}{!member && <small className="guest">손님</small>}{mine && <small>나</small>}</span>
-            <div>{score}점<small>{date.format(createdAt)}</small></div>
+            <div>{formatRecord(game, score)}<small>{date.format(createdAt)}</small></div>
           </li>)}
         </ol> : <p role="status">{data ? "아직 등록한 사람이 없어요." : notice ? "" : "불러오는 중이에요."}</p>}
       </div>
