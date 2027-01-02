@@ -1,9 +1,8 @@
 /* Only the seven games opened from the solo lobby use these controls. */
 .solo-play {
-  --ink: #392e29;
   --accent: #cde8ff;
   color: var(--ink);
-  background: var(--paper);
+  background: linear-gradient(var(--green), var(--paper) clamp(145px, 30cqh, 265px));
 }
 .solo-play[data-kind="tic"] { --accent: #e4f3bb; }
 .solo-play[data-kind="gomoku"] { --accent: #ffdeb0; }
@@ -30,9 +29,8 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  background: white;
-  border: 2px solid;
-  box-shadow: 0 2px;
+  background: var(--paper);
+  border: 1px solid;
   font: 16px var(--ui);
   min-height: 40px;
 }
