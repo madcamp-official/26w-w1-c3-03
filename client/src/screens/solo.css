@@ -1,25 +1,22 @@
 /* 홈에서 혼자 하는 게임과 오늘의 단어. */
+.solo-menu { background: var(--green); }
 .solo > header p { font-size: 20px; }
 .solo > .solo-heading {
   max-width: 560px; padding: calc(env(safe-area-inset-top) + 14px) 16px 2px;
-  background: var(--paper); border: 0; color: #392e29; gap: 6px;
+  background: transparent; border: 0; color: var(--ink); gap: 6px;
 }
 .solo-heading h1 {
   display: flex; align-items: center; gap: clamp(4px, 2cqw, 10px);
   font: clamp(18px, 6.3cqw, 29px)/1.25 var(--ui); white-space: nowrap;
 }
 .solo-heading h1 svg { width: clamp(34px, 11cqw, 52px); transform: rotate(-9deg); }
-.solo-heading h1 span {
-  background: linear-gradient(transparent 62%, var(--green) 62% 94%, transparent 94%);
-}
 .solo > .solo-heading button {
   display: flex; align-items: center; gap: 5px; padding: 0 clamp(9px, 3cqw, 16px);
-  border: 2px solid; background: #fff; box-shadow: 0 2px #392e29;
+  border: 1px solid; background: var(--paper);
   font: clamp(14px, 4cqw, 17px)/1 var(--ui);
 }
 .solo-heading button svg { width: 18px; }
-.solo-heading button:hover { background: #fff3ce; }
-.solo-heading button:enabled:active { transform: translateY(2px); box-shadow: none; }
+.solo-heading button:hover { background: #edf6d5; }
 .solo-open {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px;
   padding: 4px 14px; border: 1.5px solid; background: #c9def5; font-size: clamp(14px,4cqw,17px);
@@ -32,10 +29,22 @@
 }
 .solo-lobby small { color: var(--muted); font-size: 13px; }
 .solo-lobby .solo-choices button {
+  background: var(--paper); border: 1px solid var(--ink); box-shadow: none;
+  color: var(--muted);
   flex-direction: column; gap: 5px; padding: 10px 5px; text-align: center; font-size: 12px;
 }
-.solo-choices .game-sticker { width: clamp(44px, 15cqw, 60px); }
-.solo-choices button b { font-size: clamp(17px, 5.4cqw, 20px); }
+.solo-choices .game-sticker {
+  width: clamp(46px, 15cqw, 60px); padding: 4px;
+  background: var(--card); border-radius: 50%;
+}
+@media (hover: hover) {
+  .solo-lobby .solo-choices button:hover { background: #f6fbe9; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .solo-choices .game-sticker { transition: translate .16s ease; }
+  .solo-choices button:hover .game-sticker { translate: 0 -3px; }
+}
+.solo-choices button b { color: var(--ink); font-size: clamp(17px, 5.4cqw, 20px); }
 .solo-choices button .solo-info { display: flex; flex: 1; flex-direction: column; align-items: center; }
 .solo-lobby .pc-only { display: none; }
 .daily-tag, .solo-info .compact-only { display: contents; }
@@ -54,6 +63,27 @@
 
 /* 홈의 버튼이 한 줄 늘어난 만큼 고양이를 줄여 시작 버튼과 붙지 않게 한다. */
 @media (width < 800px) {
+  .solo-menu .solo-choices button {
+    min-height: min(21cqh, 188px);
+    justify-content: center;
+    gap: clamp(4px, 1cqh, 10px);
+  }
+  .solo-choices button .solo-info { flex: none; gap: 2px; }
+  .solo-choices span small { color: var(--muted); }
+  @container (height >= 760px) {
+    .solo-menu .solo-choices .game-sticker { width: min(18cqw, 72px); }
+    .solo-menu .solo-choices button { font-size: 13px; }
+    .waiting-game > .solo-lobby { gap: 16px; }
+  }
+  @container (height < 670px) {
+    .waiting-game > .solo-lobby { padding-block: 8px max(8px, env(safe-area-inset-bottom)); gap: 8px; }
+    .solo-menu .daily-open { padding: 7px 10px; gap: 8px; }
+    .solo-menu .daily-open .game-sticker { width: 40px; }
+    .solo-menu .solo-choices { gap: 8px; }
+    .solo-menu .solo-choices button { min-height: 0; padding: 5px; gap: 2px; }
+    .solo-menu .solo-choices .game-sticker { width: 36px; padding: 2px; }
+    .solo-choices span small { padding-top: 0; }
+  }
   .home .home-actions:has(.solo-open) { padding-bottom: clamp(7px,1.4cqh,14px); }
   .home:has(.solo-open) .pair { max-width: min(92cqw, 38cqh); }
   @container (height < 715px) { .home:has(.solo-open) .pair { max-width: 28cqh; } }
@@ -63,12 +93,12 @@
 /* 오늘의 단어 */
 .daily-open {
   flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px;
-  border: 2px solid #40332c; border-radius: 21px; background: #c9def5; box-shadow: inset 0 3px #fff8, 0 3px #40332c;
+  border-radius: 24px; background: var(--ink); color: var(--paper);
   font: 500 13px/1.4 var(--text); word-break: keep-all; text-align: left; text-wrap: balance;
 }
-.daily-open b { display: block; font: 22px/1.3 var(--ui); }
+.daily-open b { color: var(--green); display: block; font: 22px/1.3 var(--ui); }
 .daily-open .game-sticker { width: 56px; }
-.daily-open:active { transform: translateY(2px); box-shadow: 0 1px #40332c; }
+
 .daily > p { margin: 0; font: 17px/1.4 var(--ui); word-break: keep-all; }
 .daily > .daily-name { padding: 7px 14px; border-radius: 14px; background: #f2f5df; font-size: 15px; overflow-wrap: anywhere; }
 .daily-name b { padding: 0 3px; color: #a34219; }
@@ -113,6 +143,13 @@
   .solo-choices .game-sticker { width: clamp(56px, 10cqh, 84px); }
   .solo-choices button b { font-size: 25px; }
   .solo-choices span small { font-size: 16px; }
+  @container (height < 710px) {
+    .waiting-game > .solo-lobby { gap: 12px; padding-block: 14px; }
+    .solo-lobby .solo-choices button { gap: 5px; padding-block: 9px; }
+    .solo-lobby .solo-choices .game-sticker { width: 48px; }
+    .daily-open { padding: 10px; }
+    .daily-open .game-sticker { width: 54px; }
+  }
 
   .waiting-game > .game-panel { padding: 20px 28px 24px; }
   .waiting-game > .game-panel:has(> :is(.board-space, .darts-area, .guess-records, .daily-ranking)) {

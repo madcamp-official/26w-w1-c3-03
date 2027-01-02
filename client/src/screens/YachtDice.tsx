@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { Paw } from "./DicePaw";
 import { DICE } from "../../../server/games/yachtRules.mjs";
 import { FLIGHT, lift, normals, restYaw, resting, rollPose, turn, type Pose } from "./diceMotion";
 
@@ -22,7 +23,9 @@ export function Die({ value }: { value: number }) {
 
 function Cube() {
   return <span className="cube" aria-hidden="true">
-    {normals.map((_, i) => <i key={i} data-face={i + 1}><svg viewBox="0 0 48 48">{dots(i + 1)}</svg></i>)}
+    {normals.map((_, i) => <i key={i} data-face={i + 1}>
+      <svg viewBox="0 0 48 48">{i === 0 ? <Paw /> : dots(i + 1)}</svg>
+    </i>)}
   </span>;
 }
 
@@ -36,7 +39,7 @@ function draw(slot: HTMLElement, pose: Pose | null) {
   cube.querySelectorAll<HTMLElement>("[data-face]").forEach((face, i) => {
     const [nx, ny, nz] = turn(m, normals[i]);
     const lit = Math.max(0, nx * light[0] + ny * light[1] + nz * light[2]);
-    face.style.setProperty("--shade", (.42 * (1 - Math.min(1, lit / light[2]))).toFixed(3));
+    face.style.setProperty("--shade", (.29 * (1 - Math.min(1, lit / light[2]))).toFixed(3));
   });
   const shadow = slot.querySelector<HTMLElement>(".die-shadow")!;
   shadow.style.transform = `translate3d(${x + high * 5}px, ${y + high * 6}px, 1px) scale(${1 + high * .12})`;
@@ -190,7 +193,9 @@ export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pen
       <svg viewBox="0 0 100 124">
         <ellipse className="cup-inside" cx="50" cy="28" rx="40" ry="14" />
         <g className="cup-dice">{[30, 52, 70].map(x => <g key={x} transform={`translate(${x} 28)`}>
-          <g className="cup-die"><rect x="-11" y="-11" width="22" height="22" rx="5" /><circle r="2.6" /><circle cx="-5" cy="-5" r="2.2" /><circle cx="5" cy="5" r="2.2" /></g>
+          <g className="cup-die"><rect x="-11" y="-11" width="22" height="22" rx="6" />
+            <g transform="scale(.46) translate(-24 -24)">{x === 52 ? <Paw /> : dots(x === 30 ? 3 : 4)}</g>
+          </g>
         </g>)}</g>
         <path className="cup-body" d="M10 28 C12 47 88 47 90 28 L82 108 C80 124 20 124 18 108 Z" />
         <path className="cup-band" d="M12.5 53 C18 70 82 70 87.5 53 L86 69 C80 85 20 85 14 69 Z" />

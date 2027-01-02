@@ -1,48 +1,41 @@
 /* 1280 × 720 시안. 게임 진행 중에는 기존 레이아웃을 사용한다. */
 @media (min-width: 960px) and (any-pointer: fine) {
-  body:has(.solo-menu) { background: var(--paper); }
   .solo-menu {
-    --brown: #392e29;
     --scale: clamp(12px, min(1.33cqw, 2.39cqh), 16px);
-    font-size: var(--scale); color: var(--brown);
+    font-size: var(--scale); color: var(--ink);
     justify-content: safe center; overflow-y: auto;
   }
   .solo-menu .pc-only { display: block; }
-  .solo-menu .compact-only, .solo-menu .solo-heading svg { display: none; }
+  .solo-menu .compact-only { display: none; }
   .solo-menu > .solo-heading {
-    width: 72em; max-width: 96%; padding: 0; min-height: 4.125em;
+    width: 70em; max-width: 90%; padding: 0 0 .75em; min-height: 4.125em; border-bottom: 1px solid;
   }
-  .solo-menu .solo-heading h1 { font-size: 2.4375em; gap: .38em; }
-  .solo-menu .solo-heading h1::before, .solo-menu .solo-heading button::before,
+  .solo-menu .solo-heading h1 { font-size: 2em; gap: .38em; }
   .solo-menu .daily-action::after, .solo-menu .solo-info small::before {
     content: ""; display: block; aspect-ratio: 1; background: center / contain no-repeat;
   }
-  .solo-menu .solo-heading h1::before { width: 1.59em; background-image: url("./solo-art/pad.svg"); }
   .solo-menu > .solo-heading button {
     width: 6.24em; height: 2.38em; justify-content: center; padding: 0; gap: .52em;
-    font-size: 1.3125em; box-shadow: 0 3px var(--brown);
+    font-size: max(16px, 1.125em);
   }
-  .solo-menu .solo-heading button::before { width: 1.14em; background-image: url("./solo-art/home.svg"); }
-  .solo-menu > .solo-heading button:active { box-shadow: none; }
 
   .waiting-game.solo-menu > .solo-lobby {
-    flex: none; display: grid; width: 72em; max-width: 96%; overflow: visible;
-    padding: 1.75em 0 .75em; grid-template-columns: 1fr 1.9375fr;
-    grid-template-rows: 31em auto; gap: 1.5em;
+    flex: none; display: grid; width: 70em; max-width: 90%; overflow: visible;
+    padding: 2.2em 0 .75em; grid-template-columns: 1fr 1.9375fr;
+    grid-template-rows: 31em auto; gap: 1.5em 2.5em;
   }
   .solo-menu .solo-lobby > :is(:first-child,:last-child) { margin: 0; }
   .solo-menu .solo-lobby > small { grid-column: 2; font-size: max(13px, .875em); }
   .solo-menu .daily-open {
     flex-direction: column; gap: 0; padding: 1.65em 0 1.9em;
-    text-align: center; font-size: inherit; background: #cce8ff;
-    border: 2.5px solid var(--brown); border-radius: 1.875em; box-shadow: 0 5px var(--brown);
+    text-align: center; font-size: inherit; background: transparent; color: var(--ink);
   }
   .solo-menu .daily-tag {
     display: flex; align-items: center; justify-content: center; gap: .5em;
-    height: 2.125em; width: 8.125em; background: white; border-radius: 2em; font-weight: 700;
+    height: 2.125em; width: 8.125em; background: var(--paper); border-radius: 2em; font-weight: 700;
   }
   .solo-menu .daily-tag .game-sticker { width: 1.625em; transform: none; }
-  .solo-menu .daily-open b { margin: .18em 0 .1em; font-size: 3em; }
+  .solo-menu .daily-open b { margin: .25em 0 .1em; font-size: 3em; color: var(--ink); }
   .solo-menu .daily-cat {
     position: relative; width: 20em; height: 12.1875em; margin: auto 0;
     display: flex; justify-content: center; align-items: flex-start; padding-top: 7.375em; gap: .5em;
@@ -53,40 +46,38 @@
   .daily-cat i {
     position: relative; display: grid; place-items: center; width: 1.69em; height: 1.69em;
     font: 2.4375em/1 var(--ui); border: 3px solid; border-radius: .36em;
-    background: var(--paper); box-shadow: 0 4px var(--brown);
+    background: var(--paper); box-shadow: 0 4px var(--ink);
   }
   .daily-cat i:first-child { background: var(--green); }
   .daily-cat i:last-child { background: #ffde75; }
   .solo-menu .daily-action {
     display: flex; align-items: center; justify-content: center; gap: .75em;
-    width: 83.33%; min-height: 2.54em; border-radius: .83em;
-    color: var(--paper); background: var(--brown); font: 1.5em var(--ui);
+    width: 83.33%; min-height: 2.54em; border-radius: 2em;
+    color: var(--green); background: var(--ink); font: 1.5em var(--ui);
   }
   .solo-menu .daily-action::after { width: 1em; background-image: url("./solo-art/arrow.svg"); }
-  .solo-menu .daily-open:hover .daily-action { background: #533f34; }
-  .solo-menu .daily-open:active { box-shadow: 0 2px var(--brown); }
+  .solo-menu .daily-open:hover .daily-action { background: #343a26; }
 
   .solo-menu .solo-lobby > .solo-choices {
     max-width: none; width: 100%; grid-template-columns: repeat(2, minmax(0,1fr));
-    grid-template-rows: repeat(3, 1fr); gap: 1.25em 1.5em;
+    grid-template-rows: repeat(3, 1fr); gap: 1em;
   }
   .solo-menu .solo-choices button {
     flex-direction: row; text-align: left; font-size: inherit; gap: 1em; padding: 0 .9em;
-    border-radius: 1.5em; border-color: var(--brown); box-shadow: 0 4px var(--brown);
+    border-radius: 1.5em;
   }
   .solo-menu .solo-choices button::after {
     content: ""; position: absolute; right: 1em; top: 1.5em; opacity: 1;
     width: 1.125em; height: 1.125em; transform: none; background: url("./solo-art/next.svg") center / contain no-repeat;
   }
-  .solo-menu .solo-choices .game-sticker { width: 5.5em; }
+  .solo-menu .solo-choices .game-sticker { width: 5em; padding: .45em; }
   .solo-menu .solo-choices .solo-info { align-items: flex-start; gap: .375em; }
-  .solo-menu .solo-info b { margin: 0; font-size: 1.75em; color: var(--brown); }
+  .solo-menu .solo-info b { margin: 0; font-size: 1.75em; color: var(--ink); }
   .solo-menu .solo-info > .pc-only { font-size: max(12px, .9375em); }
   .solo-menu .solo-info small {
     display: flex; align-items: center; gap: .5em; padding: .35em .85em;
-    margin-top: .45em; background: #fffa; border-radius: 2em;
-    font: 700 max(11px, .875em)/1.4 var(--text); color: var(--brown);
+    margin-top: .45em; background: #eff3e3; border-radius: 2em;
+    font: 700 max(11px, .875em)/1.4 var(--text); color: var(--ink);
   }
   .solo-menu .solo-info small::before { width: 1.28em; background-image: url("./solo-art/cup.svg"); }
-  .solo-menu .solo-choices button:enabled:active { box-shadow: 0 1px var(--brown); }
 }

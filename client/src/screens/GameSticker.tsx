@@ -1,3 +1,4 @@
+import { Paw } from "./DicePaw";
 import type { GameKind } from "../types";
 
 function Smile() {
@@ -76,12 +77,9 @@ function Sticker({ kind }: { kind: StickerKind }) {
       <path d="m41 19 1-8 9-8 1 7 6 1-9 9Z" fill="#83dccc"/>
     </>;
     case "yacht": return <>
-      <rect x="9" y="9" width="42" height="43" rx="10" fill="#ffb553"/>
-      <rect x="9" y="6" width="42" height="40" rx="10" fill="#fffaf0"/>
-      <g fill="#41322b" stroke="none">
-        {[19,41].map(x => <g key={x}><circle cx={x} cy="16" r="4"/><circle cx={x} cy="36" r="4"/></g>)}
-        <circle cx="30" cy="26" r="4.5" fill="#fa7058"/>
-      </g>
+      <rect x="8" y="11" width="44" height="43" rx="12" fill="#f3bf69"/>
+      <rect x="8" y="5" width="44" height="42" rx="12" fill="#fff9e5"/>
+      <g transform="translate(6 2)" fill="#e8514f" stroke="none"><Paw /></g>
     </>;
   }
 }
