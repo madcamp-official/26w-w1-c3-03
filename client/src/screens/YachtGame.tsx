@@ -62,9 +62,8 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
   const rolled = rolls > 0;
   const canRoll = active && rolls < ROLLS && !(rolled && held.every(Boolean));
   const canPick = active && rolled;
-  // 접기/펼치기는 이번 굴림에만 적용하고 다음 결과가 나오면 다시 펼친다.
-  const [sheet, setSheet] = useState<{ move: number; open: boolean }>();
-  const expanded = !settling && (sheet?.move === move ? sheet.open : rolled && turn === mine);
+  // 족보는 굴림이나 차례가 바뀌어도 사용자가 선택한 상태를 유지한다.
+  const [expanded, setExpanded] = useState(false);
   const sums = scores.map(totals);
   const round = Math.min(COUNT, Math.min(...counts) + 1);
   const columns = scores.map((_, seat) => seat);
@@ -108,7 +107,7 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
         <button disabled={!canRoll} onClick={() => roll(false)}>
           {!rolled ? "주사위 굴리기" : rolls === ROLLS ? "다 굴렸어요" : <>다시 굴리기 <small>{ROLLS - rolls}번 남음</small></>}</button>
         <button className="yacht-toggle" aria-expanded={expanded} disabled={settling}
-          onClick={() => setSheet({ move, open: !expanded })}>
+          onClick={() => setExpanded(open => !open)}>
           {expanded ? "족보 접기" : "족보 보기"} <span aria-hidden="true">{expanded ? "⌄" : "⌃"}</span>
         </button>
         <button disabled={!canPick || category === undefined} onClick={() => category !== undefined && onScore(category)}>
