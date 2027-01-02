@@ -37,10 +37,17 @@ export function CatProvider({ pair, caller = pair, outfit, partner, children }: 
   </Caller.Provider></Cats.Provider>;
 }
 
-function Accessories({ other = false }: { other?: boolean }) {
+function Accessories({ pair, other = false }: { pair: number; other?: boolean }) {
   const { outfit, partner } = useContext(Outfits);
-  return (other ? partner : outfit)?.map(id => Object.hasOwn(pieces, id) &&
-    <PieceImage key={id} name={id} piece={id} className={"cat-piece s" + pieces[id].slot + (other ? " other" : "")} />);
+  const worn = other ? partner : outfit;
+  if (!worn?.length) return null;
+  return <>
+    {worn.map(id => Object.hasOwn(pieces, id) &&
+      <PieceImage key={id} name={id} piece={id} className={"cat-piece s" + pieces[id].slot + (other ? " other" : "")} />)}
+    {/* 원본에서 컵과 앞발만 옷 위로 올려 각 고양이의 색을 유지한다. */}
+    <img className={"cat-phone " + (other ? "right" : "left")} draggable={false}
+      src={`/cats/sets/pair-${pair + 1}.svg`} alt="" />
+  </>;
 }
 
 export function CatArt({ className = "", describe = false, expression }: { className?: string; describe?: boolean; expression?: number }) {
@@ -61,8 +68,8 @@ export function CatArt({ className = "", describe = false, expression }: { class
       <img draggable={false} className={"expression eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />
       {pair === 5 && <img draggable={false} className={"expression second eye-" + eyes} src={`/cats/sets/eyes-${eyes}.svg`} alt="" />}
     </span>}
-    <Accessories />
-    <Accessories other />
+    <Accessories pair={pair} />
+    <Accessories pair={receiver} other />
   </span>;
 }
 
@@ -166,7 +173,7 @@ export function ReceiverArt({ reaction }: { reaction?: keyof typeof doodles }) {
   return <span className="cat-art receiver" data-pair={pair + 1}>
     <img draggable={false} className="coat" src={src} alt="" />
     {reaction && <img draggable={false} key={reaction} className={`cat-ears ${reaction}`} src={src} alt="" />}
-    <Accessories other />
+    <Accessories pair={pair} other />
   </span>;
 }
 
