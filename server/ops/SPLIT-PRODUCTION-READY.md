@@ -1,6 +1,19 @@
 # 운영용 분리 테이블 준비
 
-2027-01-02 시드니(ap-southeast-2)에 운영용 분리 테이블 22개를 만들고 firecamp 역할에 접근 권한을 추가했다. 데이터 이전과 서버 전환은 하지 않았다. 운영 서버는 계속 `flowcat-chat-prod`를 사용한다.
+2027-01-02 시드니(ap-southeast-2)에 운영용 분리 테이블 22개를 만들고 firecamp 역할에 접근 권한을 추가했다. 같은 날 17:03에 서비스를 멈추고 데이터를 옮긴 뒤 17:10에 분리 저장소로 다시 시작했다.
+
+## 전환 기록
+
+| 항목 | 값 |
+|---|---|
+| 기준 시각 | 1798877022282 (2027-01-02 17:03:42 KST) |
+| digest | e29e5eec06baca6dfb99f9cca14b6d1ab5fef04511c764d8ab198ac2e71ce40c |
+| 저장한 항목 | 934개. 전수 대조 통과 |
+| 메시지 | 본문 1,212개는 옮기지 않고 건수만 보존 |
+
+설정은 `/etc/systemd/system/campfire.service.d/zz-split.conf`에서 `DB_DRIVER=dynamodb-split`, `DYNAMODB_SPLIT_ENV=prod`로 덮어쓴다. 원래 서비스 정의에는 `DB_DRIVER=dynamodb`가 남아 있다. 이 파일을 지우면 기존 테이블을 쓰게 되므로 아래 되돌리기 절차 없이 지우지 않는다.
+
+기존 테이블 `flowcat-chat-prod`와 과거 채팅 본문은 삭제하지 않았다.
 
 처음 21개를 만든 뒤 게임 랭킹용 `flowcat-game-scores-prod`와 그 권한을 추가했다.
 
@@ -36,7 +49,7 @@ $env:AWS_REGION = "ap-southeast-2"
 node server/db/dynamodb/prepare-split-production.mjs --action verify --expected-project $project
 ```
 
-## 전환 전에 남은 작업
+## 전환 전에 확인한 내용
 
 - 이전 도구와 서버는 운영용 분리 테이블을 지원한다. 서버는 `DYNAMODB_SPLIT_ENV=prod`일 때 운영 원본의 이전 완료 표시를 확인하고, 없으면 시작하지 않는다.
 - 2027-01-02 서비스 운영 중에 실행한 읽기 전용 계획은 모든 집계·관계 검사를 통과했다. 메시지 1,212개는 본문 없이 건수로 보존된다.
@@ -76,7 +89,7 @@ node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-prod --refere
 2. 기준 시각을 고정해 `plan`을 실행한다. 조회만 한다. 추가·수정·삭제 건수를 종류별로 확인한다.
 3. 출력된 digest로 `apply`를 실행한다. 중간에 실패하면 서비스를 켜지 말고 같은 명령을 다시 실행한다. digest가 달라졌다면 `plan`부터 다시 한다.
 4. `verify`를 실행한다. 기존 서버를 켜기 전에만 쓸 수 있다.
-5. `DB_DRIVER=dynamodb`로 바꾸고 서비스를 시작한다. 로그인·게시판·채팅·랭킹을 확인한다.
+5. `zz-split.conf`를 지우고 `sudo systemctl daemon-reload`를 실행한 뒤 서비스를 시작한다. 로그인·게시판·채팅·랭킹을 확인한다.
 
 ```powershell
 $ref = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
