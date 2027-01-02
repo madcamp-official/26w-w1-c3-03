@@ -2,23 +2,34 @@ import { memo, useEffect, useRef, useState } from "react";
 import { CatArt } from "../Cats";
 import { SoloGuess } from "./SoloGuess";
 import { clampCat, field, startFish, stepFish, type Falling } from "./waitingGames";
+import { GameSticker } from "./GameSticker";
 import "./waitingGame.css";
+import "./soloPlay.css";
 
 export const soloGames = { fish: "생선 받기", baseball: "숫자야구" };
 export type SoloGame = keyof typeof soloGames;
 
+export function WaitingSticker({ kind }: { kind: SoloGame }) {
+  return kind === "baseball" ? <GameSticker kind="baseball" /> :
+    <svg className="game-sticker" viewBox="0 0 40 40" aria-hidden="true">
+      <ItemArt kind="fish" />
+      <path d="m27 1 1.6 4.4L33 7l-4.4 1.6L27 13l-1.6-4.4L21 7l4.4-1.6Z" fill="#ffda60" stroke="currentColor" strokeWidth="1.5" />
+    </svg>;
+}
+
 // 매칭되면 App이 대기 화면을 통째로 바꾸므로 게임은 그 자리에서 끝난다.
 export function WaitingGame({ kind, clock, onClose }: { kind: SoloGame; clock: string; onClose: () => void }) {
-  return <main className="waiting-game">
+  return <main className="waiting-game solo-play matching-play" data-kind={kind}>
     <header>
-      <p>상대를 찾고 있어요<span className="inline-dots" aria-hidden="true"><i /><i /><i /></span><b>{clock}</b></p>
-      <button onClick={onClose}>그만하기</button>
+      <h1><WaitingSticker kind={kind} />{soloGames[kind]}</h1>
+      <p>매칭 중<span className="inline-dots" aria-hidden="true"><i /><i /><i /></span><b>{clock}</b></p>
+      <button onClick={onClose}><span aria-hidden="true">‹</span> 그만하기</button>
     </header>
     {kind === "fish" ? <FishGame /> : <SoloGuess kind="baseball" />}
   </main>;
 }
 
-export function ItemArt({ kind }: { kind: Falling["kind"] }) {
+function ItemArt({ kind }: { kind: Falling["kind"] }) {
   if (kind === "cucumber") return <g className="cucumber">
     <rect x="13" y="1" width="14" height="38" rx="7" transform="rotate(24 20 20)" />
     <path d="M19 9l-2 5M24 16l-2 5M17 22l-2 5M21 28l-2 5" />
@@ -113,7 +124,7 @@ function FishGame() {
 
   return <section className="fish-game" data-phase={over ? "over" : playing ? "playing" : "ready"}
     onPointerDown={event => {
-      if (over) return;
+      if (over || (event.target as Element).closest("button")) return;
       event.currentTarget.setPointerCapture(event.pointerId);
       follow(event.clientX);
       start(true);
@@ -143,7 +154,7 @@ function FishGame() {
             <svg viewBox="0 0 40 40" aria-hidden="true"><ItemArt kind={kind} /></svg>{label}</li>)}
         </ul>
       </>}
-      {over ? <button onClick={restart}>한 판 더</button> : !started && <b>눌러서 시작</b>}
+      {over ? <button onClick={restart}>한 판 더</button> : !started && <button onClick={() => start(true)}>눌러서 시작</button>}
     </div>
   </section>;
 }
