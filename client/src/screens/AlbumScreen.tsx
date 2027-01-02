@@ -22,14 +22,14 @@ export function AlbumButton({ album, open, disabled }: { album: Collection; open
   </button>;
 }
 
-export function AlbumScreen({ album, home, start, initial = null, initialTab = "cats" }: { initialTab?: "cats" | "homeRecords" | "homeCloset"; initial?: number | null; album: Collection; home: () => void; start: () => void }) {
+export function AlbumScreen({ album, home, start, initial = null, initialTab = "cats" }: { initialTab?: "cats" | "homeRecords" | "homeTitles" | "homeCloset"; initial?: number | null; album: Collection; home: () => void; start: () => void }) {
   const { entries, count, fresh, markRead } = album;
   const [selected, select] = useState<number | null>(initial);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const detail = selected !== null;
   const entry = detail ? entries[selected] : null;
   const back = () => detail ? go("back", () => select(null)) : home();
-  const [tab, setTab] = useState<"cats" | "rewards" | "edit" | "records" | "homeRecords" | "homeCloset">(initialTab);
+  const [tab, setTab] = useState<"cats" | "rewards" | "edit" | "records" | "homeRecords" | "homeTitles" | "homeCloset">(initialTab);
   const openRewards = () => setTab("rewards");
   const editing = tab === "edit" || tab === "homeCloset";
   const leaveCloset = tab === "homeCloset" ? home : openRewards;
@@ -46,9 +46,10 @@ export function AlbumScreen({ album, home, start, initial = null, initialTab = "
       </button>
     </nav>
   </header>;
-  if (tab === "records" || tab === "homeRecords") return <AchievementScreen album={album}
-    backLabel={tab === "homeRecords" ? "홈으로" : "도감으로"}
-    home={tab === "homeRecords" ? home : openRewards} openCloset={() => setTab("edit")} />;
+  if (tab === "records" || tab === "homeRecords" || tab === "homeTitles") return <AchievementScreen album={album}
+    initialTab={tab === "homeTitles" ? "칭호" : undefined}
+    backLabel={tab === "records" ? "도감으로" : "홈으로"}
+    home={tab === "records" ? openRewards : home} openCloset={() => setTab("edit")} />;
   if (editing && !album.sessionId) return <AccountScreen closet home={leaveCloset} onLogin={album.login} />;
   if (loading) return <main className="closet"><button onClick={leaveCloset}>‹ {tab === "homeCloset" ? "홈으로" : "도감으로"}</button>
     <p role="status">{album.error || "옷장을 열고 있어요…"}</p></main>;

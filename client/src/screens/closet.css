@@ -8,7 +8,7 @@
 .closet-line { display:flex; align-items:center; justify-content:space-between; gap:16px; font-weight:700 }
 .closet-line b { font-size:24px }
 .closet .primary { width:100%; height:clamp(48px,7.1cqh,60px); margin-top:auto; font:700 16px var(--text); color:var(--paper); background:var(--ink) }
-.closet .piece { width:87%; height:auto; max-height:100%; object-fit:contain; margin:auto }
+:is(.closet,.home-menu) .piece { width:87%; height:auto; max-height:100%; object-fit:contain; margin:auto }
 .closet-hero { background:var(--green); overflow:hidden; position:relative; border-radius:28px; width:100%; aspect-ratio:350/244; container-type:inline-size }
 .closet-cat { position:absolute; inset:0; width:100%; height:100% }
 .closet-overview, .closet-inventory, .closet-controls { display:contents }
