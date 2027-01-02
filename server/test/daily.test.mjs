@@ -10,7 +10,8 @@ import { startServer } from "./helpers.mjs";
 
 const at = Date.parse("2027-01-10T03:00:00Z"); // 한국 시간 정오
 const midnight = Date.parse("2027-01-10T15:00:00Z");
-const miss = answer => toJamo(words.find(word => toJamo(word) !== toJamo(answer)));
+const misses = answer => words.map(toJamo).filter(text => text !== toJamo(answer)).slice(0, 5);
+const miss = answer => misses(answer)[0];
 
 async function setup(t, now = at) {
   t.mock.timers.enable({ apis: ["Date"], now });
@@ -121,17 +122,19 @@ test("5번 안에 못 맞히면 실패하고 정답을 알려 주며 정답률�
   const [one, two] = [await browser(), await browser()];
   await one.start();
   await two.start();
-  const wrong = miss(answer());
-  for (let i = 0; i < 4; i++) await one.guess(wrong);
+  const wrong = misses(answer());
+  for (let i = 0; i < 4; i++) await one.guess(wrong[i]);
+  // 이미 낸 답을 다시 보내도 기회가 줄지 않는다.
+  assert.equal((await one.guess(wrong[3])).status, 200);
   const before = (await one.daily()).body;
   assert.deepEqual([before.finished, before.play.answer, before.play.guesses.length], [0, undefined, 4]);
-  const failed = (await one.guess(wrong)).body;
+  const failed = (await one.guess(wrong[4])).body;
   assert.deepEqual([failed.total, failed.finished, failed.play.answer, failed.play.result], [0, 1, answer(), undefined]);
   // 실패한 뒤에는 정답을 보내도 바뀌지 않는다.
   const late = (await one.guess(toJamo(answer()))).body;
   assert.deepEqual([late.total, late.play.guesses.length], [0, 5]);
   // 다섯 번째에 맞히면 성공이다.
-  for (let i = 0; i < 4; i++) await two.guess(wrong);
+  for (let i = 0; i < 4; i++) await two.guess(wrong[i]);
   const solved = (await two.guess(toJamo(answer()))).body;
   assert.deepEqual([solved.total, solved.finished, solved.play.result.rank, solved.play.result.tries], [1, 2, 1, 5]);
   // 시작하지 않은 사람도 정답률을 본다.
@@ -151,7 +154,7 @@ test("관리자는 랭킹과 정답률에서 빠지고 다음 사람이 그 등�
   assert.deepEqual([own.play.result.rank, own.play.result.tries], [null, 1]);
   await second.login("Boss_Two");
   await second.start();
-  for (let i = 0; i < 5; i++) await second.guess(miss(answer()));
+  for (const text of misses(answer())) await second.guess(text);
   await guest.start();
   const { body } = await guest.guess(toJamo(answer()));
   assert.deepEqual([body.total, body.finished, body.ranking.map(({ rank, name }) => [rank, name])], [1, 1, [[1, "몰입냥이"]]]);

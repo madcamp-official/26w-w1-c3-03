@@ -395,7 +395,7 @@ node server/index.mjs
 | GET /api/auth/word | 없음 | 혼자 하는 단어 맞추기의 `word` 하나. 판정은 화면이 하며 오늘의 단어와 관계없다 |
 | GET /api/auth/daily | 없음 | 아래의 상태 |
 | POST /api/auth/daily | `{ "action": "start" }` | 오늘의 도전을 시작한 상태. 이미 시작했으면 그대로 둔다 |
-| POST /api/auth/daily | `{ "action": "guess", "day": "2027-01-10", "text": "ㅅㅜㅂㅏㄱ" }` | 추측을 반영한 상태. 이미 맞혔거나 5번을 다 썼으면 바꾸지 않는다 |
+| POST /api/auth/daily | `{ "action": "guess", "day": "2027-01-10", "text": "ㅅㅜㅂㅏㄱ" }` | 추측을 반영한 상태. 이미 맞혔거나 5번을 다 썼거나 이미 낸 답이면 바꾸지 않는다 |
 
 상태는 `{ day, username, admin, total, finished, ranking, play }`다. `day`는 한국 시간의 날짜, `admin`은 관리자로 로그인했는지, `total`은 맞힌 사람 수, `finished`는 맞혔거나 5번을 다 쓴 사람 수다. 정답률은 `total / finished`다. 관리자의 기록은 `total`, `finished`, `ranking`에 넣지 않는다. `ranking`은 먼저 맞힌 순서로 100명까지이며 항목은 `rank`, `name`(아이디 또는 몰입냥이), `solvedAt`(맞힌 시각, ms), `elapsed`(걸린 시간, ms), `tries`이고 내 기록에만 `mine: true`가 있다. `play`는 시작 전에는 `null`, 진행 중에는 `{ guesses: [{ text, marks }] }`다. 맞히거나 5번을 다 쓰면 `answer`를 더하고, 맞혔으면 내 랭킹 항목인 `result`도 더한다. 관리자의 `result`는 `rank`가 `null`이다. 도전이 끝나기 전에는 정답을 보내지 않는다.
 

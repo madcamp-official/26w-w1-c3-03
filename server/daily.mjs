@@ -57,11 +57,14 @@ export async function daily(db, req, res, body, send, fail, username, admin) {
       // 로그아웃했거나 다른 계정으로 바꾼 뒤 맞힌 기록을 시작한 사람의 아이디로 공개하지 않는다.
       if (play.username && play.username !== username) return fail(403, "이 기록을 시작한 아이디로 로그인해 주세요.");
       if (now - (play.guessedAt ?? 0) < COOLDOWN) return fail(429, "조금만 천천히 입력해 주세요.");
-      const solved = body.text === toJamo(await answerOf(repository, day));
-      if (!await repository.guess(play, { username, text: body.text, solved, now })) {
-        return fail(409, "다른 화면에서 먼저 입력했어요. 기록을 다시 불러올게요.");
+      // 응답을 못 받아 다시 보낸 답으로 기회를 잃지 않게, 이미 낸 답은 기록하지 않는다.
+      if (!play.guesses.includes(body.text)) {
+        const solved = body.text === toJamo(await answerOf(repository, day));
+        if (!await repository.guess(play, { username, text: body.text, solved, now })) {
+          return fail(409, "다른 화면에서 먼저 입력했어요. 기록을 다시 불러올게요.");
+        }
+        play = await find();
       }
-      play = await find();
     }
   }
 
