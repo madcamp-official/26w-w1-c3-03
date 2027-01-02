@@ -1,9 +1,10 @@
 import { GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { createHash } from "node:crypto";
 import { retry } from "./client.mjs";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-export function createSplitAlbum(client, { albumsTable, encountersTable, accountsTable, sessionsTable, size }) {
+export function createSplitAlbum(client, { albumsTable, encountersTable, accountsTable, sessionsTable, importsTable, size }) {
   if (![albumsTable, encountersTable, accountsTable, sessionsTable].every(Boolean) ||
       new Set([albumsTable, encountersTable, accountsTable, sessionsTable]).size !== 4 ||
       !Number.isSafeInteger(size) || size < 1) throw new Error("Invalid album configuration");
@@ -127,5 +128,64 @@ export function createSplitAlbum(client, { albumsTable, encountersTable, account
     });
   }
 
-  return { load, meet, markRead };
+  async function mergeGuest(username, guest, session) {
+    if (!importsTable || !Array.isArray(guest) || guest.length !== size) throw new Error("Invalid guest album");
+    if (!session || session.username.toLowerCase() !== username.toLowerCase()) throw new Error("Invalid session");
+    const rows = [];
+    for (const [cat, value] of guest.entries()) {
+      if (value === null) continue;
+      if (!value || !Number.isSafeInteger(value.first) || value.first < 0 || value.first > 8640000000000000 ||
+          !Number.isSafeInteger(value.count) || value.count < 1 || value.count > 2147483647) {
+        throw new Error("Invalid guest album entry");
+      }
+      rows.push([cat, value.first, value.count, Number(value.unread === true)]);
+    }
+    if (rows.length > 97) throw new Error("Guest album exceeds transaction limit");
+    if (!rows.length) return load(username);
+    const digest = createHash("sha256").update(JSON.stringify([username, rows.map(row => row.slice(0, 3))])).digest("hex");
+    const owner = username.toLowerCase();
+    return retry(async () => {
+      const current = await Promise.all(rows.map(async ([cat]) => (await client.send(new GetCommand({
+        TableName: albumsTable, Key: { username: owner, cat }, ConsistentRead: true,
+      }))).Item));
+      const now = Date.now();
+      const items = [
+        { ConditionCheck: { TableName: accountsTable, Key: { username: owner },
+          ConditionExpression: "authVersion = :version", ExpressionAttributeValues: { ":version": session.authVersion } } },
+        { ConditionCheck: { TableName: sessionsTable, Key: { token_hash: session.tokenHash },
+          ConditionExpression: "username = :username AND authVersion = :version AND expires_at > :now",
+          ExpressionAttributeValues: { ":username": owner, ":version": session.authVersion, ":now": now } } },
+        { Put: { TableName: importsTable, Item: { digest, username: owner, imported_at: now },
+          ConditionExpression: "attribute_not_exists(digest)" } },
+      ];
+      rows.forEach(([cat, first, count, unread], index) => {
+        const previous = current[index];
+        const total = (previous?.encounters ?? 0) + count;
+        if (!Number.isSafeInteger(total) || total > 2147483647) throw new Error("Encounter count exceeded");
+        const version = previous?.version ?? 0;
+        items.push({ Put: { TableName: albumsTable,
+          Item: { username: owner, cat, first_met: previous ? Math.min(previous.first_met, first) : first,
+            encounters: total, unread: previous?.unread ?? unread, version: version + 1 },
+          ConditionExpression: previous ? "#version = :old" : "attribute_not_exists(username)",
+          ...(previous ? { ExpressionAttributeNames: { "#version": "version" },
+            ExpressionAttributeValues: { ":old": version } } : {}) } });
+      });
+      try {
+        await client.send(new TransactWriteCommand({ TransactItems: items }));
+      } catch (error) {
+        if (error.name !== "TransactionCanceledException") throw error;
+        const marker = (await client.send(new GetCommand({ TableName: importsTable, Key: { digest }, ConsistentRead: true }))).Item;
+        if (!marker || marker.username !== owner) throw error;
+        const [token, account] = await Promise.all([
+          client.send(new GetCommand({ TableName: sessionsTable, Key: { token_hash: session.tokenHash }, ConsistentRead: true })),
+          client.send(new GetCommand({ TableName: accountsTable, Key: { username: owner }, ConsistentRead: true })),
+        ]);
+        if (!token.Item || token.Item.username !== owner || token.Item.expires_at <= Date.now() ||
+            token.Item.authVersion !== session.authVersion || account.Item?.authVersion !== session.authVersion) throw error;
+      }
+      return load(username);
+    });
+  }
+
+  return { load, meet, markRead, mergeGuest };
 }

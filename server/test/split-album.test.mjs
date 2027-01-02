@@ -62,3 +62,25 @@ test("split album markRead guards the session and compares the album version", a
   assert.equal(transaction[2].Update.ExpressionAttributeValues[":old"], 2);
   assert.equal(transaction[2].Update.ExpressionAttributeValues[":next"], 3);
 });
+
+test("guest merge keeps existing unread state and writes marker atomically", async () => {
+  let transaction;
+  const client = { async send(command) {
+    if (command instanceof GetCommand) return { Item: {
+      username: "name", cat: 0, first_met: 50, encounters: 3, unread: 0, version: 2,
+    } };
+    if (command instanceof QueryCommand) return { Items: [] };
+    if (command instanceof TransactWriteCommand) { transaction = command.input.TransactItems; return {}; }
+    throw new Error("Unexpected operation");
+  } };
+  const album = createSplitAlbum(client, { albumsTable: "album", encountersTable: "encounters",
+    accountsTable: "accounts", sessionsTable: "sessions", importsTable: "imports", size: 2 });
+  await album.mergeGuest("Name", [{ first: 20, count: 2, unread: true }, null],
+    { username: "Name", tokenHash: "c".repeat(64), authVersion: 1 });
+  assert.equal(transaction.length, 4);
+  assert.equal(transaction[2].Put.TableName, "imports");
+  assert.equal(transaction[3].Put.Item.first_met, 20);
+  assert.equal(transaction[3].Put.Item.encounters, 5);
+  assert.equal(transaction[3].Put.Item.unread, 0);
+  assert.equal(transaction[3].Put.ExpressionAttributeValues[":old"], 2);
+});
