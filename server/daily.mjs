@@ -23,7 +23,7 @@ async function answerOf(repository, day) {
 }
 
 // 한 사람이 하루에 한 번 하는 단어 맞추기. 맞히기 전에는 정답을 보내지 않는다.
-// 관리자도 할 수 있지만 랭킹과 정답률에는 넣지 않는다.
+// 관리자도 할 수 있지만 랭킹과 평균에는 넣지 않는다.
 export async function daily(db, req, res, body, send, fail, username, admin) {
   const repository = dailyRepository(db);
   const now = Date.now(), day = dayOf(now);
@@ -77,9 +77,11 @@ export async function daily(db, req, res, body, send, fail, username, admin) {
   const [plays, answer] = await Promise.all([repository.plays(day), play && answerOf(repository, day)]);
   const entries = plays.filter(({ solvedAt }) => solvedAt !== null).map(({ browser, username, startedAt, solvedAt, tries }, i) =>
     ({ rank: i + 1, name: username ?? GUEST, solvedAt, elapsed: solvedAt - startedAt, tries, ...(browser === play?.browser && { mine: true }) }));
+  const mean = key => entries.reduce((sum, entry) => sum + entry[key], 0) / entries.length;
   const target = play && toJamo(answer);
   return send(200, {
-    day, username: username ?? null, admin, total: entries.length, started: plays.length, ranking: entries.slice(0, TOP),
+    day, username: username ?? null, admin, total: entries.length,
+    average: entries.length ? { tries: mean("tries"), elapsed: mean("elapsed") } : null, ranking: entries.slice(0, TOP),
     play: play ? {
       guesses: play.guesses.map(text => ({ text, marks: colorMarks(text, target) })),
       ...(play.solvedAt !== null && { answer, result: { solvedAt: play.solvedAt, elapsed: play.solvedAt - play.startedAt, tries: play.guesses.length,

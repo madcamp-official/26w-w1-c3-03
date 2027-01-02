@@ -112,7 +112,7 @@
 .solo-play .guess-keys button:enabled { box-shadow: 0 2px var(--ink); }
 .solo-play .guess-keys button:last-child:enabled { background: var(--accent); }
 .solo-play .daily .daily-name { background: #e8f4ff; }
-.solo-play .daily-rate b { color: #295e93; }
+.solo-play .daily-average b { color: #295e93; }
 
 /* Darts and yacht */
 .solo-play .darts-scores > div { gap: 2px; flex-direction: column; height: 70px; font: 14px var(--ui); }

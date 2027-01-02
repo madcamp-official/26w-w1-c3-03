@@ -11,7 +11,7 @@ type Result = { solvedAt: number; elapsed: number; tries: number };
 type Entry = Result & { rank: number; name: string; mine?: boolean };
 type Daily = {
   day: string; username: string | null; admin: boolean;
-  total: number; started: number; ranking: Entry[]; // 맞힌 사람 수, 시작한 사람 수
+  average: { tries: number; elapsed: number } | null; ranking: Entry[]; // 맞힌 사람들의 평균
   // 관리자는 맞혀도 등수가 없다.
   play: { guesses: Guess[]; answer?: string; result?: Entry | (Result & { rank: null }) } | null;
 };
@@ -88,12 +88,12 @@ export function DailyWord() {
       <p>{clock.format(result.solvedAt)} · {formatElapsed(result.elapsed)} · {result.tries}번 만에</p>
     </> : <>
       <p>모두 같은 단어를 하루에 한 번만 맞혀요.<br />새 단어는 밤 12시에 나와요.</p>
-      <p className="daily-name">{admin ? "관리자는 랭킹과 정답률에 들어가지 않아요." : username ? <>랭킹에 내 아이디 <b>{username}</b>가 모두에게 보여요.</>
+      <p className="daily-name">{admin ? "관리자는 랭킹과 평균에 들어가지 않아요." : username ? <>랭킹에 내 아이디 <b>{username}</b>가 모두에게 보여요.</>
         : <>로그인하지 않아서 랭킹에는 <b>몰입냥이</b>로 보여요.<br />맞힌 뒤에 로그인하면 내 아이디로 바뀌어요.</>}</p>
       <div className="game-actions"><button disabled={busy} onClick={() => send({ action: "start" })}>시작하기</button></div>
     </>}
     {notice && <p role="alert">{notice}</p>}
-    <Rate solved={daily.total} started={daily.started} />
+    <Average average={daily.average} />
     <Ranking daily={daily} mine={result?.rank ? result : undefined} />
     {result && <p className="daily-next">내일 새로운 단어로 만나요.</p>}
   </section>;
@@ -114,9 +114,9 @@ function DailyGuess({ title, guesses, busy, notice, submit }: {
   </section>;
 }
 
-function Rate({ solved, started }: { solved: number; started: number }) {
-  return <p className="daily-rate">오늘의 정답률 {started ? <><b>{Math.round(solved / started * 100)}%</b><small>{started}명 중 {solved}명</small></>
-    : <small>아직 도전한 사람이 없어요</small>}</p>;
+// 아직 아무도 맞히지 못했으면 랭킹에서 알려 주므로 보여 주지 않는다.
+function Average({ average }: Pick<Daily, "average">) {
+  return average && <p className="daily-average">오늘의 평균 <b>{Math.round(average.tries * 10) / 10}번 · {formatElapsed(average.elapsed)}</b></p>;
 }
 
 function Ranking({ daily: { ranking }, mine }: { daily: Daily; mine?: Entry }) {
