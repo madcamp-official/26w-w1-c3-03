@@ -214,7 +214,7 @@ const categoryIcons: Record<string, string> = {
 };
 
 function Filters({ value, select, writing = false, icons = false }: { value: string; select: (s: string) => void; writing?: boolean; icons?: boolean }) {
-  return <nav aria-label="게시글 분류">{(writing ? writingCategories : categories).map(c =>
+  return <nav aria-label={writing ? "작성할 글의 분류" : "게시판 이동"}>{(writing ? writingCategories : categories).map(c =>
     <button type="button" key={c} data-kind={c} aria-pressed={value === c} onClick={() => select(c)}>
       {icons && <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none"
         stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d={categoryIcons[c]} /></svg>}
@@ -605,6 +605,9 @@ export function BoardScreen({ home, initialDraft }: { home: () => void; initialD
     </div>;
   }
   const navigationLocked = saving || processing;
+  const boardLinks = <div inert={navigationLocked}>
+    <Filters icons={wide} value={category} select={next => navigateBoard(() => filter(next))} />
+  </div>;
   const locked = navigationLocked || writing || !!editingReply;
   const writeButton = <button className="board-action write-post" disabled={navigationLocked || writing}
     onClick={() => leaveReply(() => writePost())}>{wide ? <BoardIcon name="edit" /> : "＋　"}{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
@@ -613,7 +616,7 @@ export function BoardScreen({ home, initialDraft }: { home: () => void; initialD
       <button type="button" className="board-home" disabled={navigationLocked} onClick={() => navigateBoard(home)} aria-label="몰입 냥이 홈으로" title="홈으로">
         <BoardCat index={2} /><b>몰입 냥이</b>
       </button>
-      <div inert={navigationLocked}><Filters icons value={category} select={next => navigateBoard(() => filter(next))} /></div>
+      {boardLinks}
       {!writing && writeButton}
     </header>}
     <div className="board-layout" data-writing={writing}>
@@ -654,13 +657,21 @@ export function BoardScreen({ home, initialDraft }: { home: () => void; initialD
       {!wide && writeButton}
     </section>
     {(wide || view !== null) && <div className="board-panel">
-    {(!wide || writing) && <header className="board-heading">
-      <button aria-label="뒤로 가기" disabled={saving || processing} onClick={back}>←</button>
-      <h1>{editingPost ? "게시글 수정" : writing ? promoting ? "홍보 글쓰기" : "글쓰기" : "몰캠 게시판"}</h1>
+    {(!wide || writing) && <header className="board-panel-header">
+      <div className="board-heading">
+        <button aria-label="뒤로 가기" disabled={navigationLocked} onClick={back}>←</button>
+        <h1>{editingPost ? "게시글 수정" : writing ? promoting ? "홍보 글쓰기" : "글쓰기" : "몰캠 게시판"}</h1>
+        {!wide && writing && <button className="board-mobile-home" aria-label="홈으로" disabled={navigationLocked} onClick={() => navigateBoard(home)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+            <path d="M3 10 12 3l9 7v11h-6v-7H9v7H3Z" />
+          </svg>홈
+        </button>}
+      </div>
+      {!wide && writing && boardLinks}
     </header>}
     {error && <div role="alert">{error} {error === "불러오지 못했어요." && <button onClick={() => reload(v => v + 1)}>다시 시도</button>}</div>}
     {writing ? <><section className="board-editor board-scroll">
-      <h2>분류</h2>
+      <h2>글 분류</h2>
       <Filters writing value={draftCategory} select={setDraftCategory} />
       <small className="board-required" role="status">{missing ? missing + (missing === "TMI" ? "를" : "을") + " 입력해 주세요." : processing ? "사진을 준비하고 있어요." : ""}</small>
       <label className="post-field">
