@@ -199,3 +199,33 @@ test("이모지는 글과 댓글마다 한 사람이 5개까지 달고 취소할
   assert.equal(left(id), 0);
   assert.equal((await react("heart")).status, 404);
 });
+
+test("사진은 글 상세에서만 조회되고 작성자만 변경하거나 제거할 수 있다", async t => {
+  const app = await startServer(t);
+  const board = app.url + "/api/auth/board";
+  const owner = (await fetch(board)).headers.get("set-cookie").split(";")[0];
+  const send = (path, data, cookie = owner) => fetch(board + path, {
+    method:"POST", headers:{cookie,"Content-Type":"application/json"}, body:JSON.stringify(data),
+  });
+  const get = async path => (await fetch(board + path)).json();
+  const photo = "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEAYABgAAD/2wBDAAMCAgMCAgMDAwMEAwMEBQgFBQQEBQoHBwYIDAoMDAsKCwsNDhIQDQ4RDgsLEBYQERMUFRUVDA8XGBYUGBIUFRT/2wBDAQMEBAUEBQkFBQkUDQsNFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBT/wAARCAABAAEDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD8qqKKKAP/2Q==";
+  const data = {category:"홍보", title:"사진첩", body:"고양이"};
+  for (const invalid of ["data:image/svg+xml,<svg/>", "data:image/jpeg;base64,AAAA", photo.repeat(460)]) {
+    assert.equal((await send("", {...data, photo:invalid})).status, 400);
+  }
+  const {id} = await (await send("", {...data, photo})).json();
+  const path = "?id=" + id;
+  assert.equal((await get(path)).photo, photo);
+  assert.equal((await get("")).posts[0].photo, undefined);
+  assert.equal((await send(path, {body:"댓글", photo})).status, 400);
+  const edit = {...data, action:"edit", title:"변경"};
+  assert.equal((await send(path, {...edit, photo:null}, "")).status, 403);
+  assert.equal((await send(path, edit)).status, 200);
+  assert.equal((await get(path)).photo, photo);
+  assert.equal((await send(path, {...edit, photo:null})).status, 200);
+  assert.equal((await get(path)).photo, undefined);
+  assert.equal((await send(path, {...edit, photo})).status, 200);
+  assert.equal((await get(path)).photo, photo);
+  assert.equal((await send(path, {action:"delete"})).status, 200);
+  assert.equal(app.store.database.prepare("SELECT count(*) AS n FROM board_photos").get().n, 0);
+});

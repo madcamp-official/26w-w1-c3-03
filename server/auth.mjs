@@ -13,12 +13,12 @@ const hash = token => createHash("sha256").update(token).digest("hex");
 const lifetime = 7 * 24 * 3600;
 const passwordKey = (password, salt) => derive(password, salt, 32, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 ** 2 });
 
-async function readCredentials(req) {
+async function readCredentials(req, limit = 4096) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 4096) return null;
+    if (size > limit) return null;
     chunks.push(chunk);
   }
   try {
@@ -69,7 +69,7 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
     if(action==="board") {
       if(!["GET","POST"].includes(req.method))return fail(405,"잘못된 요청 방식이에요.");
       if(req.method==="POST"&&!/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""))return fail(415,"JSON 요청이 필요해요.");
-      try{return await community(db,req,res,req.method==="POST"?await readCredentials(req):null,send,fail,onBoardPost);}
+      try{return await community(db,req,res,req.method==="POST"?await readCredentials(req, 384 * 1024):null,send,fail,onBoardPost);}
       catch(error){health.record("db","board",error);return fail(503,"잠시 후 다시 시도해 주세요.");}
     }
     const write = ["admin/revoke", "admin/password"].includes(action);

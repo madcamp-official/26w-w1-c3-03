@@ -8,7 +8,7 @@ export function boardRepository(db) {
     return entries.map(entry=>({...entry,reactions:counts.get(entry.id)}));
   }
   return {
-    post:id=>withReactions(db.prepare("SELECT * FROM board_entries WHERE id=? AND parent IS NULL").all(id))[0],
+    post:id=>withReactions(db.prepare("SELECT b.*,p.photo FROM board_entries b LEFT JOIN board_photos p ON p.id=b.id WHERE b.id=? AND b.parent IS NULL").all(id))[0],
     comments:id=>withReactions(db.prepare("SELECT * FROM board_entries WHERE parent=? ORDER BY id").all(id)),
     // 한 사람이 글과 그 댓글에 단 이모지. { 항목 ID: [이모지] }
     reacted(post,author) {
@@ -33,7 +33,7 @@ export function boardRepository(db) {
     },
     list:(category,before)=>withReactions(db.prepare(`SELECT p.*,(SELECT count(*) FROM board_entries c WHERE c.parent=p.id) AS replies
       FROM board_entries p WHERE parent IS NULL AND id<? AND (? IS NULL OR category=?) ORDER BY id DESC LIMIT 21`).all(before,category,category)),
-    change({id,commentId,owner,action,title,body,category}) {
+    change({id,commentId,owner,action,title,body,category,photo}) {
       db.exec("BEGIN IMMEDIATE");
       try {
         const post=db.prepare("SELECT author,category FROM board_entries WHERE id=? AND parent IS NULL").get(id);
@@ -51,6 +51,8 @@ export function boardRepository(db) {
           db.prepare("UPDATE board_entries SET body=? WHERE id=? AND parent=? AND author=?").run(body,commentId,id,owner);
         }else{
           db.prepare("UPDATE board_entries SET title=?,body=?,category=? WHERE id=? AND author=?").run(title,body,category,id,owner);
+          if(photo===null)db.prepare("DELETE FROM board_photos WHERE id=?").run(id);
+          else if(photo)db.prepare("INSERT OR REPLACE INTO board_photos(id,photo) VALUES(?,?)").run(id,photo);
         }
         db.exec("COMMIT");
         return {category:post.category};
@@ -71,6 +73,7 @@ export function boardRepository(db) {
           VALUES(max(?,coalesce((SELECT max(id)+1 FROM board_entries),1),
             coalesce((SELECT max(id)+1 FROM board_recent),1)),?,?,?,?,?,?,?)`)
           .run(entry.created,entry.parent,entry.category,entry.title,entry.body,entry.author,entry.cat,entry.created);
+        if(entry.photo)db.prepare("INSERT INTO board_photos(id,photo) VALUES(?,?)").run(result.lastInsertRowid,entry.photo);
         db.exec("COMMIT");return {id:Number(result.lastInsertRowid)};
       }catch(error){if(db.isTransaction)db.exec("ROLLBACK");throw error;}
     },

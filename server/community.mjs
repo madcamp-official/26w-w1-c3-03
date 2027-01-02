@@ -11,6 +11,27 @@ const publicEntry=(entry,owner)=>({id:entry.id,category:entry.category,title:ent
 const publicReactions=(counts,mine)=>boardEmojis.filter(emoji=>counts[emoji]>0)
   .map(emoji=>({emoji,count:counts[emoji],...(mine&&{mine:Number(mine.includes(emoji))})}));
 
+// Accept the bounded JPEG produced by the editor. Check frame size before serving it.
+function validPhoto(photo){
+  const prefix="data:image/jpeg;base64,";
+  if(typeof photo!=="string"||photo.length>380000||!photo.startsWith(prefix))return false;
+  const data=Buffer.from(photo.slice(prefix.length),"base64");
+  if(data.length<20||data.toString("base64")!==photo.slice(prefix.length)||
+    data.readUInt16BE(0)!==0xffd8||data.readUInt16BE(data.length-2)!==0xffd9)return false;
+  for(let i=2;i+9<data.length;){
+    if(data[i]!==255)return false;
+    const marker=data[i+1],size=data.readUInt16BE(i+2);
+    if(size<2||i+2+size>data.length)return false;
+    if(marker===0xc0||marker===0xc2){
+      const h=data.readUInt16BE(i+5),w=data.readUInt16BE(i+7);
+      return size>=11&&h>0&&w>0&&Math.max(w,h)<=1600;
+    }
+    if(marker===0xda)return false;
+    i+=2+size;
+  }
+  return false;
+}
+
 export async function community(db,req,res,body,send,fail,onBoardPost) {
   const board=boardRepository(db),query=new URLSearchParams(req.url.split("?")[1]);
   const cookie=req.headers.cookie?.match(/(?:^|;\s*)flow_board=([a-f0-9]{48})(?:;|$)/)?.[1];
@@ -39,19 +60,22 @@ export async function community(db,req,res,body,send,fail,onBoardPost) {
   const comment=changing ? commentId!==null : !!id;
   if(!comment&&action!=="delete"&&(writing||group)&&!boardGroups.includes(group))return fail(400,"분류를 선택해 주세요.");
   if(writing){
+    const photo=body?.photo;
+    if(photo!==undefined&&(comment||action==="delete"||(photo!==null&&!validPhoto(photo))))
+      return fail(400,"사진을 첨부할 수 없어요. 다른 사진을 선택해 주세요.");
     const text=clean(body?.body),title=clean(body?.title);
     if(action!=="delete"){
       if(!text||text.length>(comment?200:1000))return fail(400,"내용과 글자 수를 확인해 주세요.");
       if(!comment&&(!title||title.length>60||/[\r\n]/.test(title)))return fail(400,"제목을 확인해 주세요.");
     }
     if(changing){
-      const result=await board.change({id,commentId,owner,action,title,body:text,category:group});
+      const result=await board.change({id,commentId,owner,action,title,photo,body:text,category:group});
       if(result.status===403)return fail(403,"작성한 브라우저에서만 수정하거나 삭제할 수 있어요.");
       if(result.status===404)return fail(404,"글이나 댓글을 찾을 수 없어요.");
       onBoardPost?.({id,action,commentId,category:comment||action==="delete"?result.category:group,previous:result.category});
       return send(200,{id});
     }
-    const result=await board.create({parent:id||null,category:id?null:group,title:id?null:title,body:text,author:owner,cat,created:Date.now()});
+    const result=await board.create({photo,parent:id||null,category:id?null:group,title:id?null:title,body:text,author:owner,cat,created:Date.now()});
     if(result.status===429)return fail(429,"잠시 후 다시 등록해 주세요.");
     if(result.status===404)return fail(404,"글을 찾을 수 없어요.");
     if(!id)onBoardPost?.({id:result.id,category:group});
@@ -61,7 +85,7 @@ export async function community(db,req,res,body,send,fail,onBoardPost) {
     const post=await board.post(id);if(!post)return fail(404,"글을 찾을 수 없어요.");
     const [comments,reacted]=await Promise.all([board.comments(id),board.reacted(id,owner)]);
     const detail=entry=>({...publicEntry(entry,owner),reactions:publicReactions(entry.reactions,reacted[entry.id]??[])});
-    return send(200,{...detail(post),comments:comments.map(c=>({...detail(c),writer:Number(c.author===post.author)}))});
+    return send(200,{...detail(post),...(post.photo&&{photo:post.photo}),comments:comments.map(c=>({...detail(c),writer:Number(c.author===post.author)}))});
   }
   const before=Number(query.get("before")??Number.MAX_SAFE_INTEGER);
   if(!Number.isSafeInteger(before)||before<1)return fail(400,"목록 위치를 확인해 주세요.");

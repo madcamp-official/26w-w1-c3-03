@@ -13,7 +13,11 @@ export function createBoard(db){
     }
   }
   return {
-    post:async id=>withReactions(await db.get(boardPK(id),"META")),
+    async post(id){
+      const pk=boardPK(id);
+      const [post,image]=await Promise.all([db.get(pk,"META"),db.get(pk,"PHOTO")]);
+      return post && {...withReactions(post),photo:image?.photo};
+    },
     comments:async id=>(await db.query(boardPK(id),"COMMENT#")).map(withReactions),
     async reacted(post,author){
       const items=await db.query(boardPK(post),boardReactionSK(author));
@@ -43,7 +47,7 @@ export function createBoard(db){
       }
       return posts.sort((a,b)=>b.id-a.id).map(withReactions);
     },
-    async change({id,commentId,owner,action,title,body,category}){
+    async change({id,commentId,owner,action,title,body,category,photo}){
       const pk=boardPK(id),sk=commentId?"COMMENT#"+boardId(commentId):"META";
       const feedKey="ENTRY#"+boardId(id);
       const result=await retry(async()=>{
@@ -53,6 +57,10 @@ export function createBoard(db){
         if(!target)return {status:404};
         if(target.author!==owner)return {status:403};
         const ops=[];
+        if(!commentId){
+          if(action==="delete"||photo===null)ops.push(db.remove(pk,"PHOTO"));
+          else if(photo)ops.push(db.put(pk,"PHOTO",{entityType:"BOARD_PHOTO",photo}));
+        }
         const names={"#author":"author"},values={":owner":owner};
         let condition="#author=:owner";
         if(!commentId){
@@ -77,10 +85,10 @@ export function createBoard(db){
             ops.push(db.update(pk,"META","ADD replies :delta",{":delta":-1,":zero":0},"replies>:zero"));
           }else{
             ops.push(db.remove(boardFeed(null),feedKey),db.remove(boardFeed(post.category),feedKey));
-            // Most threads fit in one transaction, including the three post/index deletes.
-            if(post.replies<=97){
+            // Most threads fit in one transaction, including the four post/photo/index deletes.
+            if(post.replies<=96){
               const comments=await db.query(pk,"COMMENT#",98,false,true);
-              if(comments.length<=97){
+              if(comments.length<=96){
                 condition+=" AND replies=:count";
                 values[":count"]=comments.length;
                 for(const row of comments){
@@ -110,7 +118,7 @@ export function createBoard(db){
       }
       return result;
     },
-    create(entry){return retry(async()=>{
+    create({photo,...entry}){return retry(async()=>{
       const [sequence,rate,parent]=await Promise.all([db.get("BOARD#SYSTEM","SEQUENCE"),db.get("BOARD#AUTHOR#"+entry.author,"RATE"),
         entry.parent?db.get(boardPK(entry.parent),"META"):null]);
       const recent=(rate?.recent??[]).filter(n=>n>entry.created-60000);
@@ -127,6 +135,7 @@ export function createBoard(db){
           db.update(boardPK(entry.parent),"META","ADD replies :one",{":one":1},"attribute_exists(PK) AND entityType=:post"));
         ops.at(-1).Update.ExpressionAttributeValues[":post"]="BOARD_POST";
       }else{
+        if(photo)ops.push(db.put(boardPK(id),"PHOTO",{entityType:"BOARD_PHOTO",photo}));
         ops.push(db.put(boardPK(id),"META",record),...([null,entry.category].map(category=>
           db.put(boardFeed(category),"ENTRY#"+boardId(id),boardFeedItem(id)))));
       }

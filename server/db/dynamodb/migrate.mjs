@@ -11,16 +11,16 @@ import { boardGroups,boardEmojis,boardReactionLimit } from "../../community.mjs"
 import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem,boardReactionSK,boardCount } from "./board-model.mjs";
 
 export const sourceTables=["accounts","account_activity","administrators","sessions","cat_album","album_imports","album_encounters",
-  "achievement_counts","achievement_secrets","rooms","participants","messages","admin_events","client_errors","album_error_details","server_events","board_entries","board_reactions"];
+  "achievement_counts","achievement_secrets","rooms","participants","messages","admin_events","client_errors","album_error_details","server_events","board_entries","board_reactions","board_photos"];
 // 게시판과 이모지가 추가되기 전의 백업에는 없는 테이블이다.
-const optionalTables=["board_entries","board_reactions"];
+const optionalTables=["board_entries","board_reactions","board_photos"];
 const columns={accounts:"username salt password_hash",account_activity:"username registered_at last_login",administrators:"username",
   sessions:"token_hash username expires_at",cat_album:"username cat first_met encounters unread",album_imports:"digest username",
   album_encounters:"username request_id created_at",achievement_counts:"username source clicks wins spins",achievement_secrets:"username secret",
   rooms:"id started_at ended_at",participants:"id room_id client_id_hash nickname",messages:"id room_id participant_id text sent_at",
   admin_events:"id created_at actor action target",client_errors:"id created_at kind retry build browser line column_no",
   album_error_details:"error_id operation status reason retries",server_events:"id created_at area operation code",
-  board_entries:"id parent category title body author cat created",board_reactions:"entry author emoji"};
+  board_photos:"id photo",board_entries:"id parent category title body author cat created",board_reactions:"entry author emoji"};
 export async function snapshot(source,destination) {
   source=resolve(source);destination=resolve(destination);
   if(source===destination||existsSync(destination))throw new Error("Backup destination must be a new file");
@@ -95,6 +95,10 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
       put(boardPK(row.id),"META",boardRecord(row,replies.get(row.id)??0));
       for(const category of [null,row.category])put(boardFeed(category),"ENTRY#"+boardId(row.id),boardFeedItem(row.id));
     }else put(boardPK(row.parent),"COMMENT#"+boardId(row.id),boardRecord(row));
+  }
+  for(const {id,photo} of rows.board_photos){
+    if(!posts.has(id))throw new Error("Invalid board photo owner");
+    put(boardPK(id),"PHOTO",{entityType:"BOARD_PHOTO",photo});
   }
   put("BOARD#SYSTEM","SEQUENCE",{entityType:"BOARD_SEQUENCE",next:maxBoardId});
   for(const [author,recent]of authors)put("BOARD#AUTHOR#"+author,"RATE",{entityType:"BOARD_RATE",recent:recent.sort((a,b)=>a-b),version:1,ttlExpiresAt:ttl(Math.max(...recent)+60000)});

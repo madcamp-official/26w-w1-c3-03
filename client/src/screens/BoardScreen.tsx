@@ -11,7 +11,7 @@ const authorName = "몰입냥이";
 // 목록에서는 개수만 오고, 글을 열면 내가 단 이모지인지(mine)도 함께 온다.
 type Reaction = { emoji: string; count: number; mine?: number };
 type Entry = { id: number; cat: number; mine: number; writer?: number; created: number; body: string; reactions: Reaction[] };
-type Post = Entry & { category: string; title: string; replies: number; comments: Entry[] };
+type Post = Entry & { photo?: string; category: string; title: string; replies: number; comments: Entry[] };
 type Feed = { cat: number; posts: Post[]; more: boolean };
 const endpoint = "/api/auth/board";
 
@@ -104,21 +104,37 @@ function projectUrl(value: string) {
   } catch { return; }
 }
 
-function PromoShare({ title, body }: { title: string; body: string }) {
-  const [failed, setFailed] = useState(false);
-  if (typeof navigator.share !== "function") return null;
-  const text = "📣 몰입캠프 프로젝트 · " + title + "\n\n" + body;
-  async function share() {
-    setFailed(false);
-    try { await navigator.share({ text }); }
-    catch (error) {
-      if (!(error instanceof Error && error.name === "AbortError")) setFailed(true);
+function BoardIcon({ name }: { name: "edit" | "delete" | "photo" }) {
+  const paths = {
+    edit: "M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1z M14 6l4 4",
+    delete: "M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7m4-7v7",
+    photo: "M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2 M3 17l6-6 5 5 3-3 4 4 M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0",
+  };
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[name]} /></svg>;
+}
+
+async function preparePhoto(file: File) {
+  if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 15 * 1024 ** 2)
+    throw new Error("15MB 이하의 JPG, PNG, WebP 사진을 선택해 주세요.");
+  const image = new Image();
+  image.src = URL.createObjectURL(file);
+  try {
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d")!;
+    for (const edge of [1600, 1200, 900, 640, 480]) {
+      const scale = Math.min(1, edge / Math.max(image.naturalWidth, image.naturalHeight));
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      ctx.fillStyle = "#fff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const photo = canvas.toDataURL("image/jpeg", 0.83);
+      if (photo.startsWith("data:image/jpeg;") && photo.length <= 380000) return photo;
     }
-  }
-  return <div className="promo-share">
-    <button type="button" onClick={share}>공유하기 ↗</button>
-    {failed && <small role="status">공유하지 못했어요. 다시 시도해 주세요.</small>}
-  </div>;
+    throw new Error("사진 크기를 줄여 다시 시도해 주세요.");
+  } finally { URL.revokeObjectURL(image.src); }
 }
 
 function ProjectBody({ text }: { text: string }) {
@@ -157,6 +173,15 @@ export function BoardScreen({ home }: { home: () => void }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [draftCategory, setDraftCategory] = useState("잡담");
+  const [photo, setPhoto] = useState<string>();
+  const photoInput = useRef<HTMLInputElement>(null);
+  const [processing, setProcessing] = useState(false);
+  async function attach(file: File) {
+    setProcessing(true); setError("");
+    try { setPhoto(await preparePhoto(file)); }
+    catch (e) { setError(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : "사진을 읽지 못했어요. 다른 사진을 골라 주세요."); }
+    finally { setProcessing(false); }
+  }
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -173,7 +198,7 @@ export function BoardScreen({ home }: { home: () => void }) {
   const postBody = body.trim() + (url ? "\n\n" + url.href : "");
   const issue = promoting && link.trim() && !url ? "체험 링크를 확인해 주세요. 예시 https://example.com"
     : postBody.length > 1000 ? "링크를 포함한 내용을 1,000자 이내로 줄여 주세요." : "";
-  const canPost = !!postTitle && !!body.trim() && !issue;
+  const canPost = !processing && !!postTitle && !!body.trim() && !issue;
   const drafts = useRef(new Map<number, string>());
   function updateComment(text: string) {
     if (typeof view !== "number") return;
@@ -198,13 +223,14 @@ export function BoardScreen({ home }: { home: () => void }) {
     const promo = item.category === "홍보";
     const suffix = promo && item.body.match(/\n\n(https?:\/\/\S+)$/);
     const hasLink = suffix && projectUrl(suffix[1])?.href === suffix[1];
-    setTitle(item.title);
+    setPhoto(item.photo); setTitle(item.title);
     setLink(hasLink ? suffix[1] : "");
     setBody(hasLink ? item.body.slice(0, suffix.index) : item.body);
     setDraftCategory(item.category);
     setError(""); change("write");
   }
   function leaveEditor(id: number) {
+    setPhoto(undefined);
     setTitle(""); setLink(""); setError("");
     restoreComment(id); change(id);
   }
@@ -215,19 +241,19 @@ export function BoardScreen({ home }: { home: () => void }) {
     });
   }
   function back() {
-    if (saving) return;
+    if (saving || processing) return;
     if (deleting) { confirmDelete.current?.close(); return; }
     if (editingReply) { editReply(undefined); setError(""); return; }
     if (writing && post) {
-      if ((postTitle !== post.title || postBody !== post.body || draftCategory !== post.category) &&
+      if ((photo !== post.photo || postTitle !== post.title || postBody !== post.body || draftCategory !== post.category) &&
         !window.confirm("수정한 내용을 저장하지 않고 돌아갈까요?")) return;
       leaveEditor(post.id);
       return;
     }
     if (view === null) return home();
-    if (writing && (postTitle || body.trim() || link.trim()) && !window.confirm("작성 중인 글을 지울까요?")) return;
+    if (writing && (photo || postTitle || body.trim() || link.trim()) && !window.confirm("작성 중인 글을 지울까요?")) return;
     go("back", () => {
-      change(null); setTitle(""); setBody(""); setError(""); setPost(undefined);
+      setPhoto(undefined); change(null); setTitle(""); setBody(""); setError(""); setPost(undefined);
       setLink("");
     });
   }
@@ -352,18 +378,18 @@ export function BoardScreen({ home }: { home: () => void }) {
     setSaving(true); setError("");
     try {
       if (writing && post) {
-        await request("?id=" + post.id, { action: "edit", title: postTitle, body: postBody, category: draftCategory });
-        const updated = { ...post, title: postTitle, body: postBody, category: draftCategory };
+        await request("?id=" + post.id, { action: "edit", photo: photo ?? null, title: postTitle, body: postBody, category: draftCategory });
+        const updated = { ...post, photo, title: postTitle, body: postBody, category: draftCategory };
         setPost(updated);
-        setPosts(items => items.map(item => item.id === post.id ? { ...updated, replies: post.comments.length } : item)
+        setPosts(items => items.map(item => item.id === post.id ? { ...updated, photo: undefined, replies: post.comments.length } : item)
           .filter(item => category === "전체" || category === item.category));
         leaveEditor(post.id);
         return;
       }
-      const result = await request(writing ? "" : "?id=" + view, writing ? { title: postTitle, body: postBody, category: draftCategory } : { body });
+      const result = await request(writing ? "" : "?id=" + view, writing ? { photo, title: postTitle, body: postBody, category: draftCategory } : { body });
       setTitle(""); setBody("");
       if (writing) {
-        setLink("");
+        setPhoto(undefined); setLink("");
         filter(promoting ? "홍보" : "전체");
         change(result.id);
       } else {
@@ -415,16 +441,16 @@ export function BoardScreen({ home }: { home: () => void }) {
           setError("");
           if (isPost && post) editPost(post);
           else editReply({ id: item.id, text: item.body });
-        }}>수정</button>
+        }}><BoardIcon name="edit" />수정</button>
         <button disabled={saving} aria-label={kind + " 삭제"} className="board-danger" onClick={() => {
           setDeleting(item); confirmDelete.current?.showModal();
-        }}>삭제</button>
+        }}><BoardIcon name="delete" />삭제</button>
       </div>}
     </div>;
   }
   return <main className="community">
     <header>
-      <button aria-label="뒤로 가기" disabled={saving} onClick={back}>←</button>
+      <button aria-label="뒤로 가기" disabled={saving || processing} onClick={back}>←</button>
       <h1>{editingPost ? "게시글 수정" : writing ? promoting ? "홍보 글쓰기" : "글쓰기" : "몰캠 게시판"}</h1>
       {writing ? <button className="board-action" disabled={saving || !canPost} onClick={submit}>{editingPost ? "저장" : "등록"}</button>
         : view === null ? <button className="board-action" onClick={() => writePost()}>{category === "홍보" ? "＋ 홍보하기" : "＋ 글쓰기"}</button>
@@ -475,15 +501,26 @@ export function BoardScreen({ home }: { home: () => void }) {
           value={link} onChange={e => setLink(e.target.value)} />
       </label>}
       {issue && <small role="alert">{issue}</small>}
-      {promoting && canPost && <PromoShare key={postTitle + "\n" + postBody} title={postTitle} body={postBody} />}
+      <div className="board-attachment">
+        <input hidden ref={photoInput} type="file" aria-label="첨부할 사진" accept="image/jpeg,image/png,image/webp"
+          onChange={e => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void attach(file);
+          }} />
+        {photo && <img src={photo} alt="첨부 사진 미리보기" />}
+        <button type="button" disabled={saving || processing} onClick={() => photoInput.current?.click()}>
+          <BoardIcon name="photo" />{processing ? "사진 준비 중…" : photo ? "사진 변경" : "사진 첨부"}
+        </button>
+        {photo ? <button disabled={saving || processing} onClick={() => { setPhoto(undefined); setError(""); }}>사진 빼기</button>
+          : <small>1장 · 최대 15MB</small>}
+      </div>
       <p>{alias !== undefined && <BoardCat index={alias} />}<span>공개 별명 · {authorName}<br />개인정보는 적지 말아 주세요.</span></p>
     </section> : view !== null && (post ? <>
       <div className="board-scroll thread" ref={thread}>
         {byline(post)}<h2>{post.title}</h2>
-        {post.category === "홍보" ? <>
-          <ProjectBody text={post.body} />
-          <PromoShare title={post.title} body={post.body} />
-        </> : <p>{post.body}</p>}
+        {post.category === "홍보" ? <ProjectBody text={post.body} /> : <p>{post.body}</p>}
+        {post.photo && <img className="board-photo" src={post.photo} alt={post.title + " 첨부 사진"} />}
         <Reactions key={post.id} item={post} react={react} />
         <h3>댓글 {post.comments.length}</h3>
         {post.comments.map(reply => <article key={reply.id}>
@@ -518,6 +555,7 @@ export function BoardScreen({ home }: { home: () => void }) {
     <dialog className="board-confirm" ref={confirmDelete} aria-labelledby="delete-title" aria-describedby="delete-note"
       onCancel={e => { if (saving) e.preventDefault(); }} onClose={() => setDeleting(undefined)}>
       <h2 id="delete-title">{deleting?.id === post?.id ? "게시글을 삭제할까요?" : "댓글을 삭제할까요?"}</h2>
+      <blockquote>{deleting?.id === post?.id ? post?.title : deleting?.body}</blockquote>
       <p id="delete-note">{post && deleting?.id === post.id && post.comments.length > 0 && <>
         댓글 {post.comments.length}개도 함께 삭제돼요.<br />
       </>}삭제한 내용은 복구할 수 없어요.</p>

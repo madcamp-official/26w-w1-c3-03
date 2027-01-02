@@ -22,9 +22,23 @@
 .community .post-field input { background:transparent; color:inherit; border:0; outline:none; padding:0; font:500 16px/1.6 var(--text); min-width:0 }
 .board-editor:has(input[type=url]) .post-field { margin-top:8px; padding:8px 12px; gap:3px; font-size:16px }
 .board-editor:has(input[type=url]) .post-content { min-height:120px }
-.promo-share { margin:14px 0 4px; flex:none }
-.promo-share button { width:100%; min-height:44px; font-size:14px; background:var(--green); color:var(--ink) }
-.promo-share small { display:block; color:#385722 }
+.board-attachment {
+  display:flex; flex:none; align-items:center; gap:8px; margin-top:12px;
+  border:1px dashed #a9ad96; border-radius:16px; padding:8px; background:#f7f8ed
+}
+.board-attachment img { width:54px; height:54px; object-fit:contain; border-radius:10px; background:white }
+.board-attachment button,.board-tools button {
+  display:inline-flex; gap:5px; justify-content:center; align-items:center; min-height:44px;
+  padding:0 12px; font:700 14px var(--text); white-space:nowrap; background:var(--green)
+}
+.board-attachment small,.board-attachment button + button { margin-left:auto; color:var(--muted); font-size:12px }
+.board-attachment button + button { background:transparent; color:#a13721; padding:0 6px }
+.board-attachment small { padding-right:6px }
+.board-photo { display:block; width:100%; height:auto; max-height:65dvh; object-fit:contain; margin:16px auto; border-radius:16px }
+.board-confirm blockquote {
+  margin:16px 0 0; padding:12px 14px; border-radius:12px; color:var(--ink); background:#f1f1e5;
+  font:600 15px var(--text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis
+}
 .thread a { color:#523693; text-underline-offset:3px; overflow-wrap:anywhere }
 .community nav [aria-pressed=true] { background:var(--ink); color:var(--green); border-color:var(--ink) }
 .board-feed:not([hidden]),.board-editor { display:flex; flex-direction:column; min-height:0; flex:1 }
@@ -68,10 +82,16 @@
 .board-byline,.board-tools,.board-reply-edit > div,.board-confirm > div { display:flex; align-items:center }
 .board-byline { justify-content:space-between; gap:6px; flex-wrap:wrap }
 .board-byline .post-author { font-size:13px; word-break:keep-all }
-.board-tools { flex:none; margin-left:auto; background:#f1f1e5; border-radius:24px }
-.board-tools button,.board-reply-edit button { min-height:40px; padding:0 12px; font:700 13px var(--text) }
-.board-tools button:hover,.board-reply-edit button:not(.board-action):hover { background:#e6e7d7 }
-.board-tools .board-danger { color:#a13721 }
+.board-tools { gap:6px; flex:none; margin-left:auto }
+.board-tools button { background:#edf3da; color:#385322; font-size:13px; border-radius:14px }
+.board-tools .board-danger { background:#ffede7; color:#a13721 }
+.board-tools button:hover,.board-attachment button:hover { filter:brightness(.95) }
+.board-reply-edit button { min-height:44px; padding:0 12px; font:700 13px var(--text) }
+.board-reply-edit button:not(.board-action):hover { background:#e6e7d7 }
+@media (max-width:420px) {
+  .board-tools button { width:44px; font-size:0; gap:0; padding:0 }
+  .board-byline .post-author { flex:1; min-width:0; font-size:12px; gap:5px }
+}
 .board-reply-edit { margin-top:10px; padding:12px; border-radius:16px; border:1px solid #627a40; background:white }
 .board-reply-edit:focus-within { box-shadow:0 0 0 3px var(--green) }
 .community .board-reply-edit textarea { max-height:28dvh; overflow-y:auto }
