@@ -133,7 +133,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
           <circle cx="20" cy="19" r="4" fill="#fffef5"/>
           <path d="M15 2h10l-5 9Z" fill="#ff8878"/>
         </svg>
-        메뉴 룰렛
+        룰렛
       </button>
       <button disabled={joining || busy} onClick={() => setScreen("solo")}><GamepadIcon />미니게임</button>
     </nav>

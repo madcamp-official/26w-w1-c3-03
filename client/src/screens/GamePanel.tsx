@@ -15,7 +15,7 @@ import "./game.css";
 import "./newGames.css";
 import "./gamePicker.css";
 
-export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임", wheel: "메뉴 룰렛", baseball: "숫자야구", word: "단어 맞추기", profile: "상대 맞추기", darts: "다트", yacht: "요트 다이스" };
+export const names = { tic: "틱택토", gomoku: "오목", balance: "텔레파시 게임", wheel: "룰렛", baseball: "숫자야구", word: "단어 맞추기", profile: "상대 맞추기", darts: "다트", yacht: "요트 다이스" };
 const choices: GameKind[] = ["tic", "gomoku", "balance", "wheel", ...newGames];
 const pickerHints: Record<GameKind, string> = {
   tic: `한 수에 ${catalog.turnSeconds.tic}초 · 세 칸 잇기`,
@@ -29,7 +29,7 @@ const isNew = (kind: GameKind) => (newGames as readonly GameKind[]).includes(kin
 export const taglines = {
   tic: `한 수에 ${catalog.turnSeconds.tic}초 · 시간 초과 시 패배`,
   gomoku: `한 수에 ${catalog.turnSeconds.gomoku}초 · 시간 초과 시 패배`,
-  wheel: "3개씩 골라 같이 돌려요",
+  wheel: "음식과 놀거리 중 3개씩 골라요",
   baseball: "숫자 3개를 먼저 맞히면 승리",
   word: "자음·모음으로 단어 찾기",
   profile: "대화로 상대를 알아내요",
@@ -45,7 +45,7 @@ export function gameLabel(game: Game) {
   const name = names[game.kind];
   if (game.phase === "invite") return name + (game.mine === 1 ? " · 응답 대기" : " 초대 도착");
   if (game.phase === "over") return name + " · 결과";
-  if (game.kind === "wheel") return name + (game.index !== undefined ? " · 회전 중" : game.items.length ? " · 준비 완료" : game.mineReady ? " · 상대 대기" : " · 메뉴 선택");
+  if (game.kind === "wheel") return name + (game.index !== undefined ? " · 회전 중" : game.items.length ? " · 준비 완료" : game.mineReady ? " · 상대 대기" : " · 후보 선택");
   if (game.kind === "profile") return name + (game.stage === "setup" ? (game.ready ? " · 상대 대기" : " · 정답 입력")
     : game.turn === game.mine ? " · 내 차례" : " · 상대 차례");
   if ("guesses" in game) return name + " · " + (game.guesses.length ? game.guesses.length + "번 도전" : "진행 중");

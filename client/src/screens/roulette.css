@@ -1,0 +1,37 @@
+.roulette-tabs {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
+  width:min(100%,440px); flex:none;
+}
+.roulette-tabs button {
+  display:flex; justify-content:center; align-items:center; gap:6px;
+  background:white; border:1.5px solid #dbdbcc; border-radius:18px;
+  font:clamp(15px,4.6cqw,21px)/1.2 var(--ui); color:#53554d;
+  min-height:52px; white-space:nowrap;
+}
+.roulette-tabs button span { font-size:1.15em }
+.roulette-tabs button[aria-pressed=true] {
+  background:#ffe0ad; border-color:var(--ink); color:var(--ink); box-shadow:0 3px var(--ink);
+}
+.roulette-tabs button:last-child[aria-pressed=true] { background:#e1d7ff }
+.roulette-tabs button:hover { border-color:var(--ink) }
+.food-game .roulette-tabs button { min-height:40px; font-size:16px }
+.shared-disc .menu-disc b { font-size:8cqw; line-height:1.2 }
+.wheel-stickers span { position:absolute; top:0; left:0; font-size:10cqw; line-height:1.15; rotate:-12deg }
+.wheel-stickers span:nth-child(even) { left:auto; right:0; rotate:12deg }
+.wheel-stickers span:nth-child(n+3) { top:auto; bottom:0 }
+.outing-hub { font-size:23cqw; line-height:1 }
+.wheel-panel .outing-caption { font:clamp(16px,4.6cqw,21px) var(--ui) }
+.lunch .outing-result { display:grid; justify-items:center; text-align:center; gap:1.6cqh; max-width:440px }
+.lunch .outing-result h1 { font:clamp(28px,8cqw,46px)/1.2 var(--ui) }
+.outing-result > div {
+  display:grid; place-items:center; width:min(46cqw,26cqh); aspect-ratio:1;
+  background:var(--paper); border:2px solid; border-radius:50%; font-size:min(25cqw,14cqh);
+}
+.lunch .outing-result strong { font:20px var(--ui) }
+.lunch .outing-result p:not(.pen) { margin:0; text-wrap:balance; font-size:16px }
+@media (min-width:800px) {
+  .wheel-panel > .roulette-tabs { grid-area:2 / 1; align-self:end }
+}
+@container (width < 345px) {
+  .roulette-tabs button,.food-game .roulette-tabs button { font-size:14px; gap:3px }
+}

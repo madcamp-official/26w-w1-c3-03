@@ -4,6 +4,7 @@ export type Choice = {
   place: string;
   icon: string;
   question: string;
+  outing?: { theme: Exclude<OutingCategory, "대전">; search: string };
   snacks?: string[];
   link?: { label: string; url: string };
 };
@@ -194,18 +195,50 @@ export function menuChoices(category: Category) {
   return menus[category];
 }
 
-export type DrawHistory = Partial<Record<Category, Choice[]>>;
+export const outingCategories = ["대전", "산책", "실내", "체험", "야경"] as const;
+export type OutingCategory = typeof outingCategories[number];
+export type DrawCategory = Category | OutingCategory;
 
-export function remainingChoices(category: Category, history: DrawHistory) {
-  const pool = menuChoices(category);
+function outing(theme: Exclude<OutingCategory, "대전">, name: string, icon: string, search: string, question: string): Choice {
+  return { name, icon, meal: "", place: "", question, outing: { theme, search: "대전 " + search } };
+}
+
+export const outings = [
+  outing("산책", "한밭수목원", "🌳", "한밭수목원", "숲길을 걷다가 마음에 드는 나무 앞에서 사진을 남겨요."),
+  outing("실내", "과학관 탐방", "🚀", "국립중앙과학관", "국립중앙과학관에서 가장 신기한 전시를 하나씩 골라 봐요."),
+  outing("체험", "볼링 한 판", "🎳", "볼링장", "마지막 프레임에 역전할 수 있을까요?"),
+  outing("야경", "엑스포다리", "🌉", "엑스포다리", "다리 위에서 갑천에 비친 불빛을 찍어 봐요."),
+  outing("산책", "갑천 산책", "🌿", "갑천 산책로", "좋아하는 노래를 한 곡씩 추천하며 강변을 걸어요."),
+  outing("산책", "소제동 산책", "☕", "소제동 카페거리", "골목을 구경하다가 끌리는 카페에 들어가요."),
+  outing("산책", "장태산 숲길", "🌲", "장태산자연휴양림", "메타세쿼이아 사이에서 잠깐 쉬어 가요."),
+  outing("실내", "미술관 관람", "🎨", "대전시립미술관", "대전시립미술관에서 서로의 최애 작품을 맞혀 봐요."),
+  outing("실내", "보드게임", "🎲", "보드게임 카페", "둘 다 처음 해 보는 게임에 도전해요."),
+  outing("실내", "영화 보기", "🎬", "영화관", "영화가 끝나면 각자 한 줄 평을 남겨 봐요."),
+  outing("체험", "방탈출", "🔐", "방탈출 카페", "힌트 세 번 안에 탈출할 수 있을까요?"),
+  outing("체험", "클라이밍", "🧗", "실내 클라이밍", "쉬운 코스부터 차근차근 함께 도전해요."),
+  outing("체험", "네 컷 사진", "📸", "셀프 사진관", "마지막 한 컷은 고양이 포즈로 찍어 봐요."),
+  outing("야경", "대동하늘공원", "🌙", "대동하늘공원", "풍차 옆에서 반짝이는 대전 시내를 내려다봐요."),
+  outing("야경", "한빛탑", "✨", "한빛탑", "한빛탑이 한눈에 들어오는 사진 명당을 찾아요."),
+  outing("야경", "으능정이", "🌃", "으능정이문화의거리", "저녁 거리를 걷다가 간식을 하나씩 골라요."),
+];
+
+export function drawPool(category: DrawCategory) {
+  if (Object.hasOwn(menus, category)) return menuChoices(category as Category);
+  return category === "대전" ? outings : outings.filter(item => item.outing?.theme === category);
+}
+
+export type DrawHistory = Partial<Record<DrawCategory, Choice[]>>;
+
+export function remainingChoices(category: DrawCategory, history: DrawHistory) {
+  const pool = drawPool(category);
   const drawn = history[category] ?? [];
   // 새 회차 첫 추첨에만 직전 당첨을 제외하고 그 다음부터 다시 포함한다.
   const excluded = drawn.length === pool.length ? drawn.slice(-1) : drawn;
   return pool.filter(item => !excluded.includes(item));
 }
 
-export function recordDraw(history: DrawHistory, category: Category, winner: Choice): DrawHistory {
+export function recordDraw(history: DrawHistory, category: DrawCategory, winner: Choice): DrawHistory {
   const drawn = history[category] ?? [];
-  const next = drawn.length === menuChoices(category).length ? [winner] : [...drawn, winner];
+  const next = drawn.length === drawPool(category).length ? [winner] : [...drawn, winner];
   return { ...history, [category]: next };
 }
