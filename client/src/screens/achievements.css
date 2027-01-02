@@ -193,3 +193,6 @@ dialog.achievement-dialog { padding: 0; height: min(100cqh - 68px, 94dvh); max-h
 }
 
 .title-preview > p { grid-column: 1 / -1; }
+
+.honor-list:has([data-highlight=true]) .honor-row { content-visibility:visible }
+.honor-row[data-highlight=true] { outline:3px solid #bd561a; outline-offset:-3px }

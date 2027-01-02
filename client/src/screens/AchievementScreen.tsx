@@ -1,4 +1,4 @@
-import { memo, useRef, useState } from "react";
+import { useLayoutEffect, memo, useRef, useState } from "react";
 import titles from "../../../server/titles.json";
 import { goals, secrets, type Secret, type Goal } from "../achievements";
 import type { useAlbum } from "../useAlbum";
@@ -91,9 +91,20 @@ export function AchievementScreen({ album, home, chat = false, openCloset, backL
   useScreenBack(chat ? undefined : home);
   const { counts, error, track, options, equipped, equip, challenges } = album.achievements;
   const [tab, changeTab] = useState<typeof tabs[number]>("기본");
+  const [target, setTarget] = useState<string>();
+  const targetRow = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!target || !targetRow.current) return;
+    const row = targetRow.current;
+    row.scrollIntoView({ block: "center", behavior: "instant" });
+    row.focus({ preventScroll: true });
+    const timer = window.setTimeout(() => setTarget(undefined), 2400);
+    return () => window.clearTimeout(timer);
+  }, [target]);
   const [slide, setSlide] = useState<"forward" | "back">();
   function setTab(next: typeof tab) {
     if (next === tab) return;
+    setTarget(undefined);
     setSlide(tabs.indexOf(next) > tabs.indexOf(tab) ? "forward" : "back");
     changeTab(next);
   }
@@ -184,13 +195,15 @@ export function AchievementScreen({ album, home, chat = false, openCloset, backL
           const secret = id in secrets;
           const locked = secret && !earned;
           const active = equipped === id;
-          return <div key={id} className={"honor-row" + (earned ? " unlocked" : "") + (active ? " equipped" : "")}>
+          return <div key={id} ref={target === id ? targetRow : undefined}
+            tabIndex={target === id ? -1 : undefined} data-highlight={target === id}
+            className={"honor-row" + (earned ? " unlocked" : "") + (active ? " equipped" : "")}>
             <span aria-hidden="true">{earned ? "★" : locked ? "?" : "☆"}</span>
             <div><h2>{locked ? "???" : titles[id]}</h2>
               <p>{locked ? secrets[id as Secret][0] : detail}</p>
             </div>
             {!earned ? <small>잠김</small> : hidden
-              ? <button onClick={() => setTab("칭호")}>칭호 보기</button>
+              ? <button onClick={() => { setTab("칭호"); setTarget(id); }}>칭호 보기</button>
               : <button aria-pressed={active} aria-label={titles[id] + (active ? " 해제" : " 장착")}
                   onClick={() => equip(active ? null : id)}>{active ? "장착 중" : "장착"}</button>}
           </div>;

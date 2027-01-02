@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { pieces, slots, type Piece } from "../closet";
 import type { useAlbum } from "../useAlbum";
 import { useScreenBack } from "../useScreenBack";
@@ -39,8 +39,11 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
   const [view, setView] = useState<View>(editing ? "edit" : gift ? "unlock" : "rewards");
   const [draft, setDraft] = useState(outfit);
   const [slot, setSlot] = useState(0);
-  const [focus, setFocus] = useState<Piece>();
+  const [focus, setFocus] = useState<Piece | undefined>(() => outfit.find(id => pieces[id].slot === 0));
   const [failed, setFailed] = useState(false);
+  const exitDialog = useRef<HTMLDialogElement>(null);
+  const goalDialog = useRef<HTMLDialogElement>(null);
+  const dirty = draft.length !== outfit.length || draft.some(id => !outfit.includes(id));
   const selected = rewards.find(r => r.id === focus);
   const locked = selected && !selected.earned;
   const collected = rewards.filter(r => r.earned);
@@ -69,22 +72,37 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
     else tab(0);
     show("edit");
   }
-  function goBack() {
-    if (view === "rewards") back();
-    else if (view === "edit" && locked) tab(slot);
-    else if (fromHome) back();
+  function leaveEditor() {
+    setDraft(outfit);
+    setFocus(undefined);
+    if (fromHome) back();
     else show("rewards");
   }
+  function goBack() {
+    if (exitDialog.current?.open) return exitDialog.current.close();
+    if (goalDialog.current?.open) return goalDialog.current.close();
+    if (view === "rewards") return back();
+    if (view === "edit" && locked) return tab(slot);
+    if (view === "edit" && dirty) return exitDialog.current?.showModal();
+    leaveEditor();
+  }
   useScreenBack(goBack);
-  function save() {
-    if (!closet.save(draft)) return setFailed(true);
+  function save(exit = false) {
+    if (!closet.save(draft)) { setFailed(true); return; }
+    exitDialog.current?.close();
+    setFocus(undefined);
+    if (exit) {
+      if (fromHome) back();
+      else show("rewards");
+      return;
+    }
     show("saved");
   }
   const preview = locked ? [...draft.filter(id => pieces[id].slot !== slot), selected.id] : draft;
   const done = view === "saved";
   return <main className={"closet " + view} key={view}>
     {view === "rewards" ? header(() => edit()) :
-      <header className="mast"><button onClick={goBack}>‹　{view === "edit" && locked ? "옷장" : fromHome ? "홈으로" : "업적 보상"}</button>
+      <header className="mast"><button onClick={goBack}>‹　{view === "edit" && locked ? "옷장" : fromHome ? "홈으로" : "소품 보상"}</button>
         <b>냥이 옷장</b></header>}
     {view === "rewards" ? <>
       <div className="closet-overview">
@@ -118,15 +136,35 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
         </button>)}</div>
       <div className="closet-info" role="status" data-locked={locked}>
         {selected ? <><div className="closet-line"><h2>{selected.name}</h2>
-          <span>{locked ? "잠김" : draft.includes(selected.id) ? "착용 중" : "벗음"}</span></div>
+          <span>{locked ? "잠김" : draft.includes(selected.id) ? outfit.includes(selected.id) ? "착용 중" : "선택 중" : "벗음"}</span></div>
           <p>{titles[selected.id]} · {selected.detail}</p>
           {locked ? <div className="closet-line"><progress max={selected.target} value={selected.value} aria-label="업적 진행도" />
             {selected.value} / {selected.target}</div> : <p>업적 보상으로 획득했어요.</p>}</>
           : <><h2>{slots[slot]} 장식 고르기</h2><p>잠긴 소품도 미리 볼 수 있어요.<br />착용한 소품을 다시 누르면 벗어요.</p></>}
       </div>
       {failed && <p role="alert">저장하지 못했어요. 기기 저장 공간과 업적을 확인해 주세요.</p>}
-      <button className="primary" onClick={() => locked ? show("rewards") : slot < 2 ? tab(slot+1) : save()}>
-        {locked ? "업적 보러 가기" : slot < 2 ? slots[slot+1] + " 장식 고르기" : "이대로 저장하기"}</button>
+      <div className="closet-actions">
+        {locked && <button className="condition" onClick={() => goalDialog.current?.showModal()}>획득 조건 보기</button>}
+        <button className="primary" disabled={locked && !dirty} onClick={() => save()}>
+          {locked ? "보유 소품만 저장" : "이대로 저장하기"}
+        </button>
+      </div>
+      {locked && <dialog ref={goalDialog} aria-labelledby="piece-goal" className="closet-sheet">
+        <Art id={selected.id} />
+        <h2 id="piece-goal">{selected.name} 획득 조건</h2>
+        <p>{titles[selected.id]} · {selected.detail}</p>
+        <progress aria-label={selected.name + " 진행도"} max={selected.target} value={selected.value} />
+        <p>{selected.value} / {selected.target} · 앞으로 {Math.max(0, selected.target - selected.value)}{pieces[selected.id].goal === "wins" ? "승" : "번"} 더!</p>
+        <button className="primary" onClick={() => goalDialog.current?.close()}>옷장으로 돌아가기</button>
+      </dialog>}
+      <dialog ref={exitDialog} aria-labelledby="outfit-exit" className="closet-sheet">
+        <h2 id="outfit-exit">꾸민 모습을 저장할까요?</h2>
+        <p>저장하지 않으면 이전 모습으로 돌아가요.</p>
+        {failed && <p role="alert">저장하지 못했어요. 다시 시도해 주세요.</p>}
+        <button className="primary" onClick={() => save(true)}>저장하고 나가기</button>
+        <button className="plain" onClick={leaveEditor}>저장하지 않고 나가기</button>
+        <button className="plain" onClick={() => exitDialog.current?.close()}>계속 꾸미기</button>
+      </dialog>
       </div>
     </> : <>
       <h1>{done ? "꾸미기 완료!" : "새 소품을 얻었어요!"}</h1>
@@ -137,7 +175,7 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
         <div>{outfit.length ? outfit.map(id => <span key={id}><Art id={id} />{pieces[id].name}</span>) : "기본 모습"}</div></div>
         : <div className="gift-card"><Art id={gift} /><span>{titles[gift]}<b>{pieces[gift].name}</b>옷장에 추가됐어요.</span></div>}
       <button className="later" onClick={() => done ? edit() : show("rewards")}>{done ? "다시 꾸미기" : "나중에 입을게요"}</button>
-      <button className="primary" onClick={() => done ? show("rewards") : edit(gift)}>{done ? "업적 보상 보기" : "바로 입어 보기"}</button>
+      <button className="primary" onClick={() => done ? show("rewards") : edit(gift)}>{done ? "소품 보상 보기" : "바로 입어 보기"}</button>
       </div>
     </>}
   </main>;

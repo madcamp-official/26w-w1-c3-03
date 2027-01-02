@@ -50,3 +50,28 @@ main.closet.rewards { padding-bottom:max(22px,3cqh,env(safe-area-inset-bottom,0p
   .closet.rewards .closet-overview h1 { font-size:clamp(24px,3cqw,34px) }
   .closet.rewards .closet-line { flex-wrap:wrap; gap:6px }
 }
+
+.collection-nav.card-nav > div { gap:1px }
+.collection-nav.card-nav > div button:not(:first-child) {
+  width:44px; height:44px; border:0; padding:0; background:none; font:28px var(--ui);
+}
+.card-nav span { font:17px var(--ui); white-space:nowrap; text-align:center }
+.card-nav + .album-body { touch-action:pan-y pinch-zoom }
+@media (max-width:799px) {
+  .closet.rewards .gift-card { min-height:0; padding:12px 14px; gap:12px; border-radius:18px }
+  .closet.rewards .gift-card .piece { max-width:64px; height:62px }
+  .closet.rewards .gift-card span { font-size:13px; line-height:1.45 }
+  .closet.rewards .gift-card b { display:inline; margin-right:8px; font-size:19px }
+  .closet.rewards .gift-card small { display:block; font-size:12px }
+  .closet.rewards .reward-list button { margin-bottom:7px }
+  .closet.rewards .reward-list span { width:50px; height:50px }
+  @container (height < 700px) {
+    main.closet.rewards { gap:6px; padding-bottom:max(10px,env(safe-area-inset-bottom)) }
+    .closet.rewards .collection-nav nav { padding-bottom:6px }
+    .closet.rewards .closet-overview .closet-line { display:none }
+    .closet.rewards .gift-card { padding:7px 12px }
+    .closet.rewards .gift-card .piece { max-width:42px; height:44px }
+    .closet.rewards .reward-list span { width:42px; height:42px }
+    .closet.rewards .reward-list button { min-height:44px; margin-bottom:4px }
+  }
+}
