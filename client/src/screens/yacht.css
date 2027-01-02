@@ -51,6 +51,9 @@
 .yacht-row > b { display: grid; place-items: center; font-size: 17px; font-variant-numeric: tabular-nums; }
 .yacht-card [data-now] { background: var(--now); }
 .yacht-row [data-expected] { color: #8a6a1c; font-size: 15px; }
+.yacht-row [data-expected]:not(:empty) {
+  -webkit-text-fill-color: color-mix(in srgb, currentColor 86%, transparent);
+}
 .yacht-row [data-new] { background: #ffb26b; }
 .yacht-row:enabled:hover > span { background: #f2f5df; }
 .yacht-row[aria-pressed="true"] { z-index: 2; outline: 2.5px solid var(--ink); }
@@ -127,7 +130,6 @@
 }
 .cube .paw-print, .cup-die .paw-print { fill: #e8514f; stroke: #c7383b; stroke-width: .5; }
 .die-slot[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff6bb, 0 0 10px #fff6bb; }
-.die-slot[data-old] .cube { --ivory: #d7d5c7; --rim: #b3ae9a; }
 .die-shadow { border-radius: 38%; background: #16331a; filter: blur(4px); opacity: 0; pointer-events: none; }
 .die-slot[data-away] > * { visibility: hidden; }
 .die-slot[data-in-cup] .cube { scale: 0; visibility: hidden; }

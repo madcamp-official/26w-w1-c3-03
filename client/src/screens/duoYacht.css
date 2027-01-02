@@ -113,11 +113,9 @@
   & .duo-scores .yacht-row > b { border: none; background: none; color: #387661; font: 1.14em var(--ui); display: flex; justify-content: center; align-items: center; gap: 1cqw; }
   & .duo-scores .yacht-row > b:last-child { color: #375b7e; }
   & .duo-scores .yacht-row > b:empty::before { content: "–"; color: #b2aa99; }
-  & .duo-scores .yacht-row [data-expected]:not(:empty) { color: var(--ink); }
-  & .yacht-row [data-expected]:not(:empty)::before { content: "예상"; font-size: .65em; }
+  & .duo-scores .yacht-row [data-expected]:not(:empty) { color: #62665e; }
   & .duo-scores .yacht-row[aria-pressed=true] [data-expected]:not(:empty) {
     background: var(--ink); color: white; border-radius: 1cqw; margin-inline: .9cqw; height: 76%;
-    &::before { content: "선택"; }
   }
 }
 .duo-yacht:is([data-my-turn=false],[data-confirming]) .yacht-layout > .game-actions { display: none; }

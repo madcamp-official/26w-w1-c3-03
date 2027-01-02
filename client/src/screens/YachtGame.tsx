@@ -99,8 +99,7 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
 
   return <div className={"yacht-table" + (over ? " over" : "")}><div className="yacht-layout" data-expanded={expanded}>
     {!over && <>
-      {/* 차례가 바뀐 직후에는 방금 기록한 주사위를 흐리게 보여 준다. */}
-      <YachtDice dice={rolled ? dice : last?.dice ?? dice} kept={kept} held={held} move={move} rolled={rolled}
+      <YachtDice dice={dice} kept={kept} held={held} move={move} rolled={rolled}
         rolling={settling && rolled} shaken={shaken.current} pending={pending === move && !active}
         canRoll={canRoll} canHold={canPick && rolls < ROLLS}
         onHold={at => choose({ move, category, held: held.map((keep, n) => n === at ? !keep : keep) })}

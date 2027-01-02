@@ -60,7 +60,7 @@ export function DuoTurn({ duo, selected, round }: { duo: Duo; selected?: number;
       </> : last ? <>
         <span>직전 턴</span><b>{categories[last.category].name}</b>
         <small>{last.player === mine ? "내가" : "상대가"} 기록한 점수</small><strong>+{last.points}점</strong>
-      </> : myTurn ? "족보를 선택하면 예상 점수가 여기에 보여요." : "먼저 굴린 주사위를 함께 볼 수 있어요."}
+      </> : myTurn ? "족보를 선택하면 점수가 여기에 보여요." : "먼저 굴린 주사위를 함께 볼 수 있어요."}
     </div>
     {resigning ? <div className="duo-prompt">
       <button onClick={() => resign(false)}>계속하기</button><button onClick={confirm}>기권하기</button>
