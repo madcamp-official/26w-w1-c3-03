@@ -2,10 +2,10 @@ import { useMemo, useState } from "react";
 import { land } from "../../../server/games/darts.mjs";
 import rules from "../../../server/games/rules.json";
 import { Dartboard, useFlight, useThrow } from "./DartsGame";
-import type { RankProps } from "./RankingDialog";
+import type { RankProps } from "./RankingScreen";
 import { useSoloScale } from "./SoloPC";
 import { SoloResult } from "./SoloResult";
-import { bestRecord, saveRecord } from "./soloRecords";
+import { bestRecord, saveRecord, useRankingAtEnd } from "./soloRecords";
 
 const ROUNDS = rules.darts.soloRounds; // 둘이 할 때처럼 3발씩 세 번 던진다.
 const perRound = rules.darts.throws;
@@ -22,6 +22,7 @@ export function SoloDarts(rank: RankProps) {
   const [weak, warn] = useState(false);
   const flying = useFlight(throws.length);
   const over = throws.length === ROUNDS * perRound;
+  useRankingAtEnd(over && !flying, () => rank.onRank(scores, sum(throws)));
   const ready = !over && !flying;
   const hand = useThrow(ready, (vx, vy) => {
     const landed = land(vx, vy);

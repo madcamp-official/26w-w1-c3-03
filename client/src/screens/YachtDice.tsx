@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { useId, useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import { Paw } from "./DicePaw";
 import { DICE } from "../../../server/games/yachtRules.mjs";
 import { FLIGHT, lift, normals, restYaw, resting, rollPose, turn, type Pose } from "./diceMotion";
@@ -6,7 +6,6 @@ import { FLIGHT, lift, normals, restYaw, resting, rollPose, turn, type Pose } fr
 const PRELUDE = 350; // 통을 직접 흔들지 않았을 때 대신 흔들어 주는 시간
 const SHOOK = 250; // 이보다 짧게 잡았다 놓으면 흔들지 않은 것으로 본다.
 const TILT = Math.PI / 6; // yacht.css의 dice-scene 기울기와 같다.
-const light = [-.37, -.46, .81];
 
 export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const rollTime = (shaken: boolean) => calm() ? 0 : FLIGHT + (shaken ? 0 : PRELUDE);
@@ -22,25 +21,61 @@ export function Die({ value }: { value: number }) {
 }
 
 function Cube() {
-  return <span className="cube" aria-hidden="true">
-    {normals.map((_, i) => <i key={i} data-face={i + 1}>
-      <svg viewBox="0 0 48 48">{i === 0 ? <Paw /> : dots(i + 1)}</svg>
-    </i>)}
-  </span>;
+  const id = useId();
+  const body = `url(#${id}-body)`;
+  return <svg className="cube" viewBox="-24 -24 48 48" aria-hidden="true">
+    <defs>
+      <linearGradient id={id + "-body"} gradientUnits="userSpaceOnUse" x1="-6" y1="-26" x2="2" y2="30">
+        <stop stopColor="#fffefa" />
+        <stop offset=".48" stopColor="var(--ivory)" />
+        <stop offset=".7" stopColor="var(--rim)" />
+        <stop offset="1" stopColor="#bc8756" />
+      </linearGradient>
+      <radialGradient id={id + "-shine"}>
+        <stop stopColor="#fff" stopOpacity=".55" />
+        <stop offset="1" stopColor="#fff" stopOpacity="0" />
+      </radialGradient>
+    </defs>
+    <path className="die-body" fill={body} stroke={body} strokeWidth={2 * radius} strokeLinejoin="round" />
+    {normals.map((_, i) => <g key={i} data-face={i + 1}>
+      <circle r="24" fill={"url(#" + id + "-shine)"} />
+      <g transform="scale(.84) translate(-24 -24)">{i === 0 ? <Paw /> : dots(i + 1)}</g>
+    </g>)}
+  </svg>;
 }
+
+// 한 변이 48인 주사위. 안쪽 정육면체의 투영 외곽을 반지름만큼 둥글게 확장한다.
+const radius = 10;
+const inner = 24 - radius;
+const cos = Math.cos(TILT), sin = Math.sin(TILT);
+// 각 면에서 오른쪽, 아래쪽을 가리키는 축 (normals의 인덱스)
+const axes = [[2, 1], [2, 5], [5, 1], [0, 1], [2, 0], [3, 1]];
 
 function draw(slot: HTMLElement, pose: Pose | null) {
   slot.toggleAttribute("data-away", !pose);
   if (!pose) return;
-  const { x, y, z, high, matrix: m } = pose;
-  const cube = slot.querySelector<HTMLElement>(".cube")!;
-  cube.style.transform = `matrix3d(${[m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, x, y, z, 1].map(n => n.toFixed(4)).join()})`;
-  // 면이 빛에서 돌아설수록 어둡게 칠해야 도는 것이 보인다.
-  cube.querySelectorAll<HTMLElement>("[data-face]").forEach((face, i) => {
-    const [nx, ny, nz] = turn(m, normals[i]);
-    const lit = Math.max(0, nx * light[0] + ny * light[1] + nz * light[2]);
-    face.style.setProperty("--shade", (.29 * (1 - Math.min(1, lit / light[2]))).toFixed(3));
+  const { x, y, z, high, matrix } = pose;
+  const cube = slot.querySelector<SVGSVGElement>(".cube")!;
+  // 위치와 원근감은 판을 따르고, 판의 기울기는 아래 투영에서 한 번만 적용한다.
+  cube.style.transform = `translate3d(${x}px,${y}px,${z}px) rotateX(${-TILT}rad)`;
+  const directions = normals.map(normal => {
+    const [a, b, c] = turn(matrix, normal);
+    return [a, b * cos - c * sin, b * sin + c * cos];
   });
+  let path = "";
+  cube.querySelectorAll<SVGGElement>("[data-face]").forEach((face, i) => {
+    const [nx, ny, depth] = directions[i];
+    face.style.display = depth > 0 ? "" : "none";
+    if (depth <= 0) return;
+    const [u, v] = axes[i];
+    const [a, b] = directions[u], [c, d] = directions[v];
+    // 보이는 면을 같은 방향의 한 경로로 채워 회전 중에도 내부가 비지 않는다.
+    const corner = (u: number, v: number) =>
+      `${inner * (nx + u * a + v * c)} ${inner * (ny + u * b + v * d)}`;
+    path += `M${corner(-1, -1)}L${corner(1, -1)} ${corner(1, 1)} ${corner(-1, 1)}Z`;
+    face.setAttribute("transform", `matrix(${a} ${b} ${c} ${d} ${nx * 23} ${ny * 23})`);
+  });
+  cube.querySelector(".die-body")!.setAttribute("d", path);
   const shadow = slot.querySelector<HTMLElement>(".die-shadow")!;
   shadow.style.transform = `translate3d(${x + high * 5}px, ${y + high * 6}px, 1px) scale(${1 + high * .12})`;
   shadow.style.opacity = String(.34 / (1 + high * .7));

@@ -30,7 +30,7 @@ async function setup(t, now = at) {
     };
     const daily = body => call("daily", body);
     const user = { jar, daily, login: username => call("login", { username, password: "test-password" }), logout: () => call("logout", {}),
-      start: () => daily({ action: "start" }),
+      start: () => daily({ action: "start" }), register: (name, day = "2027-01-10") => daily({ action: "register", day, name }),
       guess: (text, day = "2027-01-10") => { t.mock.timers.setTime(Date.now() + 1000); return daily({ action: "guess", day, text }); } };
     user.first = await daily();
     return user;
@@ -40,7 +40,7 @@ async function setup(t, now = at) {
   return { app, send, browser, signup, answer };
 }
 
-test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 맞히면 랭킹에 올린다", async t => {
+test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 손님은 이름을 등록해야 랭킹에 오른다", async t => {
   const { browser, answer } = await setup(t);
   const one = await browser();
   assert.deepEqual(one.first.body, { day: "2027-01-10", username: null, admin: false, total: 0, average: null, ranking: [], play: null });
@@ -55,9 +55,13 @@ test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 맞히면 
   assert.deepEqual((await one.daily()).body.play, wrong.body.play);
   const { body } = await one.guess(toJamo(answer()));
   assert.equal(body.play.answer, answer());
-  assert.deepEqual(body.ranking, [{ rank: 1, name: "몰입냥이", solvedAt: at + 2000, elapsed: 2000, tries: 2, mine: true }]);
-  assert.deepEqual(body.play.result, body.ranking[0]);
-  assert.deepEqual([body.total, body.average], [1, { tries: 2, elapsed: 2000 }]);
+  assert.deepEqual([body.ranking, body.total, body.average], [[], 1, { tries: 2, elapsed: 2000 }]);
+  assert.deepEqual(body.play.result, { solvedAt: at + 2000, elapsed: 2000, tries: 2, rank: null, unnamed: true });
+  const named = (await one.register(" 졸린  냥이 ")).body;
+  assert.deepEqual(named.ranking, [{ rank: 1, name: "졸린 냥이", member: false, solvedAt: at + 2000, elapsed: 2000, tries: 2, mine: true }]);
+  assert.deepEqual(named.play.result, named.ranking[0]);
+  // 이름은 한 번만 정한다.
+  assert.equal((await one.register("다른 냥이")).body.play.result.name, "졸린 냥이");
   // 하루에 한 번만 할 수 있다.
   await one.start();
   const again = await one.guess(miss(answer()));
@@ -65,11 +69,11 @@ test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 맞히면 
   assert.equal(again.body.ranking[0].solvedAt, at + 2000);
   // 다른 사람에게는 정답도 내 표시도 보이지 않는다.
   const other = await browser();
-  assert.deepEqual(other.first.body.ranking, [{ rank: 1, name: "몰입냥이", solvedAt: at + 2000, elapsed: 2000, tries: 2 }]);
+  assert.deepEqual(other.first.body.ranking, [{ rank: 1, name: "졸린 냥이", member: false, solvedAt: at + 2000, elapsed: 2000, tries: 2 }]);
   assert.ok(!JSON.stringify(other.first.body).includes(answer()));
 });
 
-test("모두 같은 단어를 받고 먼저 맞힌 순서로 아이디나 몰입냥이를 보여 준다", async t => {
+test("모두 같은 단어를 받고 등록한 순서가 아니라 먼저 맞힌 순서로 보여 준다", async t => {
   const { browser, signup, answer } = await setup(t);
   await signup("Word_Cat");
   const [guest, member] = [await browser(), await browser()];
@@ -78,10 +82,12 @@ test("모두 같은 단어를 받고 먼저 맞힌 순서로 아이디나 몰입
   const word = answer();
   await member.start();
   assert.equal(answer(), word);
-  await member.guess(toJamo(word));
-  const { body } = await guest.guess(toJamo(word));
-  assert.deepEqual(body.ranking.map(({ rank, name, mine }) => [rank, name, mine]), [[1, "Word_Cat", undefined], [2, "몰입냥이", true]]);
-  assert.equal(body.play.result.rank, 2);
+  await guest.guess(toJamo(word));
+  // 회원은 등록하지 않아도 바로 오른다.
+  assert.equal((await member.guess(toJamo(word))).body.play.result.rank, 1);
+  const { body } = await guest.register("졸린 냥이");
+  assert.deepEqual(body.ranking.map(({ rank, name, mine }) => [rank, name, mine]), [[1, "졸린 냥이", true], [2, "Word_Cat", undefined]]);
+  assert.equal(body.play.result.rank, 1);
 });
 
 test("로그인하거나 브라우저를 바꿔도 같은 날 다시 할 수 없다", async t => {
@@ -123,14 +129,16 @@ test("손님으로 맞힌 뒤 로그인하면 랭킹의 이름만 아이디로 �
   for (const name of ["Name_A", "Name_B"]) await signup(name);
   const [one, two] = [await browser(), await browser()];
   await one.start();
-  const before = (await one.guess(toJamo(answer()))).body;
+  await one.guess(toJamo(answer()));
+  const before = (await one.register("치즈")).body;
   await two.start();
   await two.guess(toJamo(answer()));
+  await two.register("고등어");
   await one.login("name_a");
   const { body } = await one.daily();
-  assert.deepEqual(body.play.result, { ...before.play.result, name: "Name_A" });
+  assert.deepEqual(body.play.result, { ...before.play.result, name: "Name_A", member: true });
   assert.equal(body.total, 2);
-  assert.deepEqual((await two.daily()).body.ranking.map(({ name }) => name), ["Name_A", "몰입냥이"]);
+  assert.deepEqual((await two.daily()).body.ranking.map(({ name }) => name), ["Name_A", "고등어"]);
   // 다른 기기에서도 그 계정의 기록으로 이어진다.
   const phone = await browser();
   await phone.login("Name_A");
@@ -140,10 +148,10 @@ test("손님으로 맞힌 뒤 로그인하면 랭킹의 이름만 아이디로 �
   assert.equal((await one.daily()).body.play.result.name, "Name_A");
   await one.login("Name_B");
   assert.equal((await one.daily()).body.play.result.name, "Name_A");
-  // 이미 기록이 있는 계정으로 로그인하면 손님 기록은 몰입냥이로 남는다.
+  // 이미 기록이 있는 계정으로 로그인하면 손님 기록은 등록한 이름으로 남는다.
   await two.login("Name_A");
   assert.equal((await two.daily()).body.play.result.rank, 1);
-  assert.deepEqual((await two.daily()).body.ranking.map(({ name }) => name), ["Name_A", "몰입냥이"]);
+  assert.deepEqual((await two.daily()).body.ranking.map(({ name }) => name), ["Name_A", "고등어"]);
 });
 
 test("평균은 맞힌 사람만 세고 시작하지 않아도 볼 수 있다", async t => {
@@ -154,8 +162,8 @@ test("평균은 맞힌 사람만 세고 시작하지 않아도 볼 수 있다", 
   for (const text of misses(answer())) assert.equal((await one.guess(text)).body.play.answer, undefined);
   // 이미 낸 답을 다시 보내도 횟수가 늘지 않는다.
   assert.equal((await one.guess(miss(answer()))).body.play.guesses.length, 8);
-  assert.equal((await two.guess(toJamo(answer()))).body.play.result.rank, 1);
-  const { body } = (await browser()).first;
+  await two.guess(toJamo(answer()));
+  const { body } = (await browser()).first; // 이름을 등록하지 않아도 평균에는 들어간다.
   // 추측마다 1초가 지난다. 두 사람은 같은 시각에 시작했다.
   assert.deepEqual([body.total, body.average, body.play], [1, { tries: 1, elapsed: 10000 }, null]);
   const last = (await one.guess(toJamo(answer()))).body;
@@ -177,8 +185,9 @@ test("관리자는 랭킹과 평균에서 빠지고 다음 사람이 그 등수�
   await second.start();
   for (const text of misses(answer())) await second.guess(text);
   await guest.start();
-  const { body } = await guest.guess(toJamo(answer()));
-  assert.deepEqual([body.total, body.average.tries, body.ranking.map(({ rank, name }) => [rank, name])], [1, 1, [[1, "몰입냥이"]]]);
+  await guest.guess(toJamo(answer()));
+  const { body } = await guest.register("치즈");
+  assert.deepEqual([body.total, body.average.tries, body.ranking.map(({ rank, name }) => [rank, name])], [1, 1, [[1, "치즈"]]]);
   // 손님으로 맞힌 뒤 관리자로 로그인해도 빠진다.
   const [late, name] = [await browser(), "Boss_Late"];
   await signup(name);
@@ -188,6 +197,24 @@ test("관리자는 랭킹과 평균에서 빠지고 다음 사람이 그 등수�
   await late.login(name);
   const moved = (await late.daily()).body;
   assert.deepEqual([moved.total, moved.average, moved.play.result.rank], [1, body.average, null]);
+});
+
+test("맞히지 않았거나 로그인했거나 이름이 잘못되면 이름을 등록하지 않는다", async t => {
+  const { browser, signup, answer } = await setup(t);
+  await signup("Name_A");
+  const one = await browser();
+  assert.equal((await one.register("치즈")).status, 409);
+  await one.start();
+  assert.equal((await one.register("치즈")).status, 409);
+  await one.guess(toJamo(answer()));
+  for (const name of ["", "가".repeat(13), "\u3164", undefined]) assert.equal((await one.register(name)).status, 400);
+  assert.equal((await one.register("치즈", "2027-01-09")).status, 409);
+  await one.login("Name_A");
+  assert.equal((await one.register("치즈")).status, 409);
+  assert.deepEqual((await one.daily()).body.ranking.map(({ name }) => name), ["Name_A"]);
+  // 로그아웃해도 회원의 기록에는 이름을 붙일 수 없다.
+  await one.logout();
+  assert.equal((await one.register("치즈")).status, 409);
 });
 
 test("로그인해서 시작한 기록은 로그아웃하거나 계정을 바꾸면 이어서 할 수 없다", async t => {
@@ -381,5 +408,13 @@ for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo], ["
     assert.equal(await repository.claim(claimed, "Cat_B"), false);
     assert.equal(await repository.claim(await repository.play(next, "g"), "Cat_A"), false);
     assert.equal((await repository.play(next, "g")).username, null);
+    // 손님이 맞힌 기록에만 이름을 한 번 붙인다.
+    await repository.start({ day: next, browser: "h", username: null, now: 3 });
+    assert.equal(await repository.name(await repository.play(next, "h"), "치즈"), false);
+    assert.equal(await repository.name(claimed, "치즈"), false);
+    assert.equal(await repository.name(await repository.play(next, "g"), "치즈"), true);
+    assert.equal(await repository.name(await repository.play(next, "g"), "고등어"), false);
+    assert.equal((await repository.play(next, "g")).name, "치즈");
+    assert.deepEqual((await repository.plays(next)).map(({ browser, name }) => [browser, name ?? null]), [["f", null], ["g", "치즈"], ["h", null]]);
   });
 }

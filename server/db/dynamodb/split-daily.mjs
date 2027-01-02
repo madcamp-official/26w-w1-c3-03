@@ -96,6 +96,11 @@ export function createSplitDaily(client, { wordsTable, playsTable, administrator
       if (!username || play.username || play.solvedAt == null) return false;
       return save(play, { username });
     },
+    // Name a solved guest play for the ranking. The first name stays.
+    async name(play, name) {
+      if (play.username || play.name || play.solvedAt == null) return false;
+      return save(play, { name });
+    },
     async plays(day) {
       const rowsForDay = await rows(QueryCommand, { TableName: playsTable,
         KeyConditionExpression: "#day = :day", ExpressionAttributeNames: { "#day": "day" },

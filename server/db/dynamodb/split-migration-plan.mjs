@@ -62,7 +62,7 @@ const selection = {
   BOARD_SEQUENCE: "PK SK entityType next",
   BOARD_RATE: "PK SK entityType recent version",
   DAILY_WORD: "PK SK entityType word",
-  DAILY_PLAY: "PK SK entityType day browser username startedAt guessedAt solvedAt guesses version",
+  DAILY_PLAY: "PK SK entityType day browser username startedAt guessedAt solvedAt guesses version name",
   DAILY_ACCOUNT: "PK SK entityType browser",
   ADMIN_EVENT: "PK SK entityType created_at actor action target",
   CLIENT_ERROR: "PK SK entityType sequence eventId created_at kind retry build browser line column_no operation status reason retries",
@@ -367,7 +367,8 @@ export function planDailyAndLogs(byType, put, owner, now) {
       put("daily_plays", { day: row.day, browser, linkedBrowser: row.browser });
     }
     put("daily_plays", { day: row.day, browser: row.browser, username, startedAt: row.startedAt,
-      guessedAt: row.guessedAt ?? null, solvedAt: row.solvedAt ?? null, guesses: row.guesses, version: row.version ?? 1 });
+      guessedAt: row.guessedAt ?? null, solvedAt: row.solvedAt ?? null, guesses: row.guesses, version: row.version ?? 1,
+      ...(row.name != null && { name: row.name }) });
   }
   requireData(!links.size, "orphan daily account link");
   for (const row of byType("ADMIN_EVENT")) {
