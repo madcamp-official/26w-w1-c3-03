@@ -1,9 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { startServer } from "./helpers.mjs";
+import { connectClient, flushClients, startServer } from "./helpers.mjs";
 
 test("board entries are shared, but author identities stay private", async t => {
-  const { url } = await startServer(t);
+  const app = await startServer(t);
+  const { url } = app;
+  const reader = await connectClient(t, url);
+  const notifications = [];
+  reader.on("board_post", data => notifications.push(data));
   const board = url + "/api/auth/board";
   const post = (path, body, cookie = "") => fetch(board + path, {
     method: "POST", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify(body),
@@ -34,4 +38,6 @@ test("board entries are shared, but author identities stay private", async t => 
   assert.equal(list.posts[0].replies, 2);
   assert.deepEqual((await (await fetch(board + "?category=잡담")).json()).posts, []);
   assert.deepEqual((await (await fetch(board + "?before=" + id)).json()).posts, []);
+  await flushClients(app, reader);
+  assert.deepEqual(notifications, [{ id, category: data.category }]);
 });

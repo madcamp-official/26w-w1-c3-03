@@ -7,7 +7,7 @@ const clean=value=>typeof value==="string"?value.trim():"";
 const publicEntry=(entry,owner)=>({id:entry.id,category:entry.category,title:entry.title,body:entry.body,
   cat:entry.cat,created:entry.created,mine:Number(entry.author===owner)});
 
-export async function community(db,req,res,body,send,fail) {
+export async function community(db,req,res,body,send,fail,onBoardPost) {
   const board=boardRepository(db),query=new URLSearchParams(req.url.split("?")[1]);
   const cookie=req.headers.cookie?.match(/(?:^|;\s*)flow_board=([a-f0-9]{48})(?:;|$)/)?.[1];
   const key=cookie??randomBytes(24).toString("hex");
@@ -26,6 +26,7 @@ export async function community(db,req,res,body,send,fail) {
     const result=await board.create({parent:id||null,category:id?null:group,title:id?null:title,body:text,author:owner,cat,created:Date.now()});
     if(result.status===429)return fail(429,"잠시 후 다시 등록해 주세요.");
     if(result.status===404)return fail(404,"글을 찾을 수 없어요.");
+    if(!id)onBoardPost?.({id:result.id,category:group});
     return send(201,{id:id||result.id});
   }
   if(id){

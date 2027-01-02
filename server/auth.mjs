@@ -37,7 +37,7 @@ export function sessionOwner(db, sessionId) {
   } catch { return undefined; }
 }
 
-export function withAuth(db, fallback, getActivity, health = createHealth(), onSessionsEnded = () => {}) {
+export function withAuth(db, fallback, getActivity, health = createHealth(), onSessionsEnded = () => {}, onBoardPost) {
   const accounts = accountRepository(db);
   health.attach(db);
   const collect = createErrorCollector(db, health.record);
@@ -69,7 +69,7 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
     if(action==="board") {
       if(!["GET","POST"].includes(req.method))return fail(405,"잘못된 요청 방식이에요.");
       if(req.method==="POST"&&!/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""))return fail(415,"JSON 요청이 필요해요.");
-      try{return await community(db,req,res,req.method==="POST"?await readCredentials(req):null,send,fail);}
+      try{return await community(db,req,res,req.method==="POST"?await readCredentials(req):null,send,fail,onBoardPost);}
       catch(error){health.record("db","board",error);return fail(503,"잠시 후 다시 시도해 주세요.");}
     }
     const write = ["admin/revoke", "admin/password"].includes(action);

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { socket } from "../socket";
 import { CatProvider, ReceiverArt } from "../Cats";
 import { useScreenBack } from "../useScreenBack";
 import { go } from "../motion";
@@ -105,32 +106,85 @@ export function BoardScreen({ home }: { home: () => void }) {
   useScreenBack(back);
   const [before, setBefore] = useState<number>();
   const loadedPage = useRef<number>(undefined);
+  const refreshDue = useRef(false);
+  const newestId = useEffectEvent(() => posts[0]?.id);
   useEffect(() => {
     if (writing) return;
     let active = true;
-    setLoading(true);
-    setError("");
+    let busy = false;
+    let retry: number | undefined;
     const params = new URLSearchParams();
-    if (view) params.set("id", String(view));
-    else if (before && loadedPage.current === before) return setLoading(false);
-    else {
-      if (category !== "전체") params.set("category", category);
-      if (before) params.set("before", String(before));
-    }
-    request("?" + params).then(data => {
-      if (!active) return;
-      if (view) setPost(data);
-      else {
-        const feed: Feed = data;
-        loadedPage.current = before;
-        setAlias(feed.cat);
-        setPosts(prev => before ? [...prev, ...feed.posts] : feed.posts);
-        setMore(feed.more);
+    if (category !== "전체") params.set("category", category);
+
+    async function load(older?: number, background = false) {
+      busy = true;
+      if (!older) refreshDue.current = false;
+      if (!background) { setLoading(true); setError(""); }
+      try {
+        if (view) {
+          const detail = await request("?id=" + view);
+          if (active) setPost(detail);
+          return;
+        }
+        const newest = newestId();
+        const query = new URLSearchParams(params);
+        if (older) query.set("before", String(older));
+        const fresh: Post[] = [];
+        // A suspended tab may have missed more than one page of new posts.
+        while (active) {
+          const feed: Feed = await request("?" + query);
+          if (!active) return;
+          fresh.push(...feed.posts);
+          const last = feed.posts.at(-1);
+          if (!older && newest && last && last.id > newest && feed.more) {
+            query.set("before", String(last.id));
+            continue;
+          }
+          if (older) loadedPage.current = older;
+          if (older || !newest) setMore(feed.more);
+          setAlias(feed.cat);
+          setPosts(prev => {
+            if (older) return [...prev, ...fresh];
+            const oldest = fresh.at(-1)?.id;
+            return oldest ? [...fresh, ...prev.filter(p => p.id < oldest)] : prev;
+          });
+          if (!background || !newest) setError("");
+          break;
+        }
+      } catch {
+        if (!active) return;
+        if (background) retry = window.setTimeout(refresh, 5000);
+        else setError("불러오지 못했어요.");
+      } finally {
+        busy = false;
+        if (active && !background) setLoading(false);
+        if (active && refreshDue.current) refresh();
       }
-    }).catch(() => {
-      if (active) setError("불러오지 못했어요.");
-    }).finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
+    }
+    function refresh() {
+      if (!active || document.hidden) return;
+      if (busy) { refreshDue.current = true; return; }
+      window.clearTimeout(retry);
+      void load(undefined, true);
+    }
+    function onEvent(event: string, post: { category: string }) {
+      if (event === "board_post" && (category === "전체" || category === post.category)) refresh();
+    }
+    if (view === null) {
+      socket.onAny(onEvent);
+      socket.on("connect", refresh);
+      document.addEventListener("visibilitychange", refresh);
+    }
+    const older = before && loadedPage.current !== before ? before : undefined;
+    void load(older, view === null && !older && !!newestId());
+    return () => {
+      active = false;
+      if (view === null && (busy || retry !== undefined)) refreshDue.current = true;
+      window.clearTimeout(retry);
+      socket.offAny(onEvent);
+      socket.off("connect", refresh);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, [view, category, revision, before, writing]);
   useEffect(() => {
     if (post && bottom.current && thread.current) {
