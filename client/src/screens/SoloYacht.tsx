@@ -4,7 +4,7 @@ import type { YachtGame, YachtScores } from "../types";
 import type { RankProps } from "./RankingScreen";
 import { SoloResult, YachtSummary } from "./SoloResult";
 import { reportPlay, saveRecord, useRankingAtEnd } from "./soloRecords";
-import { yachtHint, YachtTable } from "./YachtGame";
+import { roundOf, yachtHint, YachtTable } from "./YachtGame";
 
 const one = () => Math.floor(Math.random() * 6) + 1;
 const fresh = { dice: [] as number[], kept: [] as boolean[], rolls: 0 };
@@ -33,6 +33,6 @@ export function SoloYacht(rank: RankProps) {
       onScore={score} />
     {over ? <SoloResult kind="yacht" value={total} rank={{ ...rank, scores: scores as number[] }}
       again={() => { setGame(start()); setBest(false); reportPlay("yacht"); }} />
-      : <p className="yacht-hint" role="status">{yachtHint(rolls)}<span>굴림 {rolls} / {ROLLS}</span></p>}
+      : <p className="yacht-hint" role="status"><span className="yacht-pill">{roundOf([scores])}/{scores.length}턴</span>{yachtHint(rolls)}<span className="yacht-pill">굴림 {rolls} / {ROLLS}</span></p>}
   </section>;
 }

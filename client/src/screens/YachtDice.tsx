@@ -233,6 +233,7 @@ export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pen
       })}
     </div>
     {grabbed && <CupHome />}
+    {canRoll && !grabbed && <span className="cup-tip" aria-hidden="true">흔들어 굴리기</span>}
     <div className="yacht-cup" ref={cup} aria-hidden="true" data-ready={canRoll || undefined} data-held={grabbed || undefined}
       data-returning={grabbed && returning || undefined}
       data-loaded={gathered || !rolled || undefined}
