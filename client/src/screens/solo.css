@@ -1,0 +1,42 @@
+/* 홈에서 혼자 하는 게임과 오늘의 단어. 꾸미기 전의 기본 모양이다. */
+.solo > header p { font-size: 20px; }
+.solo-open {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px;
+  padding: 4px 14px; border: 1.5px solid; background: #c9def5; font-size: clamp(14px,4cqw,17px);
+}
+.solo-open span { font-size: 20px; }
+
+.waiting-game > .solo-lobby {
+  display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 14px 16px max(14px, env(safe-area-inset-bottom)); text-align: center;
+}
+.solo-lobby small { color: var(--muted); font-size: 13px; }
+.solo-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.solo-choices button {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px;
+  border: 2px solid; border-radius: 22px; background: var(--green); font: 500 12px/1.4 var(--text); word-break: keep-all;
+}
+.solo-choices button:nth-child(4n + 2), .solo-choices button:nth-child(4n + 3) { background: #ffe0cc; }
+.solo-choices .game-preview { --orange: #ffc37b; --wood: #ffda97; --grid: #926636; width: 56px; font-size: 20px; }
+.solo-choices .game-preview:is(.baseball, .profile) { padding: 0; font-size: 15px; }
+.solo-choices b { display: block; font: 20px/1.3 var(--ui); }
+.solo-choices span small { display: block; margin-top: 2px; color: inherit; font: 14px var(--ui); }
+
+.solo-status {
+  flex: none; display: flex; justify-content: space-between; width: 100%; max-width: 560px; padding: 10px 20px 0; font: 18px var(--ui);
+}
+.solo-status [role="timer"] { font-variant-numeric: tabular-nums; }
+.solo-result { width: 100%; max-width: 560px; flex: none; display: grid; gap: 8px; text-align: center; }
+.waiting-game > .solo-result { padding: 0 min(5.6cqw,22px) max(14px, env(safe-area-inset-bottom)); }
+.solo-result p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; font: 18px var(--ui); }
+.solo-result p b { font-size: 24px; }
+.solo-result p span { color: var(--muted); font-size: 16px; }
+.solo-result em { padding: 2px 10px; border-radius: 12px; background: #ffd95e; font-style: normal; font-size: 16px; }
+
+/* 홈의 버튼이 한 줄 늘어난 만큼 고양이를 줄여 시작 버튼과 붙지 않게 한다. */
+@media (width < 800px) {
+  .home .home-actions:has(.solo-open) { padding-bottom: clamp(7px,1.4cqh,14px); }
+  .home:has(.solo-open) .pair { max-width: min(92cqw, 38cqh); }
+  @container (height < 715px) { .home:has(.solo-open) .pair { max-width: 28cqh; } }
+  @container (height < 620px) { .home:has(.solo-open) .pair { max-width: 23cqh; } }
+}

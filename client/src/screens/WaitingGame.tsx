@@ -1,9 +1,7 @@
 import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
-import rules from "../../../server/games/rules.json";
 import { CatArt } from "../Cats";
-import type { Guess } from "../types";
-import { Records, useKeypad } from "./GuessGame";
-import { clampCat, drawDigits, field, judgeDigits, startFish, stepFish, type Falling } from "./waitingGames";
+import { SoloGuess } from "./SoloGuess";
+import { clampCat, field, startFish, stepFish, type Falling } from "./waitingGames";
 import "./waitingGame.css";
 
 export const soloGames = { fish: "생선 받기", baseball: "숫자야구" };
@@ -16,7 +14,7 @@ export function WaitingGame({ kind, clock, onClose }: { kind: SoloGame; clock: s
       <p>상대를 찾고 있어요<span className="inline-dots" aria-hidden="true"><i /><i /><i /></span><b>{clock}</b></p>
       <button onClick={onClose}>그만하기</button>
     </header>
-    {kind === "fish" ? <FishGame /> : <SoloBaseball />}
+    {kind === "fish" ? <FishGame /> : <SoloGuess kind="baseball" />}
   </main>;
 }
 
@@ -141,63 +139,5 @@ function FishGame() {
         </div>}
       </div>
     </div>
-  </section>;
-}
-
-const { length } = rules.baseball;
-
-function SoloBaseball() {
-  const [answer, setAnswer] = useState(() => drawDigits(length));
-  const [guesses, setGuesses] = useState<Guess[]>([]);
-  const [entry, setEntry] = useState("");
-  const solved = guesses.at(-1)?.text === answer;
-  const repeated = guesses.some(({ text }) => text === entry);
-
-  function restart() {
-    setAnswer(drawDigits(length));
-    setGuesses([]);
-    setEntry("");
-  }
-  const ready = entry.length === length && !repeated;
-  function submit() {
-    if (!ready) return;
-    setGuesses([...guesses, { text: entry, marks: judgeDigits(entry, answer) }]);
-    setEntry("");
-  }
-  function blocked(key: string, value = entry) {
-    return value.length === length || value.includes(key);
-  }
-  function append(key: string) {
-    setEntry(current => blocked(key, current) ? current : current + key);
-  }
-  function erase() {
-    setEntry(current => current.slice(0, -1));
-  }
-  const keypad = useKeypad({ kind: "baseball", active: !solved, append, erase, submit });
-
-  return <section className="game-panel guess-game baseball">
-    <div className="game-title"><h2 role="status">{solved ? guesses.length + "번 만에 맞혔다냥!" : "숫자 3개를 맞혀라냥!"}</h2></div>
-    {!solved && <>
-      <p role="status">{repeated ? "이미 던진 숫자예요." : "1~9 중 서로 다른 숫자 3개를 골라요."}</p>
-      <div className="baseball-rules">
-        <div><b>S (스트라이크)</b> 숫자와 자리가 모두 맞아요.</div>
-        <div><b>B (볼)</b> 숫자는 맞고 자리가 달라요.</div>
-        <div><b>아웃</b> 맞힌 숫자가 하나도 없어요.</div>
-      </div>
-    </>}
-    <Records kind="baseball" guesses={guesses} title="내 기록" empty="아직 기록이 없어요." />
-    {solved ? <div className="game-actions"><button onClick={restart}>한 판 더</button></div> : <>
-      <div className="guess-entry" role="img" aria-label={"입력한 숫자 " + (entry || "없음")}>
-        {Array.from({ length }, (_, i) => <span key={i} className={entry[i] ? "filled" : ""}>{entry[i]}</span>)}
-      </div>
-      <div ref={keypad} className="guess-keys" role="group" aria-label="숫자 자판">
-        {[..."123456789"].map(key => <button key={key} disabled={blocked(key)}
-          onClick={() => append(key)}>{key}</button>)}
-        <button aria-label="지우기" disabled={!entry} onClick={erase}>⌫</button>
-      </div>
-      <div className="game-actions">
-        <button disabled={!ready} onClick={submit}>던지기</button>
-      </div>
-    </>}
   </section>;
 }

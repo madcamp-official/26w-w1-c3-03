@@ -41,7 +41,7 @@ export function gameLabel(game: Game) {
   return name + (game.turn === game.mine ? " · 내 차례" : " · 상대 차례");
 }
 
-function Preview({ kind }: { kind: GameKind }) {
+export function Preview({ kind }: { kind: GameKind }) {
   if (kind === "wheel") return <span className="game-preview food-preview" aria-hidden="true"><img alt="" src="/lunch/bowl.svg" /></span>;
   if (kind === "balance") return <span aria-hidden="true" className="game-preview balance">VS</span>;
   if (kind === "baseball") return <span aria-hidden="true" className="game-preview baseball">1S2B</span>;
