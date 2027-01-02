@@ -4,15 +4,22 @@
 .community {
   display:flex; flex-direction:column; color:var(--ink); --gutter:clamp(14px,5cqw,24px); font:500 14px/1.55 var(--text)
 }
-.community > header { background:var(--green); border-bottom:1px solid var(--ink); flex:none }
-.community > header { display:flex; align-items:center; padding:0 18px 0 6px; height:clamp(58px,9.45cqh,80px); gap:4px }
-.community > header > button:first-child { font:700 18px var(--text); width:44px; height:44px }
-.community h1 { font:26px var(--ui); margin-right:auto }
+.community > header {
+  display:flex; align-items:center; flex:none; gap:4px;
+  padding-inline:calc(var(--gutter) - 12px) var(--gutter);
+  height:clamp(58px,9.45cqh,80px); background:var(--green); border-bottom:1px solid var(--ink)
+}
+.community > header button { display:inline-flex; align-items:center; justify-content:center; gap:5px }
+.community > header > button:first-child { width:44px; height:44px }
+.community > header svg { fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round }
+.community h1 { font:26px/1 var(--ui); margin-right:auto; padding-top:4px }
 .community .board-action,.community form button,.community .board-more { min-height:44px; padding:0 16px; background:var(--ink); color:var(--green); font:700 14px var(--text) }
 .community button:disabled { opacity:.55 }
 .community nav { display:flex; gap:8px; padding:18px var(--gutter) 12px }
 .community nav button { flex:1; min-height:42px; border:1px solid var(--muted); font:700 14px var(--text) }
-.community nav [data-kind="같이해요"] { flex:1.4 }
+@container (width < 400px) {
+  .community nav [data-kind="같이해요"] { flex:1.4 }
+}
 .community nav [data-kind="홍보"]:not([aria-pressed=true]) { background:#e8ddff }
 .project-intro { display:flex; align-items:center; gap:10px; padding:12px; border-radius:16px; background:#f1eaff; font-size:13px; word-break:keep-all }
 .project-intro b { font:19px var(--ui) }
@@ -139,7 +146,6 @@ dialog.board-confirm {
 .board-editor p { display:flex; align-items:center; gap:12px; color:var(--muted); border-top:1px solid #deded4; padding-top:14px; margin-top:10px }
 @container (width > 560px) {
   .community { --gutter:max(30px,calc((100cqw - 740px)/2)) }
-  .community > header { padding-inline:calc(var(--gutter) - 12px) var(--gutter) }
   .community form { margin-inline:var(--gutter) }
 }
 @container (width < 355px) {

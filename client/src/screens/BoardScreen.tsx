@@ -450,10 +450,19 @@ export function BoardScreen({ home }: { home: () => void }) {
   }
   return <main className="community">
     <header>
-      <button aria-label="뒤로 가기" disabled={saving || processing} onClick={back}>←</button>
+      <button aria-label="뒤로 가기" disabled={saving || processing} onClick={back}>
+        <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M20 12H4m7-7-7 7 7 7" />
+        </svg>
+      </button>
       <h1>{editingPost ? "게시글 수정" : writing ? promoting ? "홍보 글쓰기" : "글쓰기" : "몰캠 게시판"}</h1>
       {writing ? <button className="board-action" disabled={saving || !canPost} onClick={submit}>{editingPost ? "저장" : "등록"}</button>
-        : view === null ? <button className="board-action" onClick={() => writePost()}>{category === "홍보" ? "＋ 홍보하기" : "＋ 글쓰기"}</button>
+        : view === null ? <button className="board-action" onClick={() => writePost()}>
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3 8h10M8 3v10" />
+          </svg>
+          {category === "홍보" ? "홍보하기" : "글쓰기"}
+        </button>
         : post && <button className="board-tag" disabled={saving || !!editingReply} onClick={() => { filter(post.category); back(); }}>{post.category}</button>}
     </header>
     {error && <div role="alert">{error} {error === "불러오지 못했어요." && <button onClick={() => reload(v => v + 1)}>다시 시도</button>}</div>}
