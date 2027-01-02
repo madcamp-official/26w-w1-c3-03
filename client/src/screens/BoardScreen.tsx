@@ -52,28 +52,19 @@ function projectUrl(value: string) {
 }
 
 function PromoShare({ title, body }: { title: string; body: string }) {
-  const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
+  const [failed, setFailed] = useState(false);
+  if (typeof navigator.share !== "function") return null;
   const text = "📣 몰입캠프 프로젝트 · " + title + "\n\n" + body;
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus("copied");
-    } catch { setStatus("manual"); }
-  }
   async function share() {
+    setFailed(false);
     try { await navigator.share({ text }); }
     catch (error) {
-      if (!(error instanceof Error && error.name === "AbortError")) setStatus("manual");
+      if (!(error instanceof Error && error.name === "AbortError")) setFailed(true);
     }
   }
   return <div className="promo-share">
-    <div>
-      <button type="button" onClick={copy}>홍보 문구 복사</button>
-      {typeof navigator.share === "function" && <button type="button" onClick={share}>공유하기 ↗</button>}
-    </div>
-    {status === "copied" && <small role="status">복사했어요. 단체 채팅방에 붙여 넣어 보세요.</small>}
-    {status === "manual" && <textarea aria-label="직접 복사할 홍보 문구" readOnly rows={5}
-      onFocus={e => e.target.select()} value={text} />}
+    <button type="button" onClick={share}>공유하기 ↗</button>
+    {failed && <small role="status">공유하지 못했어요. 다시 시도해 주세요.</small>}
   </div>;
 }
 
@@ -97,7 +88,7 @@ const prompts: Record<string, string> = {
   같이해요: "같이 밥 먹거나 산책할 친구를 찾아보세요.",
   질문: "막힌 코드부터 캠퍼스 생활까지 물어보세요.",
   잡담: "오늘 있었던 소소한 일을 들려주세요.",
-  홍보: "몰입캠프에서 만든 프로젝트와 체험 링크를 공유해 주세요.",
+  홍보: "몰입캠프에서 만든 프로젝트 이름과 TMI를 들려주세요.",
 };
 
 export function BoardScreen({ home }: { home: () => void }) {
@@ -113,7 +104,6 @@ export function BoardScreen({ home }: { home: () => void }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [draftCategory, setDraftCategory] = useState("잡담");
-  const [team, setTeam] = useState("");
   const [link, setLink] = useState("");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
@@ -126,12 +116,11 @@ export function BoardScreen({ home }: { home: () => void }) {
   const editingPost = writing && !!post;
   const promoting = draftCategory === "홍보";
   const url = promoting ? projectUrl(link.trim()) : undefined;
-  const postTitle = (promoting && team.trim() ? "[" + team.trim() + "] " : "") + title.trim();
+  const postTitle = title.trim();
   const postBody = body.trim() + (url ? "\n\n" + url.href : "");
   const issue = promoting && link.trim() && !url ? "체험 링크를 확인해 주세요. 예시 https://example.com"
-    : postTitle.length > 60 ? "팀 이름을 포함한 제목을 60자 이내로 줄여 주세요."
-    : postBody.length > 1000 ? "링크를 포함한 소개를 1,000자 이내로 줄여 주세요." : "";
-  const canPost = !!title.trim() && !!body.trim() && !issue;
+    : postBody.length > 1000 ? "링크를 포함한 내용을 1,000자 이내로 줄여 주세요." : "";
+  const canPost = !!postTitle && !!body.trim() && !issue;
   const drafts = useRef(new Map<number, string>());
   function updateComment(text: string) {
     if (typeof view !== "number") return;
@@ -154,18 +143,16 @@ export function BoardScreen({ home }: { home: () => void }) {
   }
   function editPost(item: Post) {
     const promo = item.category === "홍보";
-    const prefix = promo && item.title.match(/^\[([^\]]{1,40})\] (.+)$/);
     const suffix = promo && item.body.match(/\n\n(https?:\/\/\S+)$/);
     const hasLink = suffix && projectUrl(suffix[1])?.href === suffix[1];
-    setTeam(prefix ? prefix[1] : "");
-    setTitle(prefix ? prefix[2] : item.title);
+    setTitle(item.title);
     setLink(hasLink ? suffix[1] : "");
     setBody(hasLink ? item.body.slice(0, suffix.index) : item.body);
     setDraftCategory(item.category);
     setError(""); change("write");
   }
   function leaveEditor(id: number) {
-    setTitle(""); setTeam(""); setLink(""); setError("");
+    setTitle(""); setLink(""); setError("");
     restoreComment(id); change(id);
   }
   function writePost(group = category) {
@@ -185,10 +172,10 @@ export function BoardScreen({ home }: { home: () => void }) {
       return;
     }
     if (view === null) return home();
-    if (writing && (title.trim() || body.trim() || team.trim() || link.trim()) && !window.confirm("작성 중인 글을 지울까요?")) return;
+    if (writing && (postTitle || body.trim() || link.trim()) && !window.confirm("작성 중인 글을 지울까요?")) return;
     go("back", () => {
       change(null); setTitle(""); setBody(""); setError(""); setPost(undefined);
-      setTeam(""); setLink("");
+      setLink("");
     });
   }
   useScreenBack(back);
@@ -297,7 +284,7 @@ export function BoardScreen({ home }: { home: () => void }) {
       const result = await request(writing ? "" : "?id=" + view, writing ? { title: postTitle, body: postBody, category: draftCategory } : { body });
       setTitle(""); setBody("");
       if (writing) {
-        setTeam(""); setLink("");
+        setLink("");
         filter(promoting ? "홍보" : "전체");
         change(result.id);
       } else {
@@ -369,7 +356,7 @@ export function BoardScreen({ home }: { home: () => void }) {
       <Filters value={category} select={filter} />
       <div className="board-scroll" ref={list}>
         {category === "전체" && <button className="project-intro promo-shortcut" onClick={() => writePost("홍보")}>
-          <BoardCat index={4} /><span><b>우리 팀 프로젝트 홍보하기</b>소개와 링크로 공유 문구를 만들어요</span><span aria-hidden="true">›</span>
+          <BoardCat index={4} /><span><b>우리 팀 프로젝트 홍보하기</b>프로젝트 이름과 TMI를 적어 보세요</span><span aria-hidden="true">›</span>
         </button>}
         {category === "홍보" && posts.length > 0 && <div className="project-intro">
           <BoardCat index={4} /><div><b>몰입캠프 팀 프로젝트</b><br />다른 팀의 작품을 써 보고 댓글을 남겨 보세요.</div>
@@ -382,7 +369,7 @@ export function BoardScreen({ home }: { home: () => void }) {
           <button className="board-more" onClick={() => setBefore(posts.at(-1)?.id)}>더 보기</button> :
           posts.length < (category === "홍보" ? 1 : 3) && <div className={"board-empty feed-invite" + (posts.length ? " compact" : "")}>
             <BoardCat index={[1, 0, 2, 3, 4][categories.indexOf(category)]} />
-            {!posts.length && <h2>{category === "홍보" ? "우리 팀을 소개해요" : "아직 글이 없어요"}</h2>}
+            {!posts.length && <h2>{category === "홍보" ? "프로젝트를 소개해요" : "아직 글이 없어요"}</h2>}
             <p>{posts.length && category === "전체" ? "몰캠 친구들에게 어떤 이야기를 들려줄까요?" : prompts[category]}</p>
             <button className="board-action" onClick={() => writePost()}>{category === "홍보" ? "프로젝트 홍보하기" : posts.length ? "새 글 쓰기" : "첫 글 쓰기"}</button>
           </div>)}
@@ -391,20 +378,15 @@ export function BoardScreen({ home }: { home: () => void }) {
     {writing ? <section className="board-editor board-scroll">
       <h2>{promoting ? "어떤 프로젝트를 만들었나요?" : "어떤 이야기인가요?"}</h2>
       <Filters writing value={draftCategory} select={setDraftCategory} />
-      {promoting && <label className="post-field">
-        <span>팀 이름 <small>선택</small></span>
-        <input disabled={saving} aria-label="팀 이름" maxLength={40} placeholder="예) 3분반 산책팀"
-          value={team} onChange={e => setTeam(e.target.value)} />
-      </label>}
       <label className="post-field">
         <span>{promoting ? "프로젝트 이름" : "제목"} <small>{postTitle.length} / 60</small></span>
         <textarea rows={1} disabled={saving} aria-label={promoting ? "프로젝트 이름" : "제목"} maxLength={60} placeholder={promoting ? "예) 캠퍼스 산책 지도" : "제목을 적어 주세요"}
           value={title} onChange={e => setTitle(e.target.value.replace(/[\r\n]+/g, " "))} />
       </label>
       <label className="post-field post-content">
-        <span>{promoting ? "프로젝트 소개" : "내용"} <small>{postBody.length} / 1000</small></span>
-        <textarea disabled={saving} aria-label={promoting ? "프로젝트 소개" : "내용"} maxLength={1000} placeholder={promoting
-          ? "어떤 기능을 써 보면 좋을까요?\n예) 쉬는 시간에 걷기 좋은 10분 코스를 추천해 드려요."
+        <span>{promoting ? "TMI" : "내용"} <small>{postBody.length} / 1000</small></span>
+        <textarea disabled={saving} aria-label={promoting ? "TMI" : "내용"} maxLength={1000} placeholder={promoting
+          ? "만들면서 생긴 에피소드나 숨은 기능을 알려 주세요.\n예) 지도 속 고양이를 세 번 누르면 비밀 산책로가 열려요!"
           : "몰캠 친구들에게 하고 싶은 이야기를 적어 주세요."} value={body} onChange={e => setBody(e.target.value)} />
       </label>
       {promoting && <label className="post-field">
