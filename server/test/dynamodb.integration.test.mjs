@@ -206,6 +206,8 @@ test("DynamoDB 실제 이전 리허설: 재실행·전수 대조·기존 로그�
   assert.equal(firstPost.body.comments[0].id,2);assert.equal(firstPost.body.comments[0].writer,1);
   assert.ok(!("author" in firstPost.body)&&!("author" in firstPost.body.comments[0]));
   assert.equal((await board("?id=20")).body.comments[0].writer,0);
+  assert.deepEqual(firstPost.body.reactions,[{emoji:"heart",count:2,mine:1},{emoji:"zzz",count:1,mine:1}]);
+  assert.deepEqual((await board("?id=1",{reaction:"zzz",on:false})).body.reactions,[{emoji:"heart",count:2,mine:1}]);
   const newPost=await board("",{category:"잡담",title:"새 글",body:"이전 후 작성"});
   assert.equal(newPost.status,201);assert.equal(newPost.body.id,22);
   assert.equal((await board("?id=1",{body:"이전된 글에 새 댓글"})).status,201);

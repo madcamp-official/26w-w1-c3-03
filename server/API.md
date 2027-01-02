@@ -370,7 +370,10 @@ node server/index.mjs
 | POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
 | GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments` |
 | POST /api/auth/board?id=글ID | JSON `body` 1~200자 | 201 및 부모 글 `id` |
+| POST /api/auth/board?id=글ID | JSON `reaction` (heart, laugh, sad, ok, no, zzz), `on` (true면 달기, false면 취소), 선택 `entry` (댓글 ID, 없으면 글) | 200 및 해당 글·댓글의 `reactions` |
 
 `cat`은 고양이 번호, `created`는 밀리초 단위 시각이다. `mine`은 내 글 여부, 댓글의 `writer`는 원글 작성자 여부를 0 또는 1로 표시한다. 목록의 `replies`는 댓글 수다.
+
+`reactions`는 `{ emoji, count, mine }` 배열이며 1개 이상인 이모지만 담는다. 목록에는 `mine`이 없다. 한 사람이 글이나 댓글 하나에 서로 다른 이모지를 5개까지 달 수 있고, 넘으면 409를 반환한다. 이모지 종류와 제한은 `server/catalog.json`에 있다.
 
 잘못된 입력은 400, 없는 글은 404, 지원하지 않는 메서드는 405, JSON 이외의 등록 요청은 415, 같은 작성자의 분당 20회 초과 등록은 429, 저장소 오류는 503과 함께 `error`를 반환한다.

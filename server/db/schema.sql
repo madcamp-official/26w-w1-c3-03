@@ -185,3 +185,9 @@ CREATE TABLE IF NOT EXISTS board_entries (
 );
 CREATE INDEX IF NOT EXISTS board_parent ON board_entries(parent,id);
 CREATE INDEX IF NOT EXISTS board_rate ON board_entries(author,created);
+CREATE TABLE IF NOT EXISTS board_reactions (
+  entry INTEGER NOT NULL REFERENCES board_entries(id) ON DELETE CASCADE,
+  author TEXT NOT NULL,
+  emoji TEXT NOT NULL,
+  PRIMARY KEY(entry,author,emoji)
+) WITHOUT ROWID;

@@ -1,0 +1,65 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createDynamoClient } from "../db/dynamodb/client.mjs";
+import { createBoard } from "../db/dynamodb/board.mjs";
+import { boardId, boardPK, boardRecord } from "../db/dynamodb/board-model.mjs";
+
+// AWS 없이 이모지 저장에 쓰는 조건식만 흉내 내는 가짜 클라이언트.
+function fakeBoard() {
+  const items = new Map();
+  const id = key => key.PK + "|" + key.SK;
+  function allowed({ ConditionExpression: condition, ExpressionAttributeValues: values }, old) {
+    if (condition === "attribute_not_exists(PK)") return !old;
+    if (condition === "attribute_exists(PK)") return !!old;
+    assert.equal(condition, "#v=:v");
+    return old?.version === values[":v"];
+  }
+  const client = { async send({ input }) {
+    await new Promise(resolve => setImmediate(resolve));
+    if (input.Key) return { Item: structuredClone(items.get(id(input.Key))) };
+    if (input.KeyConditionExpression) {
+      const { ":pk": pk, ":prefix": prefix } = input.ExpressionAttributeValues;
+      return { Items: structuredClone([...items.values()].filter(x => x.PK === pk && x.SK.startsWith(prefix))) };
+    }
+    const ops = input.TransactItems.map(op => op.Put ?? op.Update);
+    if (!ops.every(op => allowed(op, items.get(id(op.Key ?? op.Item))))) {
+      throw Object.assign(new Error(), { name: "TransactionCanceledException", CancellationReasons: [{ Code: "ConditionalCheckFailed" }] });
+    }
+    for (const op of ops) {
+      if (op.Item) { items.set(id(op.Item), op.Item); continue; }
+      assert.equal(op.UpdateExpression, "ADD #count :change");
+      const item = items.get(id(op.Key)), name = op.ExpressionAttributeNames["#count"];
+      item[name] = (item[name] ?? 0) + op.ExpressionAttributeValues[":change"];
+    }
+  } };
+  const db = createDynamoClient({ tableName: "fake-dev", region: "ap-southeast-2", client, rawClient: { destroy() {} } });
+  const entry = { category: null, title: null, body: "글", author: "writer", cat: 0, created: 1 };
+  for (const [SK, ids] of [["META", { id: 1, parent: null }], ["COMMENT#" + boardId(2), { id: 2, parent: 1 }]]) {
+    const item = { PK: boardPK(1), SK, ...boardRecord({ ...entry, ...ids }) };
+    items.set(id(item), item);
+  }
+  return createBoard(db);
+}
+
+test("DynamoDB 이모지: 동시 요청에도 개수와 한 사람당 제한을 지킨다", async () => {
+  const board = fakeBoard();
+  const react = (emoji, on = true, author = "me", entry = 1) => board.react({ post: 1, entry, author, emoji, on, limit: 5 });
+  assert.deepEqual((await board.post(1)).reactions, {});
+  assert.deepEqual(await react("heart"), { reactions: { heart: 1 }, mine: ["heart"] });
+  await react("heart");
+  await react("heart", true, "other");
+  for (const emoji of ["laugh", "sad", "ok"]) await react(emoji);
+  const last = await Promise.all([react("no"), react("zzz")]);
+  assert.equal(last.filter(x => x.status === 409).length, 1);
+  await react("heart", false);
+  await react("heart", true, "me", 2);
+  const { reactions } = await board.post(1);
+  assert.equal(reactions.heart, 1);
+  assert.equal((reactions.no ?? 0) + (reactions.zzz ?? 0), 1);
+  const comments = await board.comments(1);
+  assert.deepEqual(comments.map(x => x.reactions), [{ heart: 1 }]);
+  const mine = await board.reacted(1, "me");
+  assert.equal(mine[1].length, 4);
+  assert.deepEqual(mine[2], ["heart"]);
+  assert.equal((await react("heart", true, "me", 9)).status, 404);
+});

@@ -37,5 +37,7 @@ export function migrationFixture(path, now) {
     [20,null,"잡담","마지막 글","보존 검증",boardAuthor,0,now-117000],
     [21,20,null,null,"다른 작성자 댓글","a".repeat(64),1,now-116000]])
     db.prepare("INSERT INTO board_entries VALUES(?,?,?,?,?,?,?,?)").run(...entry);
+  for(const reaction of [[1,boardAuthor,"heart"],[1,boardAuthor,"zzz"],[1,"a".repeat(64),"heart"],[21,boardAuthor,"ok"]])
+    db.prepare("INSERT INTO board_reactions VALUES(?,?,?)").run(...reaction);
   return {store,salt,passwordHash,password,hash,token,boardToken,boardAuthor};
 }

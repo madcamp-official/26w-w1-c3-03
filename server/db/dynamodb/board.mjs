@@ -1,16 +1,34 @@
 import { retry } from "./client.mjs";
 import { ttl } from "./model.mjs";
-import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem } from "./board-model.mjs";
+import { boardId,boardPK,boardFeed,boardRecord,boardFeedItem,boardReactionSK,boardCount,boardCounts } from "./board-model.mjs";
 
 export function createBoard(db){
+  const withReactions=item=>item&&{...item,reactions:boardCounts(item)};
   return {
-    post:id=>db.get(boardPK(id),"META"),
-    comments:id=>db.query(boardPK(id),"COMMENT#"),
+    post:async id=>withReactions(await db.get(boardPK(id),"META")),
+    comments:async id=>(await db.query(boardPK(id),"COMMENT#")).map(withReactions),
+    async reacted(post,author){
+      const items=await db.query(boardPK(post),boardReactionSK(author));
+      return Object.fromEntries(items.map(item=>[item.entry,item.emojis]));
+    },
+    react({post,entry,author,emoji,on,limit}){return retry(async()=>{
+      const pk=boardPK(post),target=entry===post?"META":"COMMENT#"+boardId(entry),sk=boardReactionSK(author,entry);
+      const [item,saved]=await Promise.all([db.get(pk,target),db.get(pk,sk)]);
+      if(!item)return {status:404};
+      const reactions=boardCounts(item),mine=saved?.emojis??[];
+      if(mine.includes(emoji)===on)return {reactions,mine};
+      if(on&&mine.length>=limit)return {status:409};
+      const emojis=on?[...mine,emoji]:mine.filter(x=>x!==emoji),change=on?1:-1;
+      const own=db.put(pk,sk,{entityType:"BOARD_REACTION",entry,emojis,version:(saved?.version??0)+1},saved?"#v=:v":"attribute_not_exists(PK)");
+      if(saved){own.Put.ExpressionAttributeNames={"#v":"version"};own.Put.ExpressionAttributeValues={":v":saved.version};}
+      await db.transact([own,db.update(pk,target,"ADD #count :change",{":change":change},"attribute_exists(PK)",{"#count":boardCount(emoji)})]);
+      return {reactions:{...reactions,[emoji]:(reactions[emoji]??0)+change},mine:emojis};
+    });},
     async list(category,before){
       const feed=await db.range(boardFeed(category),"ENTRY#"+boardId(0),"ENTRY#"+boardId(before-1),21,true);
       const posts=await db.batchGet(feed.map(x=>[boardPK(x.id),"META"]));
       if(posts.length!==feed.length)throw new Error("Board feed reference missing");
-      return posts.sort((a,b)=>b.id-a.id);
+      return posts.sort((a,b)=>b.id-a.id).map(withReactions);
     },
     create(entry){return retry(async()=>{
       const [sequence,rate,parent]=await Promise.all([db.get("BOARD#SYSTEM","SEQUENCE"),db.get("BOARD#AUTHOR#"+entry.author,"RATE"),
