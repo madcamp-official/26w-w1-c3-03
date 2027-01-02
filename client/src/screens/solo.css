@@ -36,7 +36,9 @@
 }
 .solo-choices .game-sticker { width: clamp(44px, 15cqw, 60px); }
 .solo-choices button b { font-size: clamp(17px, 5.4cqw, 20px); }
-.solo-choices button span { display: flex; flex: 1; flex-direction: column; align-items: center; }
+.solo-choices button .solo-info { display: flex; flex: 1; flex-direction: column; align-items: center; }
+.solo-lobby .pc-only { display: none; }
+.daily-tag, .solo-info .compact-only { display: contents; }
 .solo-choices span small { margin-top: auto; padding-top: 4px; color: inherit; font: 14px var(--ui); }
 
 .solo-status {
