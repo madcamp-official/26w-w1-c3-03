@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { SoloDesktop, DesktopGuess } from "./SoloPC";
 import { useEffect, useState } from "react";
 import rules from "../../../server/games/rules.json";
 import { colorMarks, toJamo } from "../../../server/games/jamo.mjs";
@@ -50,10 +52,20 @@ export function SoloGuess({ kind, timed }: { kind: GuessKind; timed?: boolean })
     setRound(word ? undefined : drawBaseball());
   }
 
+  const desktop = useContext(SoloDesktop);
   if (failed) return <section className="game-panel guess-game">
     <p role="alert">단어를 불러오지 못했어요.</p>
     <div className="game-actions"><button onClick={() => fail(false)}>다시 시도</button></div>
   </section>;
+
+  if (desktop && timed) return <DesktopGuess kind={kind} guesses={guesses} guess={guess} busy={!round}
+    clock={!finished && round && <Stopwatch since={round.startedAt} />} reveal={() => finish({})}>
+    {finished && <div className="pc-answer">
+      <h2>{solved ? guesses.length + "번 만에 맞혔다냥!" : "다음엔 맞혀 보자냥!"}</h2>
+      <Answer text={round!.answer} />
+      <SoloResult kind={kind} value={finished.time} fresh={finished.fresh} again={restart} />
+    </div>}
+  </DesktopGuess>;
 
   return <section className={"game-panel guess-game " + kind}>
     <div className="game-title">{timed && !finished && <p className="pen" role="timer">{round ? <Stopwatch since={round.startedAt} /> : "준비 중"}</p>}

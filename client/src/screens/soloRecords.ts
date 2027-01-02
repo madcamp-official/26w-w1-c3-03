@@ -17,6 +17,11 @@ export const goals: Record<SoloKind, string> = {
 const KEY = "campfire.solo";
 type Records = Partial<Record<SoloKind, number>>;
 let records = load();
+const listeners = new Set<() => void>();
+export function subscribeRecords(update: () => void) {
+  listeners.add(update);
+  return () => { listeners.delete(update); };
+}
 
 function load(): Records {
   try {
@@ -34,6 +39,7 @@ export function saveRecord(kind: SoloKind, value: number) {
   const better = best === undefined ? value > 0 : units[kind] === "시간" ? value < best : value > best;
   if (!better) return false;
   records = { ...records, [kind]: value };
+  listeners.forEach(update => update());
   try { localStorage.setItem(KEY, JSON.stringify(records)); } catch { /* 저장할 수 없으면 새로고침 전까지만 쓴다. */ }
   return true;
 }

@@ -150,7 +150,7 @@ export function useGuess({ kind, guesses, active, cooling, onSubmit }: {
       <div ref={keypad} className="guess-keys" role="group" aria-label={word ? "자모 자판" : "숫자 자판"}>
         {[...copy.keys].map(key => {
           const mark = known?.get(key);
-          return <button key={key} disabled={blocked(key)} data-mark={mark}
+          return <button key={key} disabled={blocked(key)} data-picked={(!word && entry.includes(key)) || undefined} data-mark={mark}
             aria-label={mark === undefined ? undefined : key + " " + colors[mark]}
             onClick={() => append(key)}>{key}</button>;
         })}

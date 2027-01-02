@@ -1,6 +1,7 @@
 import { useSecondsLeft } from "./useSecondsLeft";
 import catalog from "../../../server/catalog.json";
-import { memo, useEffect, useState, useRef } from "react";
+import { SoloDesktop } from "./SoloPC";
+import { memo, useContext, useEffect, useState, useRef } from "react";
 import { CatPair, CatArt } from "../Cats";
 import { newGames, type BalanceGame, type Game, type GameKind } from "../types";
 import type { useChat } from "../useChat";
@@ -172,6 +173,7 @@ function WinLine({ line }: { line: number[] }) {
 type Props = { chat: Pick<ReturnType<typeof useChat>, "game" | "play" | "myNickname" | "partnerNickname" | "games">; close: () => void; startMenu: boolean; archived?: boolean; hidden?: boolean; notice?: string };
 
 export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archived, hidden, notice }: Props) {
+  const desktopSolo = useContext(SoloDesktop);
   const { game, play, myNickname, partnerNickname } = chat;
   const countdown = useSecondsLeft(game.phase === "play" && "board" in game && game.turnEndsAt
     ? game.turnEndsAt - catalog.turnSeconds[game.kind] * 1000 : undefined);
@@ -245,6 +247,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     : opening && turn && at === undefined ? "첫 흑돌은 중앙에 놓아요."
     : hasForbidden && at === undefined ? "빨간 X는 흑의 금수예요."
     : !turn ? partnerNickname + "의 수를 기다려요." : !tic ? (at === undefined ? "같은 자리를 두 번 눌러요." : "두 번 톡 눌러요.")
+    : desktopSolo && at !== undefined ? "선택한 칸을 두 번 누르거나 아래 버튼을 눌러요."
     : at === undefined ? "같은 빈칸을 두 번 눌러요." : "점선 칸을 두 번 톡 눌러요.";
   const compact = !over && !resigning;
   function choose(i: number, keyboard: boolean) {
@@ -294,7 +297,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
     </div>
     {compact ? <div className="move-controls">
       <span role="status">{hint}</span>
-      {at !== undefined && <button className="confirm-move" onClick={confirmMove}>{tic ? mark + " 놓기" : "여기에 두기"}</button>}
+      {(desktopSolo || at !== undefined) && <button disabled={at === undefined} className="confirm-move" onClick={confirmMove}>{tic ? mark + " 놓기" : "여기에 두기"}</button>}
       <button onClick={() => { select(undefined); resign(true); }}>기권</button>
     </div> : <>
     <p role="status">{resigning ? "기권하면 이번 판은 패배로 끝나요." : hint}</p>

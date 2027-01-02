@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { SoloDesktop } from "./SoloPC";
+import { useContext, useEffect, useState } from "react";
 import catalog from "../../../server/catalog.json";
 import { createBoard } from "../../../server/games/board.mjs";
 import type { BoardKind, Game, GameAction } from "../types";
@@ -89,12 +90,13 @@ export function SoloBoard({ kind }: { kind: BoardKind }) {
 }
 
 function TurnTime({ until, limit, mine }: { until: number; limit: number; mine: boolean }) {
+  const desktop = useContext(SoloDesktop);
   const seconds = useSecondsLeft(until);
   const left = Math.max(0, Math.min(seconds, limit));
   return <>
     <span className="turn-track" aria-hidden="true" data-urgent={mine && left <= 3}>
       <i style={{ width: left / limit * 100 + "%" }} />
     </span>
-    <span role="timer" data-urgent={mine && left <= 3}>{mine ? "내 차례 " + left + "초" : "컴퓨터 차례"}</span>
+    <span role="timer" data-urgent={mine && left <= 3}>{mine ? (desktop ? "" : "내 차례 ") + left + "초" : "컴퓨터 차례"}</span>
   </>;
 }

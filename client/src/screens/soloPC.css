@@ -1,0 +1,208 @@
+/* PC solo play · 1280 × 720, scaled as one surface by useSoloScale. */
+#root:has(> .solo-pc) { width: 100%; height: 100%; overflow: auto; display: flex; background: var(--paper); }
+.solo-pc {
+  --ink: #392e29;
+  --accent: #e3f4bb;
+  --tint: #ebf6cd;
+  --line: 2.5px solid var(--ink);
+  --lift: 0 5px var(--ink);
+  --step: 0 3px var(--ink);
+  --stars: url("./solo-art/spark.svg") 24px 28px / 32px 36px no-repeat,
+    url("./solo-art/spark-white.svg") right 26px bottom 44px / 32px 36px no-repeat;
+  &[data-kind="gomoku"] { --accent: #ffdcac; --tint: #ffe9c9; }
+  &[data-kind="darts"] { --accent: #ffdac7; --tint: #ffdbca; }
+  &[data-kind="yacht"] { --accent: #ffedb7; }
+  &[data-kind="daily"] { --accent: #cbe8ff; }
+  &[data-kind="word"] { --accent: #fff0aa; }
+  &[data-kind="baseball"] { --accent: #cbf1e5; }
+  width: 1152px; height: 630px; margin: auto; flex: none; position: relative;
+  border-radius: 0; overflow: visible; color: var(--ink); font: 500 17px/1.5 var(--text);
+  & > header { display: flex; align-items: center; gap: 18px; height: 66px; margin: -12px 0 29px; }
+  & > header h1 { display: flex; align-items: center; gap: 14px; margin-right: auto; font: 38px var(--ui); }
+  & > header h1 span { position: relative; isolation: isolate; }
+  & > header h1 span::before { content: ""; position: absolute; inset: auto 0 0; height: 14px; background: var(--accent); border-radius: 10px; z-index: -1; }
+  & > header .game-sticker { width: 64px; height: 64px; }
+  & .play-goal { display: none; }
+  & .pc-best, & .play-wins, & .pc-clock, & .pc-turn span, & .pc-history h3 span {
+    display: inline-flex; align-items: center; justify-content: center; gap: 18px;
+    background: var(--accent); border-radius: 40px; height: 50px; padding-inline: 22px; font: 19px var(--ui);
+  }
+  & .pc-best { min-width: 238px; }
+  & .pc-best:not(:has(svg))::before, & .play-wins::before { content: ""; width: 28px; height: 28px; background: url("./solo-art/cup.svg") center / contain no-repeat; }
+  & .pc-best .game-sticker { width: 32px; height: 32px; }
+  & > header button, & .game-actions button, & .move-controls button {
+    border: 2px solid var(--ink); background: white; color: var(--ink); border-radius: 18px; box-shadow: var(--step);
+    height: 60px; font: 22px var(--ui); padding: 0 18px; flex: 1; white-space: nowrap;
+  }
+  & > header button { height: 50px; border-radius: 28px; padding: 0 23px; flex: none; font-size: 20px; }
+  & > header button span { display: inline-block; width: 17px; height: 18px; font-size: 0; background: url("./solo-art/back.svg") center / contain no-repeat; margin-right: 8px; vertical-align: middle; }
+  & .game-actions, & .move-controls { display: flex; gap: 16px; width: 100%; max-width: none; margin: 0; padding: 0; }
+  & .game-actions button:last-child, & .move-controls .confirm-move { background: var(--ink); color: var(--paper); box-shadow: none; }
+  & :is(.game-actions,.move-controls) button:disabled { background: #ebe7dd; color: var(--ink); opacity: 1; }
+  & button:enabled:hover { filter: brightness(.95); }
+  & :is(header,.game-actions,.guess-keys,.move-controls) button:enabled:active { transform: translateY(2px); box-shadow: none; }
+  & > section { height: 534px; position: relative; width: 100%; padding: 0; overflow: visible; }
+  & h2 { font: 34px/1.3 var(--ui); }
+  & :is(.board-space,.darts-area,.pc-pad,.pc-history,.pc-score,.pc-trophy,.yacht-card,.daily-ranking) {
+    border: var(--line); border-radius: 30px; box-shadow: var(--lift); background: white;
+  }
+  & :is(.board-space,.darts-area) {
+    position: absolute; left: 0; top: 0; width: 654px; height: 534px; background: var(--stars), var(--tint);
+  }
+  & .pc-tip, & .match-board > p, & .move-controls > span {
+    background: #f3efdf url("./solo-art/cheese.svg") 15px center / 52px auto no-repeat;
+    display: flex; align-items: center; height: 72px; padding: 0 15px 0 80px;
+    border-radius: 20px; font: 600 17px/1.4 var(--text); text-align: left;
+  }
+
+  /* Tic-tac-toe and gomoku */
+  & .match-board { display: block; padding-left: 686px; text-align: left; }
+  & .match-board .game-title { display: block; text-align: left; }
+  & .match-board .pen { display: none; }
+  & .match-board .result-face { position: absolute; top: 120px; right: 160px; width: 146px; height: 126px; }
+  &:has(> .solo-result p) .result-face { display: none; }
+  & .match-board h2, & .pc-darts aside > h2 { font: 39px/1.4 var(--ui); margin: 0 0 10px; }
+  & .match-board .game-title::after { content: "세 칸을 가로, 세로, 대각선으로 이으면 이겨요."; font: 500 17px var(--text); }
+  &[data-kind="gomoku"] .game-title::after { content: "돌 다섯 개를 한 줄로 이으면 이겨요."; }
+  & .board-space { display: grid; place-items: center; }
+  & .board.tic { width: 452px; background: transparent; padding: 0; gap: 16px; border: 0; }
+  & .board.tic button { border: 3px solid var(--ink); border-radius: 24px; background: #fffefa; box-shadow: 0 6px var(--ink); }
+  & .board.tic button.selected { background: #fff4c7; }
+  & .board.tic button.won, & .board.tic button:enabled:not(.selected):hover { background: var(--accent); }
+  & .board.tic button svg { display: none; }
+  & .board.tic button::before, & .players b { content: ""; width: 78px; height: 78px; background: center / contain no-repeat; font-size: 0; }
+  & .board.tic .p1::before, & .players b.p1 { background-image: url("./solo-art/cross.svg"); }
+  & .board.tic .p2::before, & .players b.p2 { background-image: url("./solo-art/circle.svg"); }
+  & .board.tic .p1.selected::before { background-image: url("./solo-art/ghost-cross.svg"); }
+  & .board.tic .p2.selected::before { opacity: .45; }
+  & .board.gomoku { width: 492px; padding: 10px; border-radius: 18px; background-color: #ffd28f; box-shadow: var(--step); }
+  & .solo-status { position: absolute; top: 83px; right: 0; width: 466px; padding: 0; pointer-events: none; z-index: 1; }
+  & .play-wins { position: absolute; right: 0; top: 7px; height: 44px; gap: 12px; padding-inline: 17px; }
+  & .solo-status [role="timer"] {
+    position: absolute; top: 116px; width: 100%; height: 134px; background: white; border: var(--line); box-shadow: var(--lift);
+    border-radius: 24px; display: flex; justify-content: space-between; padding: 14px 23px; font: 32px/42px var(--ui);
+  }
+  & .solo-status [role="timer"]::before { content: "남은 시간"; padding-left: 42px; background: url("./solo-art/watch.svg") left center / 30px no-repeat; font-size: 21px; height: 42px; }
+  & .turn-track { position: absolute; z-index: 1; inset: 197px 25px auto; background: #eeeae0; border-radius: 20px; height: 23px; }
+  & .turn-track i { display: block; height: 100%; border-radius: inherit; background: #a7d660; border: 2px solid var(--ink); }
+  & .turn-track[data-urgent=true] i { background: #ff9272; }
+  & .match-board .players { position: absolute; top: 280px; width: 466px; display: flex; gap: 16px; }
+  & .match-board .players > div { flex: 1; display: flex; justify-content: flex-start; gap: 14px; padding: 0 20px; height: 64px; align-items: center; background: white; border: 2px solid; border-radius: 20px; box-shadow: var(--step); font: 21px var(--ui); }
+  & .match-board .players .active { background: var(--accent); }
+  & .match-board .players :is(b,.stone) { width: 29px; height: 29px; }
+  & .match-board :is(.move-controls,.game-actions), & > .solo-result { width: 466px; position: absolute; right: 0; bottom: 3px; }
+  & .match-board > p, & .move-controls > span { position: absolute; right: 0; bottom: 88px; width: 466px; }
+  & .move-controls button:last-child { order: -1; flex: 0 0 129px; }
+  & > .solo-result { bottom: 16px; }
+  & > .solo-result p { position: absolute; bottom: 281px; width: 100%; height: 130px; border-radius: 24px; border: var(--line); background: white; box-shadow: var(--lift); }
+
+  /* Number baseball, word and daily challenge */
+  & .pc-guess { display: grid; grid-template-columns: 700px 422px; gap: 30px; --hit: #b5e57c; --near: #ffdb67; --miss: #e6e3dc; }
+  & .baseball { --hit: #bfeab0; --near: #ffe394; }
+  & .pc-pad { padding: 24px 30px; position: relative; background: var(--accent); }
+  & .pc-pad > p { margin-top: 8px; }
+  & .pc-pad .pc-clock, & .yacht-game .pc-turn span { background: var(--paper); min-width: 148px; height: 47px; font-size: 22px; float: right; margin-top: 4px; }
+  &:not([data-kind="daily"]) .pc-clock::before { content: ""; background: url("./solo-art/watch.svg") center/contain no-repeat; width: 27px; height: 30px; }
+  & .pc-guess .guess-entry { position: absolute; top: 127px; inset-inline: 0; justify-content: center; gap: 12px; }
+  & .guess-entry span { background: var(--paper); width: 90px; height: 88px; border: var(--line); border-radius: 18px; box-shadow: var(--lift); font: 48px var(--ui); }
+  & .pc-guess .guess-keys { position: absolute; inset: 245px 30px auto; width: auto; gap: 12px; }
+  & .pc-guess .guess-keys button { height: 68px; border: 2px solid var(--ink); color: var(--ink); background: white; box-shadow: var(--step); font: 32px var(--ui); }
+  & .word .guess-keys { gap: 9px; inset-inline: 33px; }
+  & .word .guess-keys button { height: 45px; font-size: 26px; border-radius: 12px; }
+  & .word .guess-keys button:first-child { grid-column: 2 / span 2; }
+  & .pc-guess .guess-keys button:last-child { font-size: 0; background: #fff8ea url("./solo-art/erase.svg") center / 27px auto no-repeat; }
+  & .pc-pad .guess-keys button[data-picked] { background: #a9dacb; }
+  & .pc-guess :is(.guess-keys, .pc-history) [data-mark="2"] { background: var(--hit); }
+  & .pc-guess :is(.guess-keys, .pc-history) [data-mark="1"] { background: var(--near); }
+  & .pc-guess :is(.guess-keys, .pc-history) [data-mark="0"] { background: var(--miss); }
+  & .pc-pad .game-actions { position: absolute; inset: auto 30px 32px; width: auto; }
+  & .pc-pad .game-actions button:first-child:not(:only-child) { flex: 0 0 187px; }
+  & .pc-pad .game-actions button:last-child { height: 62px; background: var(--ink); color: var(--paper); }
+  & .pc-pad:has(.pc-answer) > h2 { display: none; }
+  & .pc-answer { text-align: center; padding-top: 24px; }
+  & .pc-answer .solo-result { margin: 210px auto 0; }
+  & .pc-history { display: flex; flex-direction: column; padding: 19px 20px; min-height: 0; height: 534px; }
+  & .pc-history h3 { margin: 0; padding: 0 6px 18px 2px; border-bottom: 1px solid #e4ddcc; display: flex; align-items: center; justify-content: space-between; font: 27px var(--ui); }
+  & .pc-history h3 span { height: 37px; font-size: 17px; }
+  & .pc-history ol { flex: 1; margin: 0; padding: 12px 4px; overflow-y: auto; scrollbar-width: thin; }
+  & .pc-history li { display: flex; align-items: center; justify-content: space-between; height: 78px; font: 20px var(--ui); }
+  & .pc-history small { width: 32px; color: #928676; }
+  & .pc-history li span { display: grid; place-items: center; width: 54px; height: 54px; border: 1.5px solid; border-radius: 12px; font-size: 27px; background: var(--paper); }
+  & .baseball .pc-history li span { width: 45px; }
+  & .pc-history b { display: inline-grid; place-items: center; width: 65px; height: 40px; font: 22px var(--ui); border-radius: 12px; }
+  & .pc-history footer { display: grid; gap: 10px; padding: 15px 18px; background: #f8f5ed; border-radius: 20px; font-size: 16px; }
+  & .pc-history footer b { width: 53px; height: 31px; font: 16px var(--ui); border-radius: 9px; margin-right: 15px; }
+
+  & .daily { width: 700px; background: var(--accent); border: var(--line); border-radius: 30px; box-shadow: var(--lift); padding: 36px; justify-content: center; gap: 24px; }
+  & .daily .daily-ranking { position: absolute; left: 728px; top: -2px; width: 422px; height: 534px; max-height: none; padding: 28px; font-size: 18px; }
+  & .daily-ranking > b { font: 26px var(--ui); }
+  & .daily-ranking ol { overflow: auto; max-height: 410px; }
+  & .daily .daily-rate { font: 20px var(--ui); }
+  & .daily .daily-name { font-size: 16px; }
+
+  /* Darts */
+  & .pc-darts { padding-left: 686px; }
+  & .pc-darts .darts-area { justify-content: flex-start; overflow: hidden; }
+  & .pc-darts .dartboard { flex: none; height: 524px; width: 524px; margin-top: -43px; }
+  & .dartboard circle { stroke-width: 1.5; }
+  & .dartboard [data-ring="4"], & .dartboard [data-ring="2"] { fill: var(--paper); }
+  & .dartboard [data-ring="1"] { fill: #ffc37b; }
+  & .dartboard text { font-size: 10px; }
+  & .darts-area .hand-dart { position: absolute; bottom: 8px; height: 96px; width: 52px; }
+  & .pc-score { display: flex; justify-content: space-between; align-items: center; padding: 0 22px; margin: 23px 0; height: 118px; background: #fff0de; font: 19px var(--ui); border-radius: 22px; }
+  & .pc-score strong { display: block; font: 38px var(--ui); }
+  & .pc-score > span:last-child { text-align: right; font-size: 23px; }
+  & .pc-score span span { display: flex; gap: 9px; margin-top: 18px; }
+  & .pc-score i { border: 1.5px solid; border-radius: 50%; width: 17px; height: 17px; background: white; }
+  & .pc-score i[data-step="-1"] { background: #ff956f; }
+  & .pc-score i[data-step="0"] { background: #ffd96b; }
+  & .pc-rounds { display: grid; gap: 10px; }
+  & .pc-rounds > div { display: flex; align-items: center; justify-content: space-between; padding: 0 20px; border-radius: 18px; height: 55px; background: white; border: 1px solid; font: 19px var(--ui); }
+  & .pc-rounds > div[data-lit=true] { background: var(--accent); border-width: 2px; }
+  & .pc-rounds span { display: flex; gap: 16px; }
+  & .pc-rounds i { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; background: #fff6cf; font: 17px var(--ui); }
+  & .pc-rounds b { width: 70px; text-align: center; font: 22px var(--ui); }
+  & .pc-tip { position: absolute; bottom: 0; right: 0; width: 466px; }
+  & .pc-last { position: absolute; left: 327px; transform: translateX(-50%); bottom: 30px; background: var(--paper); padding: 16px 24px; font: 21px var(--ui); border: 2px solid; border-radius: 22px; box-shadow: var(--step); }
+  & .pc-trophy { height: 282px; text-align: center; background: url("./solo-art/cup.svg") center 22px / 92px 92px no-repeat, var(--stars), #fff2b5; padding-top: 120px; }
+  & .pc-trophy h2 { font-size: 29px; }
+  & .pc-trophy strong { font: 56px var(--ui); }
+  & .pc-final .pc-rounds { grid-template-columns: repeat(3,1fr); margin: 31px 0 36px; }
+  & .pc-final .pc-rounds > div { height: 104px; flex-direction: column; justify-content: center; gap: 6px; border: 2px solid; box-shadow: var(--step); }
+  & .pc-final .pc-rounds b { width: auto; font-size: 30px; }
+  & .pc-final .solo-result p { display: none; }
+  & .pc-final .game-actions button { height: 76px; font-size: 25px; }
+
+  /* Yacht */
+  & .yacht-game { display: block; }
+  & .yacht-game::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 629px; border: var(--line); box-shadow: var(--lift); border-radius: 30px; background: var(--accent); }
+  & .pc-turn { position: absolute; top: 19px; left: 28px; width: 578px; display: flex; align-items: center; justify-content: space-between; }
+  & .yacht-game .pc-turn span { margin: 0; min-width: 128px; height: 44px; font-size: 20px; }
+  & .yacht-table { height: 100%; }
+  & .yacht-table .yacht-layout { display: block; }
+  & .yacht-tray { position: absolute; left: 28px; top: 92px; width: 578px; height: 331px; background: #387661; border-radius: 22px; }
+  & .yacht-game .yacht-layout .game-actions { position: absolute; left: 28px; top: 449px; width: 578px; flex-direction: row; gap: 16px; }
+  & .yacht-game .yacht-layout .game-actions button { flex: 1; height: 56px; font-size: 21px; }
+  & .yacht-game .game-actions small { font-size: 17px; }
+  & .yacht-game .yacht-hint { position: absolute; bottom: 125px; left: 48px; width: 538px; pointer-events: none; color: white; }
+  & .yacht-card { position: absolute; top: 0; right: 0; width: 490px; height: 534px; padding: 16px 18px; gap: 0; --now: transparent; --line: 0; border: 2.5px solid; }
+  & .yacht-card :is(.yacht-head,.yacht-note,.yacht-row small) { display: none; }
+  & .yacht-card .yacht-block { flex: none; background: transparent; }
+  & .yacht-card .yacht-row { height: 34px; flex: none; border: 0; border-bottom: 1px solid #e6dfd3; color: var(--ink); font: 17px var(--text); }
+  & .yacht-row > span { animation: none; gap: 14px; }
+  & .yacht-row .die rect { fill: var(--paper); stroke: var(--ink); }
+  & .yacht-row .die circle { fill: var(--ink); }
+  & .yacht-row > b { border: 0; font: 19px var(--ui); }
+  & .yacht-row [data-expected]:not(:empty)::before { content: "예상"; position: absolute; right: 80px; font: 14px var(--text); }
+  & .yacht-row[aria-pressed=true] [data-expected]::before { content: "선택"; }
+  & .yacht-row[aria-pressed=true] { background: #ffeca2; border-radius: 9px; --green: transparent; }
+  & .yacht-sum { flex: none; height: 34px; background: #f2ede2; border-radius: 9px; display: grid; grid-template-columns: 56px 68px 1fr 64px; color: var(--ink); }
+  & .yacht-sum span:nth-child(3) { justify-content: end; }
+  & .yacht-sum b { color: inherit; background: none; border: 0; }
+  & .yacht-total { order: -1; display: flex; align-items: center; background: none; color: inherit; border-bottom: 1px solid #e6dfd3; height: 45px; padding: 0 10px 8px 4px; gap: 12px; }
+  & .yacht-total::before { content: "족보"; font: 26px var(--ui); margin-right: auto; }
+  & .yacht-total b { background: transparent; border: 0; display: inline; font: 23px var(--ui); }
+  & .yacht-total b::after { content: "점"; }
+  & .yacht-game.over .game-title, & .yacht-game.over .solo-result { position: absolute; top: 150px; width: 560px; left: 37px; }
+  & .yacht-game.over .solo-result { top: 270px; gap: 46px; }
+}

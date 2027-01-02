@@ -21,7 +21,7 @@ function Dart({ mine }: { mine: boolean }) {
 type Point = { x: number; y: number; time: number };
 
 // 다트를 잡고 위로 쓸어 던진다. 던질 수 없을 만큼 약하거나 아래로 쓸면 제자리로 돌아온다.
-export function useThrow(active: boolean, onThrow: (vx: number, vy: number) => void, onWeak: () => void) {
+export function useThrow(active: boolean, onThrow: (vx: number, vy: number) => void, onWeak: () => void, zoom = 1) {
   const grip = useRef<{ id: number; width: number; points: Point[] } | null>(null);
   const [offset, move] = useState<{ x: number; y: number } | null>(null);
   const drop = () => { grip.current = null; move(null); };
@@ -37,13 +37,13 @@ export function useThrow(active: boolean, onThrow: (vx: number, vy: number) => v
       if (!active || grip.current || event.button) return;
       event.currentTarget.setPointerCapture(event.pointerId);
       // 과녁은 화면 높이에 따라 작아지므로, 휴대폰마다 비슷한 영역 너비로 세기를 잰다.
-      grip.current = { id: event.pointerId, width: event.currentTarget.clientWidth, points: [] };
+      grip.current = { id: event.pointerId, width: event.currentTarget.clientWidth * zoom, points: [] };
       track(event);
       move({ x: 0, y: 0 });
     },
     onPointerMove(event: PointerEvent) {
       const held = track(event);
-      if (held) move({ x: event.clientX - held.points[0].x, y: event.clientY - held.points[0].y });
+      if (held) move({ x: (event.clientX - held.points[0].x) / zoom, y: (event.clientY - held.points[0].y) / zoom });
     },
     onPointerUp(event: PointerEvent) {
       const held = track(event);
@@ -73,16 +73,19 @@ export function useFlight(count: number, hidden?: boolean) {
   return !hidden && landed < count;
 }
 
-export function Dartboard({ throws, flying, ready, hand, offset, handlers }: {
-  throws: { x: number; y: number; mine: boolean }[]; flying: boolean; ready: boolean; hand: boolean;
+export function Dartboard({ desktop, throws, flying, ready, hand, offset, handlers }: {
+  desktop?: boolean; throws: { x: number; y: number; mine: boolean }[]; flying: boolean; ready: boolean; hand: boolean;
 } & ReturnType<typeof useThrow>) {
   return <div className="darts-area" data-ready={ready || undefined} {...handlers}>
     <svg className="dartboard" viewBox={[-view, -view, view * 2, view * 2].join(" ")} role="img" aria-label="다트 과녁">
       {[...rings].reverse().map(({ radius }, i) => <circle key={radius} r={radius * R} data-ring={rings.length - 1 - i} />)}
+      {desktop && <text y={4}>{rings[0].score}</text>}
       {rings.slice(1).map(({ radius, score }, i) => <text key={score} y={(radius + rings[i].radius) / 2 * R + 4}>{score}</text>)}
       {throws.map(({ x, y, mine }, i) => <g key={i} transform={`translate(${x * R} ${-y * R})`}>
         <g className={flying && i === throws.length - 1 ? "flying" : undefined}
-          style={{ "--from-x": -x * R + "px", "--from-y": y * R + view + 50 + "px" } as CSSProperties}><Dart mine={mine} /></g>
+          style={{ "--from-x": -x * R + "px", "--from-y": y * R + view + 50 + "px" } as CSSProperties}>
+          <g transform={desktop ? "rotate(" + (x < 0 ? 1 : -1) * (y > .65 ? 65 : 140) + ")" : undefined}><Dart mine={mine} /></g>
+        </g>
       </g>)}
     </svg>
     {hand && <svg className="hand-dart" viewBox="-15 -3 30 56" aria-hidden="true" data-held={offset ? true : undefined}

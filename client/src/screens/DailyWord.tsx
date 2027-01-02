@@ -1,3 +1,5 @@
+import { useContext } from "react";
+import { SoloDesktop, DesktopGuess } from "./SoloPC";
 import { useEffect, useRef, useState } from "react";
 import { requestJson } from "../request";
 import type { Guess } from "../types";
@@ -101,6 +103,8 @@ function DailyGuess({ title, guesses, busy, notice, submit }: {
   title: string; guesses: Guess[]; busy: boolean; notice: string; submit: (text: string) => void;
 }) {
   const guess = useGuess({ kind: "word", guesses, active: true, cooling: busy, onSubmit: submit });
+  if (useContext(SoloDesktop)) return <DesktopGuess kind="word" guesses={guesses} guess={guess}
+    busy={busy} notice={notice} clock={title.replace("의 단어", "")} />;
   return <section className="game-panel guess-game word">
     <div className="game-title"><p className="pen">{title}</p><h2 role="status">단어를 맞혀라냥!</h2></div>
     <p role="status">{guess.warning ?? (notice || guess.copy.hint)}</p>

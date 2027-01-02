@@ -17,6 +17,8 @@ import "./waitingGame.css";
 import "./solo.css";
 import "./soloDesktop.css";
 import "./soloPlay.css";
+import "./soloPC.css";
+import { Best, SoloDesktop, useSoloScale } from "./SoloPC";
 
 const desktopGoals: Record<SoloKind, string> = {
   tic: "세 칸을 먼저 이어요", gomoku: "돌 다섯 개를 이어요",
@@ -36,16 +38,20 @@ export function SoloScreen({ home }: { home: () => void }) {
   const open = (next: SoloKind | "daily") => go("forward", () => setKind(next));
   useScreenBack(ranking ? () => setRanking(null) : kind ? close : home);
 
-  if (kind) return <main className="waiting-game solo solo-play" data-kind={kind}>
-    <header>
-      <h1><GameSticker kind={kind} />{kind === "daily" ? "오늘의 단어" : names[kind]}</h1>
-      <span className="play-goal">{kind === "daily" ? "하루 한 번, 모두 같은 단어에 도전해요" : desktopGoals[kind]}</span>
-      {(kind === "darts" || kind === "yacht") && <button className="rank-open" onClick={() => setRanking({ game: kind })}>랭킹</button>}
-      <button onClick={close}><span aria-hidden="true">‹</span> 그만하기</button>
-    </header>
-    {kind === "daily" ? <DailyWord /> : kind === "tic" || kind === "gomoku" ? <SoloBoard kind={kind} />
-      : kind === "darts" ? <SoloDarts {...rank("darts")} /> : kind === "yacht" ? <SoloYacht {...rank("yacht")} /> : <SoloGuess kind={kind} timed />}
-    {ranking && <RankingDialog {...ranking} onRegistered={() => setRegistered(ranking.scores)} onClose={() => setRanking(null)} />}
+  const scale = useSoloScale();
+  if (kind) return <main style={scale ? { zoom: scale } : undefined} className={scale ? "solo-pc" : "waiting-game solo solo-play"} data-kind={kind}>
+    <SoloDesktop.Provider value={!!scale}>
+      <header>
+        <h1><GameSticker kind={kind} /><span>{kind === "daily" ? "오늘의 단어" : names[kind]}</span></h1>
+        {!!scale && (kind === "daily" ? <span className="pc-best"><GameSticker kind="daily" />하루 한 번 도전</span> : <Best kind={kind} />)}
+        <span className="play-goal">{kind === "daily" ? "하루 한 번, 모두 같은 단어에 도전해요" : desktopGoals[kind]}</span>
+        {(kind === "darts" || kind === "yacht") && <button className="rank-open" onClick={() => setRanking({ game: kind })}>랭킹</button>}
+        <button onClick={close}><span aria-hidden="true">‹</span> 그만하기</button>
+      </header>
+      {kind === "daily" ? <DailyWord /> : kind === "tic" || kind === "gomoku" ? <SoloBoard kind={kind} />
+        : kind === "darts" ? <SoloDarts {...rank("darts")} /> : kind === "yacht" ? <SoloYacht {...rank("yacht")} /> : <SoloGuess kind={kind} timed />}
+      {ranking && <RankingDialog {...ranking} onRegistered={() => setRegistered(ranking.scores)} onClose={() => setRanking(null)} />}
+    </SoloDesktop.Provider>
   </main>;
 
   return <main className="waiting-game solo solo-menu">
