@@ -173,23 +173,24 @@ test("server uses split development tables through HTTP and Socket.IO", {
       http("daily", guestDaily, start), http("daily", adminDaily, start),
     ]);
     assert.ok(started.every(result => result.data.play.guesses.length === 0));
-    assert.equal((await http("daily", memberDaily)).data.started, 2);
+    const players = async () => (await daily.plays(day)).length; // administrators are left out
+    assert.equal(await players(), 2);
     assert.equal((await http("daily", memberDaily, guess(wrong))).data.play.guesses.length, 1);
     await new Promise(resolve => setTimeout(resolve, 750));
     assert.equal((await http("daily", memberDaily, guess(wrong))).data.play.guesses.length, 1);
     const adminPlay = (await http("daily", adminDaily, guess(toJamo(today)))).data;
-    assert.deepEqual([adminPlay.admin, adminPlay.total, adminPlay.started, adminPlay.play.result.rank], [true, 0, 2, null]);
+    assert.deepEqual([adminPlay.admin, adminPlay.total, adminPlay.average, adminPlay.play.result.rank], [true, 0, null, null]);
     const solved = (await http("daily", guestDaily, guess(toJamo(today)))).data;
     assert.deepEqual([solved.total, solved.ranking.length, solved.play.result.unnamed], [1, 0, true]);
     const ranked = (await http("daily", guestDaily, { action: "register", day, name: "졸린 냥이" })).data;
-    assert.deepEqual([ranked.started, ranked.total, ranked.ranking[0].rank], [2, 1, 1]);
+    assert.deepEqual([ranked.total, ranked.average.tries, ranked.ranking[0].rank], [1, 1, 1]);
     const late = credentials("Late");
     assert.equal((await http("signup", "", late)).status, 201);
     const lateLogin = await http("login", "", late);
     const claims = await Promise.all([1, 2].map(() => http("daily", lateLogin.cookie + "; " + guestDaily)));
     assert.ok(claims.every(result => result.status === 200));
     const claimed = (await http("daily", lateLogin.cookie + "; " + dailyCookie())).data;
-    assert.deepEqual([claimed.started, claimed.total, claimed.play.result], [2, 1, { ...ranked.play.result, name: late.username, member: true }]);
+    assert.deepEqual([await players(), claimed.total, claimed.play.result], [2, 1, { ...ranked.play.result, name: late.username, member: true }]);
     // A member who already played keeps that play, and the claimed one keeps its account.
     assert.equal((await http("daily", memberDaily)).data.play.guesses.length, 1);
     assert.equal((await http("daily", guestDaily)).data.ranking[0].name, late.username);
