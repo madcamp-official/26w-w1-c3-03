@@ -383,7 +383,7 @@
   display: grid; justify-items: center; width: 31cqw; gap: 1cqw;
   font-size: clamp(10px, 5.6cqw, 16px); line-height: 1.1;
 }
-.shared-disc .menu-disc b { font: 10cqw/1 "Segoe UI Emoji", sans-serif; }
+.shared-disc .menu-disc img { width: 11cqw; height: 10cqw; object-fit: contain; }
 .shared-disc .menu-disc em {
   max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-style: normal;
 }

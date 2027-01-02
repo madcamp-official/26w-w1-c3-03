@@ -39,8 +39,8 @@ export const places: LunchGroup[] = [
       choice("서맛골", "서측 학생식당", "W2 · 서측 학생회관 1층", "tray", "학식에 나오면 꼭 먹는 반찬 있어요?", cafeteria),
       choice("동맛골", "동측 학생식당", "E5 · 교직원회관 1층", "tray", "오늘 학식에 딱 하나 추가한다면?", cafeteria),
       choice("카이마루", "북측 카페테리아", "N11 · 학생식당 1층", "tray", "학교 급식 중에 제일 그리운 메뉴는?", cafeteria),
-      choice("제순식당", "제육볶음", "N13 · 태울관 2층", "bowl", "제육은 쌈 싸 먹기 vs 밥에 비비기?", dining),
-      choice("인생설렁탕", "설렁탕", "N13 · 태울관 2층", "stew", "국밥에 밥을 처음부터 말아 먹어요?", dining),
+      choice("제순식당", "제육볶음", "N13 · 태울관 2층", "jeyuk", "제육은 쌈 싸 먹기 vs 밥에 비비기?", dining),
+      choice("인생설렁탕", "설렁탕", "N13 · 태울관 2층", "seolleongtang", "국밥에 밥을 처음부터 말아 먹어요?", dining),
       choice("역전우동", "우동", "N13 · 태울관 2층", "noodles", "우동에 하나만 추가하면 새우 vs 유부?", dining),
     ],
   },
@@ -49,11 +49,11 @@ export const places: LunchGroup[] = [
     description: "N11 1층에서 고르는 여섯 가지", icon: "noodles", color: "#ffe58d",
     choices: [
       choice("별리달리", "돈가스", "N11 · 카이마루 1층", "pork", "돈가스 소스는 부먹 vs 찍먹?", dining),
-      choice("리틀하노이", "쌀국수", "N11 · 카이마루 1층", "noodles", "쌀국수에 고수 넣는 편이에요?", dining),
+      choice("리틀하노이", "쌀국수", "N11 · 카이마루 1층", "pho", "쌀국수에 고수 넣는 편이에요?", dining),
       choice("더큰식탁", "한식", "N11 · 카이마루 1층", "tray", "집밥이 생각나는 날엔 뭘 먹어요?", dining),
-      choice("웰차이", "중식", "N11 · 카이마루 1층", "noodles", "둘이서 짜장과 짬뽕 나눠 먹을까요?", dining),
+      choice("웰차이", "중식", "N11 · 카이마루 1층", "jjajang", "둘이서 짜장과 짬뽕 나눠 먹을까요?", dining),
       choice("롤링파스타", "파스타", "N11 · 카이마루 1층", "pasta", "파스타 소스는 크림 vs 토마토?", dining),
-      choice("오니기리와 이규동", "규동", "N11 · 카이마루 1층", "bowl", "덮밥에 달걀은 반숙 vs 완숙?", dining),
+      choice("오니기리와 이규동", "규동", "N11 · 카이마루 1층", "gyudon", "덮밥에 달걀은 반숙 vs 완숙?", dining),
     ],
   },
   {
@@ -64,19 +64,19 @@ export const places: LunchGroup[] = [
       choice("캠토", "토스트", "N11 · 카이마루 1층", "toast", "토스트에 딸기잼 넣어도 괜찮아요?", dining),
       choice("베어스타코", "타코", "N11 · 카이마루 1층", "taco", "타코에 매운 소스 얼마나 넣어요?", dining),
       choice("대덕동네 피자", "피자", "W2 · 서측 학생회관 1층", "pizza", "피자 끝부분까지 다 먹어요?", quick),
-      choice("퀴즈노스", "샌드위치", "N13-1 · 장영신학생회관 1층", "toast", "나만의 샌드위치 조합이 있어요?", quick),
-      choice("오샐러드", "샐러드볼", "N7-1 · 원자력 및 양자공학과 1층", "bowl", "샐러드에 꼭 넣는 토핑은 뭐예요?", quick),
+      choice("퀴즈노스", "샌드위치", "N13-1 · 장영신학생회관 1층", "sandwich", "나만의 샌드위치 조합이 있어요?", quick),
+      choice("오샐러드", "샐러드볼", "N7-1 · 원자력 및 양자공학과 1층", "salad", "샐러드에 꼭 넣는 토핑은 뭐예요?", quick),
     ],
   },
   {
     title: "어은동", prompt: "어은동으로 걸어갈까?",
     description: "손칼국수, 솥밥, 로제파스타 등", icon: "stew", color: "#cbe5f9",
     choices: [
-      choice("안골손칼국수", "손칼국수", "어은로58번길 16", "noodles", "칼국수에 해물파전도 같이 시킬까요?", cafe("FXCwT4MblP82")),
-      choice("살림하는남자", "제육덮밥", "어은로58번길 60", "bowl", "딱 한 가지 덮밥만 먹는다면 뭘 고를래요?", cafe("zskaklSmXkzF")),
-      choice("사랑담은", "솥밥", "대학로203번길 17", "stew", "솥밥 먹고 누룽지도 챙기는 편이에요?", cafe("FVnwpFtFaXwO")),
+      choice("안골손칼국수", "손칼국수", "어은로58번길 16", "kalguksu", "칼국수에 해물파전도 같이 시킬까요?", cafe("FXCwT4MblP82")),
+      choice("살림하는남자", "제육덮밥", "어은로58번길 60", "jeyuk-rice", "딱 한 가지 덮밥만 먹는다면 뭘 고를래요?", cafe("zskaklSmXkzF")),
+      choice("사랑담은", "솥밥", "대학로203번길 17", "sotbap", "솥밥 먹고 누룽지도 챙기는 편이에요?", cafe("FVnwpFtFaXwO")),
       choice("기시맹", "우동", "어은로52번길 1", "noodles", "찬 우동이 좋아요, 뜨끈한 우동이 좋아요?", cafe("Q7iyCRTAJ5Xz")),
-      choice("무어", "로제파스타", "어은로58번길 20", "pasta", "같이 먹을 때 메뉴 나눠 먹는 거 좋아해요?", cafe("vCo2fo0pkqkm")),
+      choice("무어", "로제파스타", "어은로58번길 20", "rose-pasta", "같이 먹을 때 메뉴 나눠 먹는 거 좋아해요?", cafe("vCo2fo0pkqkm")),
       choice("화화돈 어은점", "돈가스", "어은로48번길 24", "pork", "돈가스랑 쌀국수 중 하나만 고른다면?", cafe("e3aFPx9KPtPa")),
     ],
   },
@@ -85,10 +85,10 @@ export const places: LunchGroup[] = [
     description: "카레, 짜장면, 오리쌀국수 등", icon: "pasta", color: "#ded6fa",
     choices: [
       choice("별리달리 궁동점", "돈가스", "궁동로18번길 45", "pork", "바삭한 등심 vs 부드러운 안심?", cafe("31z6aG6KxT4K")),
-      choice("카리코 충남대점", "치킨카레", "대학로76번안길 31", "bowl", "카레에 올리고 싶은 토핑은 뭐예요?", cafe("sQLtoNtafMHj")),
-      choice("연래춘대반점", "짜장면", "대학로 78", "pasta", "탕수육이랑 군만두 중 뭐 시킬까요?", cafe("EIlssTwd4zrB")),
-      choice("페페스 파스타", "봉골레", "대학로 145", "pasta", "맛집 앞에서 몇 분까지 기다릴 수 있어요?", cafe("oVVi835KGIti")),
-      choice("나와민오리국수", "오리쌀국수", "궁동 480-2", "noodles", "여행 가서 가장 기억에 남은 음식은?", cafe("6z0ui65GbEqS")),
+      choice("카리코 충남대점", "치킨카레", "대학로76번안길 31", "curry", "카레에 올리고 싶은 토핑은 뭐예요?", cafe("sQLtoNtafMHj")),
+      choice("연래춘대반점", "짜장면", "대학로 78", "jjajang", "탕수육이랑 군만두 중 뭐 시킬까요?", cafe("EIlssTwd4zrB")),
+      choice("페페스 파스타", "봉골레", "대학로 145", "vongole", "맛집 앞에서 몇 분까지 기다릴 수 있어요?", cafe("oVVi835KGIti")),
+      choice("나와민오리국수", "오리쌀국수", "궁동 480-2", "duck-pho", "여행 가서 가장 기억에 남은 음식은?", cafe("6z0ui65GbEqS")),
       choice("하루카츠", "돈카츠", "궁동로18번길 87", "pork", "배불러도 디저트는 따로 들어가요?", cafe("SLg7vNLiZ1Qg")),
     ],
   },
@@ -96,6 +96,11 @@ export const places: LunchGroup[] = [
 
 export const categories = ["전체", "점심", "저녁", "술"] as const;
 export type Category = typeof categories[number];
+
+export function mealCategory(now = new Date()): "점심" | "저녁" {
+  const hour = (now.getUTCHours() + 9) % 24;
+  return hour >= 5 && hour < 16 ? "점심" : "저녁";
+}
 
 function drink(name: string, icon: string, question: string, snacks: string[]): Choice {
   return { ...choice(name, "", "", icon, question), snacks };
@@ -141,27 +146,27 @@ export function createSnackPicker() {
 const excluded = new Set(["서측 학생식당", "동측 학생식당", "북측 카페테리아", "한식", "중식", "돈카츠"]);
 const allMeals = [
   choice("돈가스", "", "", "pork", "돈가스 먹을 때 수프부터 먹어요?"),
-  choice("쌀국수", "", "", "noodles", "쌀국수에 숙주는 많이 넣는 편이에요?"),
+  choice("쌀국수", "", "", "pho", "쌀국수에 숙주는 많이 넣는 편이에요?"),
   choice("비빔밥", "", "", "bowl", "비빔밥에서 꼭 필요한 나물 하나는?"),
   choice("햄버거", "", "", "burger", "감자튀김은 바삭한 쪽 vs 포슬한 쪽?"),
   choice("김치찌개", "", "", "stew", "김치찌개는 돼지고기 vs 참치?"),
   choice("초밥", "", "", "sushi", "초밥은 어떤 것부터 먹어요?"),
   choice("파스타", "", "", "pasta", "크림, 토마토, 오일 중 어떤 소스가 좋아요?"),
   choice("피자", "", "", "pizza", "피자에 파인애플 올리는 거 어때요?"),
-  choice("제육덮밥", "", "", "bowl", "제육에 반숙 달걀 하나 추가할까요?"),
-  choice("부대찌개", "", "", "stew", "라면 사리 말고 또 뭘 넣고 싶어요?"),
+  choice("제육덮밥", "", "", "jeyuk-rice", "제육에 반숙 달걀 하나 추가할까요?"),
+  choice("부대찌개", "", "", "budae", "라면 사리 말고 또 뭘 넣고 싶어요?"),
   choice("타코", "", "", "taco", "타코에 고수 넣는 편이에요?"),
   choice("우동", "", "", "noodles", "우동에 곁들이고 싶은 튀김은?"),
-  choice("김밥", "", "", "sushi", "김밥에 꼭 넣고 싶은 재료는?"),
-  choice("냉면", "", "", "noodles", "물냉면이 좋아요, 비빔냉면이 좋아요?"),
-  choice("닭갈비", "", "", "pork", "닭갈비에 떡이랑 고구마 중 뭘 더 넣을까요?"),
-  choice("떡볶이", "", "", "stew", "떡볶이에 곁들일 분식 하나만 고른다면?"),
-  choice("라멘", "", "", "noodles", "라멘에 어떤 토핑을 추가해요?"),
-  choice("볶음밥", "", "", "bowl", "볶음밥에 달걀은 반숙 vs 완숙?"),
-  choice("마라탕", "", "", "stew", "마라탕에 꼭 넣는 재료가 있어요?"),
-  choice("치킨", "", "", "pork", "프라이드랑 양념 중 어떤 쪽이에요?"),
-  choice("순두부찌개", "", "", "stew", "순두부찌개에 달걀을 풀어 먹나요?"),
-  choice("포케", "", "", "bowl", "포케에 연어랑 참치 중 뭘 올릴까요?"),
+  choice("김밥", "", "", "gimbap", "김밥에 꼭 넣고 싶은 재료는?"),
+  choice("냉면", "", "", "naengmyeon", "물냉면이 좋아요, 비빔냉면이 좋아요?"),
+  choice("닭갈비", "", "", "dakgalbi", "닭갈비에 떡이랑 고구마 중 뭘 더 넣을까요?"),
+  choice("떡볶이", "", "", "tteokbokki", "떡볶이에 곁들일 분식 하나만 고른다면?"),
+  choice("라멘", "", "", "ramen", "라멘에 어떤 토핑을 추가해요?"),
+  choice("볶음밥", "", "", "fried-rice", "볶음밥에 달걀은 반숙 vs 완숙?"),
+  choice("마라탕", "", "", "malatang", "마라탕에 꼭 넣는 재료가 있어요?"),
+  choice("치킨", "", "", "chicken", "프라이드랑 양념 중 어떤 쪽이에요?"),
+  choice("순두부찌개", "", "", "sundubu", "순두부찌개에 달걀을 풀어 먹나요?"),
+  choice("포케", "", "", "poke", "포케에 연어랑 참치 중 뭘 올릴까요?"),
 ];
 const names = new Set(allMeals.map(item => item.name));
 for (const { choices } of places) {

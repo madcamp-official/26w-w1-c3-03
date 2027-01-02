@@ -98,7 +98,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       </div>
       <div className="home-links">
         <button className="lunch-open" onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>
-          <img draggable={false} src="/lunch/chef.svg" alt="" />점심 룰렛<span aria-hidden="true">›</span>
+          <img draggable={false} src="/lunch/chef.svg" alt="" />메뉴 룰렛<span aria-hidden="true">›</span>
         </button>
         <button className="community-open" disabled={joining || busy} onClick={() => setScreen("board")}>
           <BoardCat index={0} />몰캠 게시판<span aria-hidden="true">›</span>
