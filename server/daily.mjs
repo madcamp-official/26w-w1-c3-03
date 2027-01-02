@@ -40,6 +40,11 @@ export async function daily(db, req, res, body, send, fail, username, admin) {
   const browser = createHash("sha256").update("daily:" + key).digest("hex");
   const find = () => repository.play(day, browser, username);
   let play = await find();
+  // 손님으로 맞힌 뒤 로그인하면 그 기록을 계정으로 옮긴다. 이미 계정이 붙은 기록은 옮기지 않는다.
+  if (username && play && !play.username && play.solvedAt !== null) {
+    await repository.claim(play, username);
+    play = await find();
+  }
 
   if (writing && body?.action === "start") {
     if (!play) {

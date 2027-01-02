@@ -86,7 +86,7 @@ test("모두 같은 단어를 받고 먼저 맞힌 순서로 아이디나 몰입
 test("로그인하거나 브라우저를 바꿔도 같은 날 다시 할 수 없다", async t => {
   const { browser, signup, answer } = await setup(t);
   for (const name of ["Word_One", "Word_Two"]) await signup(name);
-  // 손님으로 맞힌 뒤 로그인하면 손님 기록이 그대로 보인다.
+  // 손님으로 맞힌 뒤 로그인해도 다시 할 수 없고 그 기록이 계정으로 옮겨진다.
   const shared = await browser();
   await shared.start();
   await shared.guess(toJamo(answer()));
@@ -94,7 +94,7 @@ test("로그인하거나 브라우저를 바꿔도 같은 날 다시 할 수 없
   await shared.start();
   const after = (await shared.daily()).body;
   assert.equal(after.total, 1);
-  assert.deepEqual([after.username, after.play.result.name], ["Word_One", "몰입냥이"]);
+  assert.deepEqual([after.username, after.play.result.name], ["Word_One", "Word_One"]);
   // 계정으로 시작했으면 다른 브라우저에서도 이어서 한다.
   const [phone, laptop] = [await browser(), await browser()];
   await phone.login("Word_Two");
@@ -115,6 +115,34 @@ test("손님으로 시작하고 맞히기 전에 로그인하면 아이디로 �
   await one.start();
   await one.login("Late_Cat");
   assert.equal((await one.guess(toJamo(answer()))).body.play.result.name, "Late_Cat");
+});
+
+test("손님으로 맞힌 뒤 로그인하면 랭킹의 이름만 아이디로 바뀐다", async t => {
+  const { browser, signup, answer } = await setup(t);
+  for (const name of ["Name_A", "Name_B"]) await signup(name);
+  const [one, two] = [await browser(), await browser()];
+  await one.start();
+  const before = (await one.guess(toJamo(answer()))).body;
+  await two.start();
+  await two.guess(toJamo(answer()));
+  await one.login("name_a");
+  const { body } = await one.daily();
+  assert.deepEqual(body.play.result, { ...before.play.result, name: "Name_A" });
+  assert.deepEqual([body.total, body.started], [2, 2]);
+  assert.deepEqual((await two.daily()).body.ranking.map(({ name }) => name), ["Name_A", "몰입냥이"]);
+  // 다른 기기에서도 그 계정의 기록으로 이어진다.
+  const phone = await browser();
+  await phone.login("Name_A");
+  assert.equal((await phone.daily()).body.play.answer, answer());
+  // 한번 붙은 계정은 로그아웃하거나 다른 계정으로 로그인해도 바뀌지 않는다.
+  await one.logout();
+  assert.equal((await one.daily()).body.play.result.name, "Name_A");
+  await one.login("Name_B");
+  assert.equal((await one.daily()).body.play.result.name, "Name_A");
+  // 이미 기록이 있는 계정으로 로그인하면 손님 기록은 몰입냥이로 남는다.
+  await two.login("Name_A");
+  assert.equal((await two.daily()).body.play.result.rank, 1);
+  assert.deepEqual((await two.daily()).body.ranking.map(({ name }) => name), ["Name_A", "몰입냥이"]);
 });
 
 test("정답률은 시작한 사람 중 맞힌 사람으로 세고 시작하지 않아도 볼 수 있다", async t => {
@@ -147,6 +175,15 @@ test("관리자는 랭킹과 정답률에서 빠지고 다음 사람이 그 등�
   await guest.start();
   const { body } = await guest.guess(toJamo(answer()));
   assert.deepEqual([body.total, body.started, body.ranking.map(({ rank, name }) => [rank, name])], [1, 1, [[1, "몰입냥이"]]]);
+  // 손님으로 맞힌 뒤 관리자로 로그인해도 빠진다.
+  const [late, name] = [await browser(), "Boss_Late"];
+  await signup(name);
+  app.store.database.prepare("INSERT INTO administrators VALUES(?)").run(name);
+  await late.start();
+  assert.equal((await late.guess(toJamo(answer()))).body.total, 2);
+  await late.login(name);
+  const moved = (await late.daily()).body;
+  assert.deepEqual([moved.total, moved.started, moved.play.result.rank], [1, 1, null]);
 });
 
 test("로그인해서 시작한 기록은 로그아웃하거나 계정을 바꾸면 이어서 할 수 없다", async t => {
@@ -301,5 +338,18 @@ for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo]]) {
     assert.deepEqual((await repository.plays(day)).map(({ browser, username, startedAt, solvedAt, tries }) => [browser, username, startedAt, solvedAt, tries]),
       [["c", "Cat_B", 4, 6, 1], ["a", "Cat_A", 1, 9, 2], ["d", null, 5, null, 2]]);
     assert.deepEqual(await repository.plays("2027-01-11"), []);
+
+    // 손님이 맞힌 기록에만, 그 계정의 기록이 없을 때만 계정을 붙인다.
+    const next = "2027-01-12";
+    for (const browser of ["f", "g"]) await repository.start({ day: next, browser, username: null, now: 1 });
+    assert.equal(await repository.claim(await repository.play(next, "f"), "Cat_A"), false); // 아직 못 맞혔다.
+    for (const browser of ["f", "g"]) await guess(await repository.play(next, browser), "ㄱ", true, 2);
+    const solved = await repository.play(next, "f");
+    assert.deepEqual((await Promise.all([1, 2].map(() => repository.claim(solved, "Cat_A")))).sort(), [false, true]);
+    const claimed = await repository.play(next, "z", "Cat_A");
+    assert.deepEqual([claimed.browser, claimed.username, claimed.solvedAt, claimed.guesses], ["f", "Cat_A", 2, ["ㄱ"]]);
+    assert.equal(await repository.claim(claimed, "Cat_B"), false);
+    assert.equal(await repository.claim(await repository.play(next, "g"), "Cat_A"), false);
+    assert.equal((await repository.play(next, "g")).username, null);
   });
 }

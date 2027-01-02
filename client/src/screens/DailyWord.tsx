@@ -87,7 +87,7 @@ export function DailyWord() {
     </> : <>
       <p>모두 같은 단어를 하루에 한 번만 맞혀요.<br />새 단어는 밤 12시에 나와요.</p>
       <p className="daily-name">{admin ? "관리자는 랭킹과 정답률에 들어가지 않아요." : username ? <>랭킹에 내 아이디 <b>{username}</b>가 모두에게 보여요.</>
-        : <>로그인하지 않아서 랭킹에는 <b>몰입냥이</b>로 보여요.</>}</p>
+        : <>로그인하지 않아서 랭킹에는 <b>몰입냥이</b>로 보여요.<br />맞힌 뒤에 로그인하면 내 아이디로 바뀌어요.</>}</p>
       <div className="game-actions"><button disabled={busy} onClick={() => send({ action: "start" })}>시작하기</button></div>
     </>}
     {notice && <p role="alert">{notice}</p>}
