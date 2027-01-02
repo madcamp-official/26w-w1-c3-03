@@ -1,3 +1,4 @@
+import { PieceImage } from "./ClosetArt";
 import { TrackAchievement } from "./achievements";
 import { pieces, type Piece } from "./closet";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
@@ -39,8 +40,7 @@ export function CatProvider({ pair, caller = pair, outfit, partner, children }: 
 function Accessories({ other = false }: { other?: boolean }) {
   const { outfit, partner } = useContext(Outfits);
   return (other ? partner : outfit)?.map(id => Object.hasOwn(pieces, id) &&
-    <img key={id} className={"cat-piece s" + pieces[id].slot + (other ? " other" : "")}
-      src={"/closet/" + id + ".svg"} alt="" draggable={false} />);
+    <PieceImage key={id} name={id} piece={id} className={"cat-piece s" + pieces[id].slot + (other ? " other" : "")} />);
 }
 
 export function CatArt({ className = "", describe = false, expression }: { className?: string; describe?: boolean; expression?: number }) {

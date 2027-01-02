@@ -362,7 +362,7 @@ node server/index.mjs
 
 로그인 없이 읽고 쓸 수 있다. 서버가 발급한 브라우저별 `flow_board` 쿠키로 내 글을 구분한다. 쿠키를 삭제하면 이전 작성자 표시를 복원할 수 없다. 게시글과 댓글의 공개 별명은 모두 ‘몰입냥이’로 표시하며, `cat`은 고양이 그림을 고르는 데 사용한다.
 
-새 글 저장이 끝나면 서버는 연결된 클라이언트에 `board_post` 이벤트로 `{ id, category }`만 전송한다. 목록은 각 브라우저의 쿠키로 다시 조회한다. 댓글이나 등록 실패에는 이 이벤트를 보내지 않는다.
+새 글 저장이 끝나면 서버는 연결된 클라이언트에 `board_post` 이벤트로 `{ id, category }`를 전송한다. 수정·삭제 이벤트는 여기에 `action`, `commentId`(글은 null), `previous`(기존 분류)를 포함한다. 목록은 각 브라우저의 쿠키로 다시 조회한다. 댓글 등록이나 실패에는 이벤트를 보내지 않는다.
 
 | 요청 | 입력 | 응답 |
 | --- | --- | --- |
@@ -371,6 +371,10 @@ node server/index.mjs
 | GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments` |
 | POST /api/auth/board?id=글ID | JSON `body` 1~200자 | 201 및 부모 글 `id` |
 | POST /api/auth/board?id=글ID | JSON `reaction` (heart, laugh, sad, ok, no, zzz), `on` (true면 달기, false면 취소), 선택 `entry` (댓글 ID, 없으면 글) | 200 및 해당 글·댓글의 `reactions` |
+| POST /api/auth/board?id=글ID | `action: "edit"` 및 글 등록과 같은 세 필드. 댓글은 `commentId`와 `body`만 추가 | 200 및 글 `id` |
+| POST /api/auth/board?id=글ID | `action: "delete"`와 선택 항목 `commentId` | 200 및 글 `id` |
+
+수정과 삭제는 대상 작성자의 쿠키가 있어야 한다. 작성자가 다르면 403, 대상이 없거나 댓글이 해당 글에 속하지 않으면 404를 반환한다. 글을 삭제하면 소속 댓글도 삭제하고, 글이나 댓글에 달린 이모지도 함께 삭제한다.
 
 `cat`은 고양이 번호, `created`는 밀리초 단위 시각이다. `mine`은 내 글 여부, 댓글의 `writer`는 원글 작성자 여부를 0 또는 1로 표시한다. 목록의 `replies`는 댓글 수다.
 

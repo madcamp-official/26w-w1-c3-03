@@ -7,9 +7,13 @@ import { migrationPlan, snapshot } from "../db/dynamodb/migrate.mjs";
 import { migrationFixture } from "./migration-fixture.mjs";
 
 test("SQLite 일관된 백업과 결정적 이전 계획: Binary·참조·순서·집계·원본 보존",async t=>{
-  const dir=mkdtempSync(join(tmpdir(),"flowcat-migration-"));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const dir=mkdtempSync(join(tmpdir(),"flowcat-migration-"));
   const now=Date.now(),source=join(dir,"source.sqlite"),target=join(dir,"backup.sqlite");
-  const fixture=migrationFixture(source,now);t.after(()=>fixture.store.close());
+  const fixture=migrationFixture(source,now);
+  t.after(()=>{
+    fixture.store.close();
+    rmSync(dir,{recursive:true,force:true});
+  });
   await assert.rejects(()=>Promise.resolve().then(()=>migrationPlan(source)),/WAL/);
   const saved=await snapshot(source,target),before=readFileSync(target);
   const plan=migrationPlan(target,{now,preserveSessions:true});

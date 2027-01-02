@@ -1,3 +1,4 @@
+import { closetImage } from "../ClosetArt";
 import titles from "../../../server/titles.json";
 import { useSecondsLeft } from "./useSecondsLeft";
 import type { Again } from "../types";
@@ -91,7 +92,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       <div className="home-collection">
         <AchievementButton album={album} disabled={joining || busy} open={() => setScreen("records")} />
         <button className="closet-open" disabled={joining || busy} onClick={() => setScreen("closet")}>
-          <img src={album.sessionId ? "/closet/master.svg" : "/closet/lock.svg"} alt="" />
+          <img data-locked={!album.sessionId} src={closetImage(album.sessionId ? "master" : "lock")} alt="" />
           냥이 옷장
           {!album.sessionId ? <span>로그인</span> : album.closet.fresh.length > 0 ? <span>NEW</span> : "›"}
         </button>

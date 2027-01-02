@@ -1,3 +1,4 @@
+import { closetImage } from "../ClosetArt";
 import { useLayoutEffect, memo, useRef, useState } from "react";
 import titles from "../../../server/titles.json";
 import { goals, secrets, type Secret, type Goal } from "../achievements";
@@ -123,7 +124,7 @@ export function AchievementScreen({ album, home, chat = false, openCloset, backL
   return <Page className="page achievements" data-slide={slide}>
     <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : backLabel}</button>
       {chat ? <span>대화 시간은 계속 흘러요</span> : <button className="closet-open" onClick={openCloset}>
-        <img src={album.sessionId ? "/closet/master.svg" : "/closet/lock.svg"} alt="" />
+        <img data-locked={!album.sessionId} src={closetImage(album.sessionId ? "master" : "lock")} alt="" />
         냥이 옷장 {album.sessionId ? album.closet.earned.length + "/" + album.closet.rewards.length + " ›" : "· 로그인"}</button>}</header>
     <div className="achievement-heading"><h1>나의 업적</h1>
       <strong>★ 업적 {earned + scores.히든[0] + scores.도전[0]} / {total + discoveries.length + challenges.length}</strong>

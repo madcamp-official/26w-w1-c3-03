@@ -191,3 +191,4 @@ CREATE TABLE IF NOT EXISTS board_reactions (
   emoji TEXT NOT NULL,
   PRIMARY KEY(entry,author,emoji)
 ) WITHOUT ROWID;
+CREATE TEMP TABLE IF NOT EXISTS board_recent (id INTEGER PRIMARY KEY, author TEXT NOT NULL, created INTEGER NOT NULL);
