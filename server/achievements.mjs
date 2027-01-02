@@ -29,6 +29,10 @@ export function syncAchievements(db, username, snapshot, session) {
         spins = max(spins, excluded.spins)
     `).run(username, source, clicks, wins, spins);
   }
+  return readAchievements(db, username);
+}
+
+export function readAchievements(db, username) {
   const counts = db.prepare(`
     SELECT coalesce(sum(clicks), 0) AS clicks, coalesce(sum(wins), 0) AS wins,
            coalesce(sum(spins), 0) AS spins

@@ -171,6 +171,12 @@ BEGIN
   DELETE FROM server_events WHERE id <= NEW.id - 100;
 END;
 
+CREATE TABLE IF NOT EXISTS usage_counts (
+  owner TEXT COLLATE NOCASE NOT NULL,
+  metric TEXT NOT NULL,
+  amount INTEGER NOT NULL,
+  PRIMARY KEY(owner,metric)
+) STRICT;
 COMMIT;
 
 CREATE TABLE IF NOT EXISTS board_entries (

@@ -61,13 +61,17 @@ POST 요청은 `Content-Type: application/json`을 사용한다. 가입과 로�
 
 | 요청 | 동작 |
 |---|---|
-| GET /dashboard?view=overview&days=7 | 최근 7·14·30일 한국 시간 기준 일별 통계와 시간대별 매칭은 최대 15초 캐시하며 reportAt은 집계 시각이다. 한국 자정에는 즉시 갱신한다. 게임별 현재 방 수와 실시간 지표는 매번 조회한다. plays는 기간 안에 시작한 미니게임 판 수다. [GAME-PLAYS.md](./GAME-PLAYS.md) 참고 |
+| GET /dashboard?view=overview&days=7 | 최근 7·14·30·90·365일 또는 from과 to로 지정한 기간(YYYY-MM-DD, 양 끝 포함 최대 366일)의 한국 시간 기준 일별 통계와 시간대별 매칭은 최대 15초 캐시하며 reportAt은 집계 시각이다. 한국 자정에는 즉시 갱신한다. 게임별 현재 방 수와 실시간 지표는 매번 조회한다. plays는 기간 안에 시작한 미니게임 판 수다. [GAME-PLAYS.md](./GAME-PLAYS.md) 참고 |
 | GET /dashboard?view=members | 회원별 가입일, 최근 로그인, 유효 세션 수. q, page, filter(all/admin/member/active), sort(name/recent/joined/sessions) 지원 |
-| GET /dashboard?view=security | 최근 50건의 관리자 작업 기록. 다른 사람의 게시글·댓글 삭제 포함 |
+| GET /dashboard?view=profile&user=아이디 | 도감, 업적과 획득 칭호, 종료한 방의 누적 이용량과 대전 전적 |
+| GET /dashboard?view=archive&page=1 | 방 ID, 시각, 임시 별명, 메시지 건수 20개씩 조회. room으로 ID 검색 |
+| GET /dashboard?view=security&page=1 | 관리자 작업 기록을 50건씩 조회. 다른 사람의 게시글·댓글 삭제 포함 |
 | GET /dashboard?view=health | 가동 시간, 메모리, DB 크기, 프록시 적용 여부, 서버·DB 오류 최근 100건. DB 쓰기 실패 시 최대 100건을 메모리에 보관하고 상태 조회 시 저장을 재시도한다. 재시작 시 미저장 내역은 사라진다. |
 | GET /dashboard?view=errors | 최근 24시간 유형별 집계 및 최근 7일 중 최신 100건의 브라우저 오류 |
 | POST /revoke | username에 해당하는 일반 회원의 모든 세션 종료. 매칭 대기는 바로 취소하고 진행 중인 익명 채팅은 유지한다. 관리자 대상은 거부 |
 | POST /password | current 확인 후 본인의 비밀번호를 next(12~128자)로 변경하고 모든 세션 종료 |
+
+회원별 통계는 기능 적용 후 로그인 상태로 입장한 방이 종료될 때 합산한다. 방 ID와 회원 아이디를 연결하는 기록은 남기지 않는다. 게임별 전적은 비회원도 포함하며 기존의 일별 시작 횟수와 집계 범위가 다르다. 분리 테이블에서는 회원별 합계를 account_activity에, 전체 전적은 rooms의 SYSTEM#GAME_TOTALS에 저장한다. 이전 단일 테이블로 복구할 때 이 추가 통계는 이관되지 않는다.
 
 POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·회수는 서버 CLI에서만 가능하다. 가입일과 로그인 이력은 스키마 적용 이후부터 기록한다. 기존 회원의 알 수 없는 날짜는 빈 값으로 둔다. 일별 참여자는 그날 시작된 방의 브라우저 ID 해시를 중복 제거한 수다. 채팅 내용, 브라우저 ID, 비밀번호 해시, 세션 토큰은 관리자 응답에 포함하지 않는다. CSV는 회원 정보 없이 일별 집계만 제공한다.
 

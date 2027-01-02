@@ -1,3 +1,4 @@
+import * as rules from "../achievementRules.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -16,7 +17,7 @@ function source(name) {
 test("각 소품은 획득 목표를 채운 시점부터 저장할 수 있고 다른 계정과 분리된다", () => {
   const storage = new Map();
   const ctx = {
-    titles, pieces: items, createContext() {}, useEffect() {},
+    titles, pieces: items, ...rules, createContext() {}, useEffect() {},
     localStorage: { getItem: k => storage.get(k), setItem: (k, v) => storage.set(k, v) },
     useState: init => [init(), () => {}],
   };

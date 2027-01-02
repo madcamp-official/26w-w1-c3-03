@@ -119,7 +119,23 @@ export function createSplitAdmin(client, tables) {
     });
   }
   const logs = createSplitAdminLogs(client, { get, scan }, tables);
-  return { updateAdmin, adminMembers, memberPage, report: createSplitReport(scan, tables), ...logs,
+  async function archive() {
+    const [rooms, participants] = await Promise.all([
+      scan(tables.roomsTable, { FilterExpression:"attribute_exists(started_at)",
+        ProjectionExpression:"id, started_at, ended_at, message_count" }),
+      scan(tables.participantsTable, { ProjectionExpression:"room_id, nickname" }),
+    ]);
+    const names = new Map();
+    for (const p of participants) {
+      if (!names.has(p.room_id)) names.set(p.room_id, []);
+      names.get(p.room_id).push(p.nickname);
+    }
+    return rooms.sort((a,b) => b.started_at - a.started_at || b.id.localeCompare(a.id))
+      .map(r => ({id:r.id, started_at:r.started_at, ended_at:r.ended_at,
+        names:names.get(r.id)?.join(" · "), messages:r.message_count ?? 0}));
+  }
+
+  return { archive, updateAdmin, adminMembers, memberPage, report: createSplitReport(scan, tables), ...logs,
     async healthSnapshot() { return { dbBytes: null, storageType: "dynamodb", failures: await logs.serverErrors() }; },
   };
 }

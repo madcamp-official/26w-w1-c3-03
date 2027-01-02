@@ -1,3 +1,4 @@
+import * as rules from "../achievementRules.mjs";
 import { stripTypeScriptTypes } from "node:module";
 import { runInNewContext } from "node:vm";
 import { test } from "node:test";
@@ -43,7 +44,7 @@ test("연승과 같은 메뉴 기록은 중간에 끊기면 다시 세고, 연�
   const source = readFileSync(new URL("../../client/src/achievements.ts", import.meta.url), "utf8");
   const code = stripTypeScriptTypes(source).replace(/^import [^;]+;/gm, "").replaceAll("export ", "");
   const { discover, newRun, titleList, challengeList } = runInNewContext(code + "\n({ discover, newRun, titleList, challengeList })", {
-    createContext() {}, performance: { now: () => now },
+    ...rules, createContext() {}, performance: { now: () => now },
   });
   const attempts = newRun();
   const play = event => discover(attempts, event);

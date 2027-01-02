@@ -259,3 +259,44 @@ test("세션 종료 시 해당 회원의 매칭 대기만 바로 취소하고 �
   other.emit("join_queue", {cat:3, sessionId:admin.sessionId});
   await met;
 });
+
+test("관리자 장기 통계와 회원 상세는 원문과 참여자 식별 정보를 포함하지 않는다", async t => {
+  const app = await startServer(t);
+  const db = app.store.database;
+  const base = app.url + "/api/auth/";
+  const post = (path, username) => fetch(base + path, {method:"POST", headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({username,password:"only-for-testing"})});
+  for (const name of ["operator","player"]) await post("signup",name);
+  db.exec(`INSERT INTO administrators VALUES ('operator');
+    INSERT INTO cat_album VALUES ('player',0,10000,5,1);
+    INSERT INTO achievement_secrets VALUES ('player','rapid');`);
+  const login = async name => (await post("login",name)).headers.get("set-cookie").split(";")[0];
+  const admin = await login("operator"), user = await login("player");
+  const get = (params, cookie=admin) => fetch(base+"admin/dashboard?"+params,{headers:{cookie}});
+  const {sessionId} = await (await fetch(base+"me",{headers:{cookie:user}})).json();
+  const a = await connectClient(t,app.url), b = await connectClient(t,app.url);
+  await dispatch(app,a,"join_queue",{sessionId});
+  await dispatch(app,b,"join_queue");
+  await dispatch(app,a,"send_message",{text:"private-body"});
+  await dispatch(app,b,"game_action",{action:"invite",revision:0,kind:"tic"});
+  await dispatch(app,a,"game_action",{action:"accept",revision:1});
+  await dispatch(app,b,"game_action",{action:"resign",revision:2});
+  await dispatch(app,b,"leave_room");
+  const profile = await (await get("view=profile&user=player")).json();
+  assert.equal(profile.usage.rooms,1);
+  assert.equal(profile.usage.messages,1);
+  assert.equal(profile.album[0].encounters,5);
+  assert.ok(profile.titles.find(t=>t.id==="rapid").earned);
+  assert.equal(profile.totals.find(g=>g.kind==="tic").wins,1);
+  assert.doesNotMatch(JSON.stringify(profile), /private-body|session_hash|client_id_hash/);
+  const overview = await (await get("days=365")).json();
+  assert.equal(overview.series.length,365);
+  assert.equal(overview.totals.find(g=>g.kind==="tic").losses,1);
+  assert.equal(overview.series.at(-1).completed,1);
+  assert.equal((await (await get("from=2024-01-01&to=2024-12-31")).json()).series.length,366);
+  assert.equal((await get("from=2024-01-01&to=2025-01-01")).status,400);
+  const archive = await (await get("view=archive&room=1")).json();
+  assert.equal(archive.records[0].messages,1);
+  assert.doesNotMatch(JSON.stringify(archive), /private-body|player|client_id_hash/);
+  for (const params of ["view=profile&user=player","view=archive"]) assert.equal((await get(params,user)).status,403);
+});

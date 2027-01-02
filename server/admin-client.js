@@ -48,11 +48,11 @@ function drawBars(id, values, labels, index, select) {
   });
   highlight(index);
 }
-const gameNames = {tic:"틱택토", gomoku:"오목", balance:"텔레파시", wheel:"메뉴 룰렛", baseball:"숫자야구", word:"단어 맞추기",
+const gameNames = {tic:"틱택토", gomoku:"오목", wheel:"메뉴 룰렛", baseball:"숫자야구", word:"단어 맞추기",
   profile:"상대 맞추기", darts:"다트", yacht:"요트 다이스"};
 function drawPlays(plays) {
   const totals = Object.fromEntries(Object.keys(gameNames).map(game => [game, {duel:0, solo:0}]));
-  for (const {mode, game, plays:n} of plays) totals[game][mode] += n;
+  for (const {mode, game, plays:n} of plays) if (totals[game]) totals[game][mode] += n;
   const rows = Object.entries(totals).map(([game, {duel, solo}]) => ({game, duel, solo, all:duel + solo})).sort((a,b) => b.all - a.all);
   const soloGames = ["tic","gomoku","baseball","word","darts","yacht"];
   el("playRows").replaceChildren(...rows.map(({game, duel, solo, all}) =>
@@ -61,10 +61,12 @@ function drawPlays(plays) {
   put("playTotal", "대전 " + sum("duel") + "판 · 솔로 " + sum("solo") + "판");
 }
 function drawReport({series, hours, reportAt, plays}) {
+  plays = plays.filter(item => Object.hasOwn(gameNames, item.game));
   for (const item of series) for (const mode of ["duel","solo"]) {
     item[mode] = plays.reduce((sum, play) => sum + (play.day === item.date && play.mode === mode ? play.plays : 0), 0);
   }
   drawPlays(plays);
+  el("totals").replaceChildren(gameTable(latest.totals));
   const today = series.at(-1);
   put("todayRooms", number(today.rooms));
   put("todayMessages", number(today.messages));
@@ -80,14 +82,20 @@ function drawReport({series, hours, reportAt, plays}) {
       "개  ·  참여 " + number(item.participants) + "명  ·  가입 " + number(item.signups) +
       "명  ·  대전 게임 " + number(item.duel) + "판  ·  솔로 게임 " + number(item.solo) + "판");
   });
-  const ticks = Array.from({length:7}, (_, i) => labels[Math.round(i * (labels.length - 1) / 6)]);
+  const ticks = Array.from({length:tickCount}, (_, i) => labels[Math.round(i * (labels.length - 1) / Math.max(1, tickCount - 1))]);
+  const scroll = el("dailyScroll");
+  const width = labels.length * 10 + "px";
+  if (scroll.style.getPropertyValue("--chart-width") !== width) {
+    scroll.style.setProperty("--chart-width", width);
+    scroll.scrollLeft = scroll.scrollWidth;
+  }
   el("dates").replaceChildren(...ticks.map(label => {
     const span = document.createElement("span");
     span.textContent = label;
     return span;
   }));
   const peak = hours.indexOf(Math.max(...hours));
-  put("peak", hours[peak] ? "최근 " + series.length + "일 최다 매칭 · " + peak + "시 (" + number(hours[peak]) + "개)" : "해당 기간 매칭 없음");
+  put("peak", hours[peak] ? "선택한 " + series.length + "일 최다 매칭 · " + peak + "시 (" + number(hours[peak]) + "개)" : "해당 기간 매칭 없음");
   drawBars("hours", hours, hours.map((_, i) => i + "시"), selectedHour ?? peak, i => {
     put("hourDetail", i + "시 ~ " + i + "시 59분  ·  채팅방 " + number(hours[i]) + "개");
   });
@@ -96,9 +104,10 @@ function drawReport({series, hours, reportAt, plays}) {
     button.onclick = () => { selectedHour = i; choose(); };
   });
   const total = series.reduce((sum, item) => sum + item.rooms, 0);
-  put("period", "최근 " + series.length + "일 · 채팅방 " + number(total) + "개 · " + kst(reportAt) + " 집계");
+  put("period", series[0].date + " ~ " + today.date + " · 채팅방 " + number(total) +
+    "개 · 종료 " + number(series.reduce((sum, item) => sum + item.completed, 0)) + "개");
   el("history").replaceChildren(...series.slice().reverse().map(item => row(item.date, number(item.rooms),
-    number(item.participants), number(item.messages), item.completed ? duration(item.duration / item.completed) : "—",
+    number(item.participants), number(item.messages), number(item.completed), item.completed ? duration(item.duration / item.completed) : "—",
     number(item.signups), number(item.duel), number(item.solo))));
   el("export").disabled = false;
 }
@@ -113,6 +122,111 @@ el("export").onclick = () => {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 };
+const pages = {}, range = {};
+let roomFilter = "", detailRequest;
+const stamp = time => kst(time) + ":" + String(new Date(time).getSeconds()).padStart(2,"0");
+
+el("range").onsubmit = event => {
+  event.preventDefault();
+  const from = el("from").value, to = el("to").value;
+  const span = Date.parse(to) - Date.parse(from);
+  if (!(span >= 0 && span < 366 * 86400000)) return message("시작일부터 최대 366일까지 선택하세요.");
+  Object.assign(range, {from, to});
+  selectedDay = selectedHour = null;
+  el("export").disabled = true;
+  load();
+};
+function searchRooms(value) {
+  roomFilter = value;
+  pages.archive = 1;
+  load();
+}
+el("roomSearch").onsubmit = event => { event.preventDefault(); searchRooms(el("roomNumber").value); };
+el("roomSearch").onreset = () => searchRooms("");
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+function buttonFor(label, click) {
+  const button = node("button", label);
+  button.onclick = click;
+  return button;
+}
+function paginate(nav, {page, pages, count}, select) {
+  const prev = buttonFor("이전", () => select(page - 1));
+  const next = buttonFor("다음", () => select(page + 1));
+  prev.disabled = page <= 1;
+  next.disabled = page >= pages;
+  nav.replaceChildren(prev, node("small", number(count) + "건 · " + page + " / " + pages), next);
+}
+function table(headers, rows) {
+  const box = node("div", undefined, "tablebox");
+  const table = node("table");
+  const tr = table.createTHead().insertRow();
+  tr.append(...headers.map(label => node("th", label)));
+  table.createTBody().append(...rows);
+  box.append(table);
+  return box;
+}
+function gameTable(totals) {
+  return table(["게임","시작","승","패","무승부","중단"], totals.map(stats =>
+    row(gameNames[stats.kind], ...["plays","wins","losses","draws","interrupted"].map(key =>
+      stats.kind === "wheel" && !["plays","interrupted"].includes(key) ? "—" : number(stats[key])))));
+}
+function drawProfile({usage, totals, goals, album, titles}) {
+  const count = album.filter(item => item.encounters).length;
+  const earned = titles.filter(item => item.earned).length;
+  el("contents").replaceChildren(
+    node("h3", "로그인 중 누적 이용량 · 종료된 방 기준"),
+    node("p", usage ? "참여 " + number(usage.rooms) + "회 · 보낸 메시지 " + number(usage.messages) +
+      "개 · 종료된 방 이용 시간 " + duration(usage.duration) : "집계 시작 이후 참여 기록이 없습니다.", "detail"),
+    gameTable(totals),
+    node("p", "이용량과 전적은 집계 시작 이후 기록입니다. 아래 업적은 동기화된 기존 기록도 포함합니다."),
+    node("h3", "기본 업적"),
+    table(["항목","누적","달성 단계","단계별 목표"], goals.map(g => row(g.title, number(g.value),
+      g.levels.filter(n => n <= g.value).length + " / " + g.levels.length, g.levels.join(" · ")))),
+    node("h3", "고양이 도감 · " + count + " / " + album.length),
+    table(["고양이","만남","첫 만남","확인 상태"], album.map(cat => row(cat.name, number(cat.encounters),
+      kst(cat.first_met), !cat.encounters ? "미발견" : cat.unread ? "미확인" : "확인"))),
+    node("h3", "칭호와 도전 과제 · " + earned + " / " + titles.length),
+    table(["칭호","상태","획득 조건"], titles.map(t => row(t.name, t.earned ? "획득" :
+      t.target ? t.value + " / " + t.target : "미획득", t.detail))),
+  );
+}
+function closeDetails() {
+  detailRequest?.abort();
+  el("inspect").close();
+  el("contents").replaceChildren();
+  put("inspectTitle", "");
+}
+el("dismiss").onclick = closeDetails;
+el("inspect").oncancel = closeDetails;
+async function inspect(user) {
+  detailRequest?.abort();
+  const task = detailRequest = new AbortController();
+  const params = new URLSearchParams({view:"profile", user});
+  put("inspectTitle", user + " · 회원 상세");
+  put("contents", "불러오는 중…");
+  const dialog = el("inspect");
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  try {
+    const response = await fetch("/api/auth/admin/dashboard?" + params, {
+      signal:task.signal, cache:"no-store", headers:{"X-Flow-Admin":"1"},
+    });
+    if (response.status === 401 || response.status === 403) return exit();
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (task.signal.aborted) return;
+    drawProfile(data);
+  } catch {
+    if (!task.signal.aborted) put("contents", "상세 정보를 불러오지 못했습니다. 다시 시도하세요.");
+  }
+}
+
 function drawMembers(data) {
   page = data.page;
   put("count", number(data.count) + "명");
@@ -127,13 +241,16 @@ function drawMembers(data) {
     role.textContent = member.admin ? "관리자" : "회원";
     if (member.admin) role.className = "admin";
     tr.cells[1].append(role);
+    const detail = buttonFor("상세", () => inspect(member.username));
+    detail.dataset.user = member.username;
+    tr.cells[5].replaceChildren(detail);
     if (!member.admin && member.sessions) {
       const button = document.createElement("button");
-      button.dataset.user = member.username;
+      button.dataset.user = "revoke-" + member.username;
       button.className = "danger";
       button.textContent = "세션 종료";
       button.onclick = () => openDialog(member.username);
-      tr.cells[5].replaceChildren(button);
+      tr.cells[5].append(button);
     }
     return tr;
   }));
@@ -152,6 +269,13 @@ function draw(data) {
   put("warning", warning);
   el("warning").hidden = !warning;
   if (view === "members") return drawMembers(data);
+  if (data.paging) paginate(el(view + "Nav"), data.paging, n => { pages[view] = n; load(); });
+  if (view === "archive") {
+    el("records").replaceChildren(...data.records.map(item =>
+      row(item.id, stamp(item.started_at), item.ended_at ? stamp(item.ended_at) : "종료 기록 없음",
+        item.names, number(item.messages))));
+    return;
+  }
   if (view === "health") {
     const mib = bytes => (bytes / 1048576).toFixed(1) + " MiB";
     put("healthMode", data.draining ? "배포 준비 중" : "서버 응답 정상");
@@ -189,7 +313,7 @@ function draw(data) {
     return;
   }
   const games = Object.values(data.games).reduce((sum,n) => sum + n, 0);
-  for (const id of ["tic","gomoku","balance","baseball","word","profile","darts","yacht"]) put(id, (data.games[id] ?? 0) + "개");
+  for (const id of ["tic","gomoku","wheel","baseball","word","profile","darts","yacht"]) put(id, (data.games[id] ?? 0) + "개");
   put("talking", data.rooms - games + "개");
   put("mode", data.draining ? "매칭 보류" : "매칭 가능");
   put("uptime", duration(data.uptime * 1000));
@@ -197,6 +321,8 @@ function draw(data) {
   drawReport(data);
 }
 function clearPrivate() {
+  closeDetails();
+  for (const id of ["totals","records","archiveNav","securityNav","errorsNav"]) el(id).replaceChildren();
   for (const id of ["healthMode","healthStats","healthProxy","healthPending","failures"]) put(id, "");
   el("noFailures").hidden = true;
   el("errorRows").replaceChildren();
@@ -204,7 +330,7 @@ function clearPrivate() {
   el("noErrors").hidden = true;
   latest = null;
   for (const id of ["users","events","history","daily","hours","actor","dayDetail","hourDetail","peak","period","playRows","playTotal","runtime","count","page","warning","waitTime","roomTime","sessions","mode","dates"]) put(id,"");
-  for (const id of ["online","waiting","rooms","total","todayRooms","todayMessages","todayPeople","todaySignups","uptime","talking","tic","gomoku","balance","baseball","word","profile","darts","yacht"]) put(id,"–");
+  for (const id of ["online","waiting","rooms","total","todayRooms","todayMessages","todayPeople","todaySignups","uptime","talking","tic","gomoku","wheel","baseball","word","profile","darts","yacht"]) put(id,"–");
   for (const id of ["export","prev","next"]) el(id).disabled = true;
   for (const id of ["warning","empty","noEvents","notice"]) el(id).hidden = true;
 }
@@ -227,7 +353,15 @@ async function load() {
   if (view === "members") {
     params.set("page", page);
     for (const id of ["filter","sort","query"]) params.set(id === "query" ? "q" : id, el(id).value.trim());
-  } else if (view === "overview") params.set("days", el("days").value);
+  } else if (view === "overview") {
+    if (el("days").value === "custom") {
+      params.set("from", range.from);
+      params.set("to", range.to);
+    } else params.set("days", el("days").value);
+  } else {
+    params.set("page", pages[view] ?? 1);
+    if (view === "archive" && roomFilter) params.set("room", roomFilter);
+  }
   try {
     const response = await fetch("/api/auth/admin/dashboard?" + params, {
       signal: task.signal,
@@ -249,6 +383,7 @@ async function load() {
   schedule();
 }
 for (const tab of tabs) tab.onclick = () => {
+  closeDetails();
   view = tab.dataset.view;
   for (const button of tabs) {
     const active = button.dataset.view === view;
@@ -263,6 +398,13 @@ el("refresh").onclick = load;
 el("interval").onchange = load;
 el("metric").onchange = () => { if (latest?.series) drawReport(latest); };
 el("days").onchange = () => {
+  el("range").hidden = el("days").value !== "custom";
+  if (!el("range").hidden) {
+    const today = kst(latest?.now ?? Date.now()).slice(0,10);
+    el("to").max = el("from").max = today;
+    el("from").value = range.from = latest?.series?.[0].date ?? today;
+    el("to").value = range.to = latest?.series?.at(-1).date ?? today;
+  }
   selectedDay = selectedHour = null;
   el("export").disabled = true;
   load();

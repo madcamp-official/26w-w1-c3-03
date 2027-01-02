@@ -88,6 +88,7 @@ export function registerChatHandlers(socket, context) {
     if (!partnerSocket?.connected || partnerUser?.status !== USER_STATUS.CHATTING
         || partnerUser.roomId !== room.id) return;
 
+    room.usage.message(socket.id);
     const sentAt = Date.now();
     socket.emit("new_message", { sender: "me", text, sentAt });
     partnerSocket.emit("new_message", { sender: "partner", text, sentAt });

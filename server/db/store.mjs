@@ -81,6 +81,22 @@ export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = conso
       });
     },
 
+    saveUsage(counters) {
+      return attempt("usage", () => {
+        const add = database.prepare(`INSERT INTO usage_counts VALUES (?,?,?)
+          ON CONFLICT(owner,metric) DO UPDATE SET amount=amount+excluded.amount`);
+        database.exec("BEGIN IMMEDIATE");
+        try {
+          for (const [owner, values] of counters) {
+            for (const [metric,n] of Object.entries(values)) add.run(owner,metric,n);
+          }
+          database.exec("COMMIT");
+        } catch (error) {
+          database.exec("ROLLBACK");
+          throw error;
+        }
+      });
+    },
     countMessage(room) {
       if (!room.databaseRecord) return null;
       return attempt("count_message", () => statements.countMessage.run(room.databaseRecord.roomId));

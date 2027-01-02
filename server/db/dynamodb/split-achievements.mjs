@@ -57,16 +57,19 @@ export function createSplitAchievements(client, { countsTable, secretsTable, acc
           ConditionExpression: "attribute_not_exists(username)" } })),
       ];
       if (items.length > 2) await client.send(new TransactWriteCommand({ TransactItems: items }));
-      const [counts, allSecrets] = await Promise.all([query(countsTable, owner), query(secretsTable, owner)]);
-      const total = { clicks: 0, wins: 0, spins: 0 };
-      for (const row of counts) for (const field of Object.keys(total)) {
-        total[field] += row[field];
-        if (!Number.isSafeInteger(total[field])) throw new Error("Achievement count exceeded");
-      }
-      if (allSecrets.length) total.secrets = allSecrets.map(item => item.secret).sort();
-      return total;
+      return readAchievements(owner);
     });
   }
 
-  return { sync: syncAchievements, syncAchievements };
+  async function readAchievements(owner) {
+    const [counts, allSecrets] = await Promise.all([query(countsTable, owner), query(secretsTable, owner)]);
+    const total = { clicks: 0, wins: 0, spins: 0 };
+    for (const row of counts) for (const field of Object.keys(total)) {
+      total[field] += row[field];
+      if (!Number.isSafeInteger(total[field])) throw new Error("Achievement count exceeded");
+    }
+    if (allSecrets.length) total.secrets = allSecrets.map(item => item.secret).sort();
+    return total;
+  }
+  return { sync: syncAchievements, syncAchievements, readAchievements };
 }

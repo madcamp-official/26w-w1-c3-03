@@ -61,14 +61,14 @@ export function createSplitAdminLogs(client, { get, scan }, {
     ExpressionAttributeValues: { ":since": since },
   });
 
-  async function adminErrors(now) {
+  async function adminErrors(now, all = false) {
     const saved = (await logs(clientErrorsTable, now - 7 * dayMs)).sort(newest);
     const counts = new Map();
     for (const event of saved) {
       if (event.created_at >= now - dayMs) counts.set(event.kind, (counts.get(event.kind) ?? 0) + 1);
     }
     const details = new Map((await scan(albumErrorDetailsTable)).map(item => [item.error_id, item]));
-    const errors = saved.slice(0, 100).map(event => {
+    const errors = (all ? saved : saved.slice(0, 100)).map(event => {
       const detail = details.get(event.id);
       // The two scans may overlap a slot replacement. Never join two different events.
       return { ...fields(event, clientFields), ...fields(detail && detail.eventId === event.eventId ? detail : {}, detailFields) };
@@ -81,7 +81,7 @@ export function createSplitAdminLogs(client, { get, scan }, {
     appendLog, adminErrors,
     clientError: event => appendLog("CLIENT", event),
     recordServer: event => appendLog("SERVER", event),
-    adminEvents: async () => (await scan(adminEventsTable, { FilterExpression: "attribute_exists(created_at)" }, byTime))
+    adminEvents: async (all = false) => (await scan(adminEventsTable, { FilterExpression: "attribute_exists(created_at)" }, all ? undefined : byTime)).sort(byTime)
       .map(item => fields(item, ["created_at", "actor", "action", "target"])),
     serverErrors: async () => (await logs(serverEventsTable)).sort(newest).slice(0, 100)
       .map(item => fields(item, serverFields)),

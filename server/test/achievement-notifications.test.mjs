@@ -1,3 +1,4 @@
+import * as rules from "../achievementRules.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -25,7 +26,7 @@ function client(load) {
   }
   const ctx = {
     crypto, performance, titles, useState, useEffect, useRef: current => useState({ current })[0],
-    useCallback: f => f, createContext() {}, clearTimeout,
+    useCallback: f => f, ...rules, createContext() {}, clearTimeout,
     window: {
       addEventListener() {},
       setTimeout(fn, ms) {

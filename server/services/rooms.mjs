@@ -1,3 +1,4 @@
+import { usageFor } from "../usage.mjs";
 import { randomInt, randomUUID } from "node:crypto";
 import { USER_STATUS } from "../state.mjs";
 import { createGameSession } from "../gameSession.mjs";
@@ -28,6 +29,7 @@ export function createRoom(firstSocket, secondSocket, context, againId) {
   }
   const room = {
     id: randomUUID(),
+    usage: usageFor(sockets),
     startedAt: Date.now(),
     conversation: createConversation(),
     get expiresAt() { return this.clock.expiresAt; },
@@ -40,6 +42,7 @@ export function createRoom(firstSocket, secondSocket, context, againId) {
   const games = sharedGames(firstSocket.data.games, secondSocket.data.games);
   room.clock = createChatClock(room.startedAt, () => finishRoom(room, context));
   room.game = createGameSession(room.clock, (view, remainingMs) => {
+    room.usage.game(view(0));
     room.participants.forEach(({ socketId }, index) => {
       context.io.to(socketId).emit("game_state", view(index), remainingMs);
     });
@@ -97,6 +100,10 @@ function finishRoom(room, context, leavingId) {
   if (store.driver === "dynamodb") {
     room.persistence = store.track(room.persistence.then(() => store.endRoom(room, endedAt, expired ? "EXPIRED" : "CLOSED")));
   } else store.endRoom(room, endedAt);
+  if (store.saveUsage) {
+    const saved = store.saveUsage(room.usage.finish(endedAt - room.startedAt));
+    if (store.driver === "dynamodb") store.track(saved);
+  }
   state.rooms.delete(room.id);
   for (const member of room.participants) {
     const memberUser = state.users.get(member.socketId);

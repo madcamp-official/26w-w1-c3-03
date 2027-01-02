@@ -151,6 +151,7 @@ function toSingleItems(live, { existing, legacyMessages }) {
 
   const dates = new Map();
   for (const item of all("rooms")) {
+    if (item.id === "SYSTEM#GAME_TOTALS") continue;
     if (item.id.startsWith(metricPrefix)) {
       const [date, bucket] = item.id.slice(metricPrefix.length).split("#");
       count(date, bucket, { messages: item.message_count });

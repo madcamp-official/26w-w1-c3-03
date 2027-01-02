@@ -1,0 +1,11 @@
+import titles from "./titles.json";
+type Title = keyof typeof titles;
+type Secret = "perfect" | "rebound" | "buffet" | "explore" | "rapid" | "night" | "draw" | "lucky" | "streak";
+type Goal = "clicks" | "chats" | "wins" | "spins";
+type Counts = Record<Goal, number> & { secrets?: Secret[] };
+type Option = { id: Title; detail: string; earned: boolean };
+type Challenge = Option & { value: number; target: number };
+export const goals: Record<Goal, { title: string; unit: string; levels: number[]; detail: string }>;
+export const secrets: Record<Secret, string[]>;
+export function challengeList(counts: Counts, encounters: number[]): Challenge[];
+export function titleList(counts: Counts, complete: boolean, challenges?: Challenge[]): Option[];

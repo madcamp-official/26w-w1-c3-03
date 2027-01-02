@@ -49,6 +49,11 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
   try {
     if(sql.prepare("PRAGMA integrity_check").get().integrity_check!=="ok"||sql.prepare("PRAGMA foreign_key_check").all().length)throw new Error("SQLite integrity check failed");
     const names=sql.prepare("SELECT name FROM sqlite_master WHERE type='table'").all().map(x=>x.name).filter(x=>!x.startsWith("sqlite_"));
+    // Legacy single-table imports cannot represent the newer anonymous usage totals.
+    if(names.includes("usage_counts")) {
+      if(sql.prepare("SELECT 1 FROM usage_counts LIMIT 1").get()) throw new Error("Export usage totals before legacy migration");
+      names.splice(names.indexOf("usage_counts"),1);
+    }
     if(names.some(x=>!sourceTables.includes(x))||sourceTables.filter(x=>!optionalTables.includes(x)).some(x=>!names.includes(x)))throw new Error("Source schema differs from supported schema");
     for(const table of names){
       const actual=sql.prepare('PRAGMA table_info("'+table+'")').all().map(x=>x.name).sort();

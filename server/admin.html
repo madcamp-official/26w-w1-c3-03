@@ -110,6 +110,19 @@ input,select,button,a{font-size:13px;padding:9px 10px}
 td,th{padding:10px}
 #members td:first-child{position:sticky;left:0;background:white;white-space:normal;overflow-wrap:anywhere;min-width:110px;max-width:135px}
 }
+#inspect{width:min(800px,95vw);max-height:90dvh;padding:0}
+#inspect>.flex{position:sticky;top:0;background:white;padding:16px 20px;border-bottom:1px solid var(--line)}
+#contents{padding:18px;display:grid;gap:14px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#contents h3{margin:6px 0 0}
+#contents .bubble{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink);font-size:15px}
+#contents nav{margin:0}
+#daily{min-width:var(--chart-width,0)}
+#dailyScroll{overflow-x:auto}
+#dates{min-width:var(--chart-width,0)}
+#range{margin:12px 0}
+#archive input{width:140px}
+.tabs{flex-wrap:wrap;row-gap:0}
+td button+button{margin-left:6px}
 </style>
 </head>
 <body>
@@ -135,6 +148,7 @@ td,th{padding:10px}
   <div class="tabs" aria-label="관리 메뉴">
     <button data-view="overview" aria-pressed="true">이용 통계</button>
     <button data-view="members" aria-pressed="false">회원 관리</button>
+    <button data-view="archive" aria-pressed="false">채팅 기록</button>
     <button data-view="security" aria-pressed="false">계정 보안</button>
     <button data-view="health" aria-pressed="false">서버 상태</button>
     <button data-view="errors" aria-pressed="false">브라우저 오류</button>
@@ -144,16 +158,21 @@ td,th{padding:10px}
       <section>
         <div class="flex"><h2>일별 이용 추이</h2><div class="tools">
           <select id="metric" aria-label="조회 지표"><option value="rooms">채팅방</option><option value="messages">메시지</option><option value="participants">참여자</option><option value="signups">신규 가입</option><option value="duel">대전 게임</option><option value="solo">솔로 게임</option></select>
-          <select id="days" aria-label="조회 기간"><option value="7">최근 7일</option><option value="14">최근 14일</option><option value="30">최근 30일</option></select>
+          <select id="days" aria-label="조회 기간"><option value="7">최근 7일</option><option value="14">최근 14일</option><option value="30">최근 30일</option><option value="90">최근 90일</option><option value="365">최근 1년</option><option value="custom">기간 지정</option></select>
         </div></div>
+        <form class="tools" id="range" hidden>
+          <label>시작일<input id="from" type="date" required></label>
+          <label>종료일<input id="to" type="date" required></label>
+          <button class="dark">조회</button><small>최대 366일</small>
+        </form>
         <div class="summary">
-          <div><small>오늘 채팅방</small><b id="todayRooms">–</b></div>
-          <div><small>오늘 메시지</small><b id="todayMessages">–</b></div>
-          <div><small>오늘 참여자</small><b id="todayPeople">–</b></div>
-          <div><small>오늘 신규 가입</small><b id="todaySignups">–</b></div>
+          <div><small>마지막 날 채팅방</small><b id="todayRooms">–</b></div>
+          <div><small>마지막 날 메시지</small><b id="todayMessages">–</b></div>
+          <div><small>마지막 날 참여자</small><b id="todayPeople">–</b></div>
+          <div><small>마지막 날 신규 가입</small><b id="todaySignups">–</b></div>
         </div>
-        <div class="chart" id="daily" aria-label="날짜별 막대 선택"></div>
-        <div class="axis" id="dates"></div>
+        <div id="dailyScroll"><div class="chart" id="daily" aria-label="날짜별 막대 선택"></div>
+        <div class="axis" id="dates"></div></div>
         <p class="detail" id="dayDetail" aria-live="polite"></p>
       </section>
       <section><div class="flex"><h2>실시간 운영 상태</h2><small id="mode"></small></div>
@@ -161,7 +180,7 @@ td,th{padding:10px}
           <div class="flex"><dt>대화 중</dt><dd id="talking">–</dd></div>
           <div class="flex"><dt>틱택토</dt><dd id="tic">–</dd></div>
           <div class="flex"><dt>오목</dt><dd id="gomoku">–</dd></div>
-          <div class="flex"><dt>텔레파시</dt><dd id="balance">–</dd></div>
+          <div class="flex"><dt>메뉴 룰렛</dt><dd id="wheel">–</dd></div>
           <div class="flex"><dt>숫자야구</dt><dd id="baseball">–</dd></div>
           <div class="flex"><dt>단어 맞추기</dt><dd id="word">–</dd></div>
           <div class="flex"><dt>상대 맞추기</dt><dd id="profile">–</dd></div>
@@ -172,6 +191,11 @@ td,th{padding:10px}
         <p class="detail" id="runtime"></p>
       </section>
     </div>
+    <section>
+      <div class="flex"><h2>게임별 누적 전적</h2><small>전체 기간 · 비회원 포함</small></div>
+      <div id="totals"></div>
+      <p>집계 도입 후 종료된 방의 대전 게임을 셉니다. 승패가 결정된 한 판은 1승과 1패로 집계합니다. 룰렛에는 승패가 없습니다.</p>
+    </section>
     <section>
       <div class="flex"><h2>시간대별 매칭</h2><p id="peak"></p></div>
       <div class="chart" id="hours" aria-label="시간대 선택"></div>
@@ -185,7 +209,7 @@ td,th{padding:10px}
     </section>
     <section>
       <div class="flex"><h2>일별 상세 <small id="period"></small></h2><button id="export" disabled>↓ 통계 CSV 저장</button></div>
-      <div class="tablebox"><table><thead><tr><th>날짜</th><th>채팅방</th><th>참여자</th><th>메시지</th><th>평균 대화 시간</th><th>신규 가입</th><th>대전 게임</th><th>솔로 게임</th></tr></thead><tbody id="history"></tbody></table></div>
+      <div class="tablebox"><table><thead><tr><th>날짜</th><th>채팅방</th><th>참여자</th><th>메시지</th><th>종료된 방</th><th>평균 대화 시간</th><th>신규 가입</th><th>대전 게임</th><th>솔로 게임</th></tr></thead><tbody id="history"></tbody></table></div>
       <p style="margin-top:14px">한국 시간 기준 · 참여자는 매칭된 브라우저를 하루에 한 번 셉니다. 평균 시간은 해당 날짜에 시작해 종료된 방의 게임 시간을 포함합니다. 신규 가입은 기록 기능 적용 이후부터 집계합니다.</p>
     </section>
   </div>
@@ -196,7 +220,7 @@ td,th{padding:10px}
         <select id="sort" aria-label="정렬 기준"><option value="name">아이디순</option><option value="recent">최근 로그인순</option><option value="joined">최근 가입순</option><option value="sessions">세션 많은 순</option></select>
       </div>
     </div>
-    <div class="tablebox"><table><thead><tr><th>아이디</th><th>권한</th><th>가입일</th><th>최근 로그인</th><th>유효 세션</th><th>관리</th></tr></thead><tbody id="users"></tbody></table></div>
+    <div class="tablebox"><table><thead><tr><th>아이디</th><th>권한</th><th>가입일</th><th>최근 로그인</th><th>유효 세션</th><th>상세 · 관리</th></tr></thead><tbody id="users"></tbody></table></div>
     <p id="empty" hidden>조건에 맞는 회원이 없습니다.</p>
     <nav><button id="prev" disabled>이전</button><span id="page"></span><button id="next" disabled>다음</button></nav>
     <p>가입일과 최근 로그인 시각은 기록이 없으면 — 로 표시합니다. 유효 세션은 만료되지 않은 로그인 수로, 현재 접속자 수와 다를 수 있습니다.</p>
@@ -213,13 +237,23 @@ td,th{padding:10px}
     </table></div>
     <p id="noFailures" hidden>기록된 서버 및 DB 오류가 없습니다.</p>
   </section>
+  <section id="archive" hidden>
+    <div class="flex"><h2>채팅 기록</h2>
+      <form class="tools" id="roomSearch"><input id="roomNumber" aria-label="방 번호" type="search" maxlength="80" placeholder="방 번호">
+      <button>조회</button><button type="reset">전체</button></form>
+    </div>
+    <p class="detail">참여자는 채팅 당시의 고양이 별명으로 표시됩니다.</p>
+    <div class="tablebox"><table><thead><tr><th>방 번호</th><th>시작</th><th>종료</th><th>참여자</th><th>메시지</th></tr></thead><tbody id="records"></tbody></table></div>
+    <nav id="archiveNav"></nav>
+  </section>
   <section id="errors" hidden>
-    <div class="flex"><h2>브라우저 오류</h2><small>최근 7일 중 최신 100건 · 한국 시간</small></div>
+    <div class="flex"><h2>브라우저 오류</h2><small>최근 7일 · 최대 5,000건 · 한국 시간</small></div>
     <p class="detail" id="errorCounts"></p>
     <div class="tablebox"><table>
       <thead><tr><th>수신 시각</th><th>오류 유형</th><th>작업 · 응답 · 재시도</th><th>브라우저</th><th>번들 버전</th><th>줄 · 열</th><th>발생 시점</th></tr></thead>
       <tbody id="errorRows"></tbody>
     </table></div>
+    <nav id="errorsNav"></nav>
     <p id="noErrors" hidden>최근 7일 동안 수신한 오류가 없습니다.</p>
     <p style="margin-top:14px">브라우저에서 전송한 진단 정보입니다. 네트워크가 끊겨 전송되지 않은 오류는 포함되지 않습니다. 도감 오류는 작업과 응답별로, 나머지는 유형별로 화면당 한 번 기록합니다.</p>
   </section>
@@ -227,13 +261,18 @@ td,th{padding:10px}
     <section><div class="flex"><h2>내 관리자 계정</h2><button class="dark" id="change">비밀번호 변경</button></div>
       <p>비밀번호를 변경하면 모든 기기에서 내 계정이 로그아웃됩니다. 관리자 권한 부여와 회수는 서버에서만 가능합니다.</p>
     </section>
-    <section><div class="flex"><h2>관리 작업 기록</h2><small>최근 50건 · 한국 시간</small></div>
+    <section><div class="flex"><h2>관리 작업 기록</h2><small>전체 기록 · 한국 시간</small></div>
       <div class="tablebox"><table><thead><tr><th>일시</th><th>실행자</th><th>작업</th><th>대상</th></tr></thead><tbody id="events"></tbody></table></div>
+      <nav id="securityNav"></nav>
       <p id="noEvents" hidden>기록된 관리 작업이 없습니다.</p>
     </section>
   </div>
   <footer><p>관리자 페이지는 접속자 집계에서 제외합니다. 채팅 내용과 참여자 식별 정보는 이 화면에 표시하지 않습니다.</p></footer>
 </main>
+<dialog id="inspect" aria-labelledby="inspectTitle">
+  <div class="flex"><h2 id="inspectTitle"></h2><button id="dismiss">닫기</button></div>
+  <div id="contents"></div>
+</dialog>
 <dialog id="modal" aria-labelledby="title">
   <form id="confirm">
     <h2 id="title"></h2><p id="description"></p>

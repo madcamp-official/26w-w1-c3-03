@@ -1,3 +1,4 @@
+import * as rules from "../achievementRules.mjs";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -101,7 +102,7 @@ test("업적 전송이 멈춰도 로그인 갱신이 완료되고 계정 응답 
   const reports = [];
   const window = {...clock(), flowBoot:{report:kind => reports.push(kind)}};
   const ctx = {
-    crypto, createContext(){}, useState:v => [typeof v === "function" ? v() : v, () => {}],
+    crypto, ...rules, createContext(){}, useState:v => [typeof v === "function" ? v() : v, () => {}],
     useRef:current => ({current}), useCallback:f => f, useEffect(){}, catalog:{cats:[]},
     useCloset: () => ({}),
     window, clearTimeout:window.clearTimeout, AbortController,
