@@ -3,6 +3,7 @@
 .die rect { fill: white; stroke: var(--ink); stroke-width: 2.5; }
 
 .yacht-game > .yacht-hint { margin: 0; font: 16px var(--ui); word-break: keep-all; }
+.yacht-game:not(.over) > :is(.yacht-hint, .move-controls) { order: -1; }
 .yacht-game .move-controls { font-size: 15px; word-break: keep-all; }
 .yacht-game .move-controls button { height: 36px; }
 
@@ -15,7 +16,6 @@
   flex: 0 1 350px; min-height: 130px;
 }
 .yacht-layout { height: 100%; display: grid; }
-.yacht-layout > .game-actions small { color: inherit; white-space: nowrap; }
 
 /* 점수판. 줄 높이는 남은 높이를 나눠 갖는다. */
 .yacht-card {
@@ -186,7 +186,6 @@
 
 @container yacht (width < 320px) {
   .yacht-game .yacht-layout > .game-actions button { font-size: 15px; line-height: 1; }
-  .yacht-game .yacht-layout > .game-actions small { display: block; }
   .yacht-card { --seat: 35px; font-size: 13px; }
   .yacht-row > span { gap: 4px; padding-left: 4px; }
   .yacht-row :is(.die, .yacht-mark) { width: 14px; height: 14px; }
@@ -226,7 +225,21 @@
 }
 @container (height < 650px) {
   .game-panel.yacht-game { padding-block: 4px; gap: 4px; }
-  .gaming .yacht-game .move-controls span { min-width: 0; flex: 1; font-size: 14px; }
+  .gaming .yacht-game .move-controls span:not(.yacht-pill) { min-width: 0; flex: 1; text-align: left; font-size: 14px; }
+}
+/* 좁은 휴대폰에서도 안내가 두 줄을 넘지 않게 한다. */
+@container (width < 400px) {
+  .gaming .yacht-game .move-controls {
+    gap: 6px;
+    & .yacht-pill { padding: 4px 7px; font-size: 13px; }
+    & button { min-width: 48px; }
+  }
+}
+@container (width < 350px) {
+  .gaming .yacht-game .move-controls {
+    flex-wrap: wrap;
+    & span:not(.yacht-pill) { order: 1; flex: 1 0 100%; }
+  }
 }
 
 @media (width < 960px), (pointer: coarse) and (not (any-pointer: fine)) {
@@ -242,9 +255,7 @@
   gap: 8px;
   & > .game-actions { grid-area: 2 / 1; flex-direction: row; gap: 6px; }
   & > .game-actions button { flex: 1; padding: 0 4px; font-family: var(--ui); height: 44px; font-size: clamp(14px, 4.4cqw, 18px); }
-  & > .game-actions small { display: block; font-size: 12px; }
-  & .yacht-toggle { display: block; }
-  & .yacht-toggle svg { width: 1em; height: 1em; margin-left: 3px; vertical-align: -.12em; }
+  & > .yacht-toggle svg { width: 1em; height: 1em; margin-left: 3px; vertical-align: -.12em; }
   & > .yacht-tray { grid-area: 1 / 1; }
   & > .yacht-toggle {
     grid-area: 1 / 1; place-self: start end; position: relative; z-index: 1; margin: 9px 10px 0 0;
@@ -255,6 +266,10 @@
     @container yacht (width < 450px) { height: 26px; margin: 5px 6px 0 0; }
     /* 판이 낮으면 컵과 겹치므로 컵 왼쪽에 둔다. */
     @container yacht (width >= 450px) and (height < 625px) { margin-right: 116px; }
+    @container yacht (width < 450px) and (height < 430px) {
+      height: 24px; margin-right: 64px; padding: 0 7px; font-size: 12px;
+      & span { display: none; }
+    }
   }
   & > .yacht-card { display: none; }
   &[data-expanded="false"] > .game-actions button:last-child { display: none; }
@@ -280,7 +295,6 @@
 }
 @keyframes yacht-rise { from { transform: translateY(40px); opacity: 0; } }
 
-.yacht-score { display: none; }
 .chat.gaming[data-inline-chat="yacht"]:not(.expanded):has(.yacht-layout[data-expanded="true"]) > .log {
   flex-basis: clamp(44px, var(--latest-height, 44px), 10cqh);
 }
@@ -300,26 +314,26 @@
   --first: #72510a; --second: #245b35;
   --first-tint: #fff5ce; --second-tint: #e3f5dd;
   --first-fill: #ffe393; --second-fill: #b4e4ae;
+  & .yacht-pill, & .move-controls .yacht-pill { flex: none; border-radius: 20px; padding: 5px 10px; background: var(--first-fill); white-space: nowrap; }
+  &[data-turn="2"] .yacht-pill { background: var(--second-fill); }
 }
 .yacht-game .yacht-table > .yacht-layout[data-expanded="true"] > .yacht-card[data-seats] {
-  --seat: clamp(23px, 7.3cqw, 34px); --head: 38px;
+  --seat: clamp(23px, 7.3cqw, 34px); --head: 24px;
   display: grid; grid-auto-flow: column;
   grid-template: var(--head) repeat(7, minmax(34px, 1fr)) / minmax(0, 46.5fr) minmax(0, 53.5fr);
-  gap: 5px 7px; padding: 3px; scroll-padding-top: 40px;
+  gap: 5px 7px; padding: 3px; scroll-padding-top: 28px;
   font-size: clamp(13px, 4cqw, 17px);
-  & .yacht-score {
-    grid-area: 1 / 1 / 2 / -1; display: grid; align-items: stretch;
-    grid-template-columns: auto; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; background: var(--paper);
-    position: sticky; top: -2px; z-index: 3;
-    & > span { align-self: center; padding: 0 4px; }
-    & > div {
-      display: flex; align-items: center; justify-content: space-between; min-width: 0;
-      padding: 0 8px; gap: 5px; border-radius: 12px; background: var(--first-tint); color: var(--first);
-      &:nth-of-type(2) { background: var(--second-tint); color: var(--second); }
-      &[data-now] { box-shadow: inset 0 0 0 2px currentColor; }
+  /* 점수 열마다 주인의 이름을 붙이고, 차례인 사람을 칠한다. 점수판을 스크롤해도 남는다. */
+  & .yacht-names {
+    grid-area: 1 / 1; display: grid; grid-template-columns: repeat(2, var(--seat)); justify-content: end; gap: 2px;
+    padding: 0 4px; position: sticky; top: -3px; z-index: 3; background: var(--paper);
+    &[data-side="right"] { grid-column: 2; }
+    & > b {
+      display: grid; align-items: center; justify-content: center; border-radius: 12px; color: var(--first);
+      font-size: clamp(11px, .8em, 15px); white-space: nowrap; overflow: hidden;
+      &[data-now] { background: var(--first-fill); }
+      &:nth-of-type(2) { color: var(--second); &[data-now] { background: var(--second-fill); } }
     }
-    & small { font: inherit; color: inherit; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-    & strong { font-size: 1.25em; white-space: nowrap; }
   }
   & .yacht-block { display: contents; }
   & .yacht-row {
@@ -333,14 +347,11 @@
     &[aria-pressed="true"] > span { background: transparent; }
   }
   & :is(.yacht-row, .yacht-sum) > b {
-    background: var(--first-tint); color: var(--first);
-    &:nth-of-type(even) { background: var(--second-tint); color: var(--second); }
+    --tint: var(--first-tint); --fill: var(--first-fill); background: var(--tint); color: var(--first);
+    &:nth-of-type(even) { --tint: var(--second-tint); --fill: var(--second-fill); color: var(--second); }
     &[data-expected]:empty::before { content: "–"; opacity: .45; }
     &[data-new] { background: #ffb26b; color: var(--ink); }
-    &:is(.yacht-row > b):not([data-expected], [data-new]), &[data-done] {
-      background: var(--first-fill); color: var(--first);
-      &:nth-of-type(even) { background: var(--second-fill); color: var(--second); }
-    }
+    &:is(.yacht-row > b):not([data-expected], [data-new]), &[data-done] { background: var(--fill); }
   }
   & .yacht-sum {
     border: none; border-radius: 8px; overflow: hidden;
@@ -358,6 +369,8 @@
       & b { position: relative; padding-bottom: 6px; border-radius: 6px; }
       & small { position: absolute; top: calc(50% + 4px); font: 10px/1 var(--ui); }
     }
+    & .yacht-total { grid-column: 2; }
+    & .yacht-total b { padding: 0; font-size: 1.25em; }
     & .yacht-row em { white-space: normal; word-break: keep-all; }
     @container yacht (width < 410px) {
       & .yacht-row > span { padding-left: 0; gap: 2px; }
@@ -375,15 +388,13 @@
       & .yacht-block:has(+ .yacht-sum + .yacht-block) .yacht-row > span { flex-direction: column; justify-content: center; }
     }
     @container yacht (height < 510px) {
-      --head: 32px;
+      --head: 20px;
       grid-template-rows: var(--head) repeat(7, minmax(31px, 1fr));
     }
   }
   &[data-seats="1"] {
-    /* 점수 줄이 없으므로 첫 행을 비운다. 총점은 오른쪽 마지막 줄에 둔다. */
+    /* 이름을 붙일 필요가 없으므로 첫 행을 비운다. */
     --seat: clamp(44px, 13cqw, 64px); --head: ; scroll-padding-top: 0;
-    & .yacht-total { grid-column: 2; }
-    & .yacht-total b { padding: 0; font-size: 1.25em; }
     /* 가로로 눕힌 휴대폰에서는 족보 12개를 네 열로 한 번에 보여 준다. */
     @container yacht (width >= 550px) and (height < 340px) {
       --seat: 40px; font-size: 14px;
@@ -399,7 +410,6 @@
   }
   @container yacht (width < 350px) {
     & .yacht-row .yacht-mark { display: none; }
-    & .yacht-score > div { padding: 0 6px; }
   }
   @container yacht (height < 510px) {
     gap: 3px 5px;
@@ -410,27 +420,33 @@
     & .yacht-row { padding: 2px; }
   }
   @container yacht (height < 399px) and (width < 450px) {
-    &[data-seats] { grid-template-rows: var(--head) repeat(6, max(34px, calc((100cqh - 190px) / 3))) 36px; }
+    &[data-seats] { grid-template-rows: var(--head) repeat(6, max(34px, calc((100cqh - 178px) / 3))) 36px; }
   }
 }
-/* 혼자 할 때는 기록한 줄을 차분하게 두고, 아직 고를 수 있는 족보를 도드라지게 한다. */
-.yacht-game .yacht-table:not(.over) > .yacht-layout[data-expanded="true"] > .yacht-card[data-seats="1"] {
-  & .yacht-row:has(> [data-expected]) {
+/* 내가 기록한 줄은 차분하게 두고, 아직 고를 수 있는 족보를 도드라지게 한다. 상대의 빈칸은 연하게 남긴다. */
+.yacht-game .yacht-table:not(.over) > .yacht-layout[data-expanded="true"] > .yacht-card[data-seats] {
+  & .yacht-row > b:not([data-expected]):not([data-new]) { background: transparent; }
+  & .yacht-row:has(> [data-mine][data-expected]) {
     &:not([data-glow], [aria-pressed="true"]) { border-color: #a08a4c; }
-    & > b { background: var(--first-fill); -webkit-text-fill-color: currentColor; }
-    & > b:empty::before { opacity: .75; }
+    & > b[data-mine] { background: var(--fill); -webkit-text-fill-color: currentColor; }
+    & > b[data-mine]:empty::before { opacity: .75; }
   }
-  & .yacht-row:not(:has(> [data-expected])) {
-    background: #f0efe7; border-color: transparent; color: #5c5b50;
+  & .yacht-row:not(:has(> [data-mine][data-expected])) {
+    color: #5c5b50;
+    &:not([data-glow]) { background: #f0efe7; border-color: transparent; }
     & :is(.die rect, .yacht-mark) { fill: currentColor; }
-    & > b:not([data-new]) { background: transparent; color: inherit; }
   }
-  & .yacht-sum > b { background: transparent; color: var(--ink); }
+  & .yacht-sum > b { background: transparent; }
+  &[data-seats="1"] {
+    & .yacht-row:not(:has(> [data-expected])) > b:not([data-new]) { color: inherit; }
+    & .yacht-sum > b { color: var(--ink); }
+  }
 }
 /* 넉넉한 PC 화면에서는 글자와 점수 칸을 키워 이름과 점수를 가까이 둔다. */
 .yacht-game .yacht-table:not(.over) > .yacht-layout[data-expanded="true"] > .yacht-card[data-seats] {
   @container yacht (width >= 620px) and (height >= 625px) {
     --seat: 92px; font-size: 20px;
+    &[data-seats="2"] { --head: 26px; }
     & .yacht-row {
       & > span { padding-left: 8px; gap: 10px; }
       & :is(.die, .yacht-mark) { width: 22px; height: 22px; }
@@ -445,10 +461,9 @@
     & .yacht-total b { font-size: 24px; }
   }
 }
-@media (min-width: 960px) {
-  .gaming .yacht-game.over {
-    background: linear-gradient(115deg, #fff1b2aa, var(--paper) 46%, #d8f1ceaa);
-  }
+/* 배경은 다른 1인용 게임과 같게, PC에서는 화면 전체를 한 색으로 둔다. */
+@media (min-width: 960px) and (any-pointer: fine) {
+  body:has(> #root > .solo-play[data-kind="yacht"]), .solo-play[data-kind="yacht"] { background: var(--paper); }
 }
 /* PC에서는 둘이 할 때처럼 화면을 가득 쓰고, 고른 족보와 점수를 버튼 아래에 보여 준다. */
 @media (min-width: 960px) and (min-height: 580px) and (any-pointer: fine) {
@@ -467,12 +482,9 @@
   }
 }
 .solo-play[data-kind="yacht"] {
-  background: linear-gradient(115deg, #fff1b2aa, var(--paper) 46%, #d8f1ceaa);
   & .yacht-game > .yacht-hint {
     display: flex; gap: 10px; align-items: center; justify-content: space-between;
     width: 100%; font-size: clamp(14px, 4cqw, 18px); text-align: left;
-    order: -1;
-    & span { flex: none; border-radius: 20px; padding: 5px 10px; background: var(--first-fill); }
     & span:last-child { margin-left: auto; }
   }
   @media (min-width: 800px) {

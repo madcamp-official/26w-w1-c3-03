@@ -22,12 +22,12 @@
     min-height: 0; height: 2.32em; gap: .4em; font-size: clamp(16px,1.39cqw,20px);
   }
   & > .game-panel.duo-yacht {
-    --panel: var(--first-tint); --bar: var(--first);
+    --panel: var(--first-tint); --fill: var(--first-fill); --bar: var(--first);
     grid-area: 1 / 1 / -1; padding: 0 2cqw 2cqh; overflow: visible;
     border-right: 1px solid #dedccd; color: var(--ink);
-    background: linear-gradient(115deg, #fff1b2aa, var(--paper) 46%, #d8f1ceaa);
+    background: var(--paper);
   }
-  & .duo-yacht[data-turn="2"] { --panel: var(--second-tint); --bar: var(--second); }
+  & .duo-yacht[data-turn="2"] { --panel: var(--second-tint); --fill: var(--second-fill); --bar: var(--second); }
   & .duo-yacht > .yacht-table { width: 100%; height: 100%; display: block; min-height: 0; }
 }
 
@@ -48,23 +48,24 @@
   }
   & .duo-heading .game-sticker { width: 6cqw; }
   & .duo-heading strong { font: clamp(20px, 4cqw, 32px) var(--ui); }
-  & .duo-heading span { font-size: .9em; }
   & .duo-heading button { margin-left: auto; border: 1.5px solid; padding: 7px 14px; }
   & .duo-turn {
     grid-area: 2 / 1; display: flex; gap: 10px; align-items: center;
     background: var(--panel); border-radius: 14px; padding-inline: 14px;
   }
-  & .duo-turn h2 { font-size: 1.1em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-  & .duo-clock { display: flex; gap: 10px; margin-left: auto; align-items: center; flex: none; }
+  & .duo-turn h2 { flex: none; font-size: 1.1em; white-space: nowrap; }
+  & .duo-turn .yacht-pill { background: var(--fill); font-size: .9em; }
+  & .duo-hint { flex: 1 1 0; min-width: 0; text-align: left; font-size: max(13px, .85em); line-height: 1.15; word-break: keep-all; }
+  & .duo-clock { display: flex; gap: 8px; align-items: center; flex: none; }
   & .duo-clock[data-urgent=true] { --bar: #cf5024; color: #ac3414; }
-  & .duo-clock > div { width: 18cqw; height: 8px; border-radius: 12px; background: var(--paper); }
+  & .duo-clock > div { width: 8cqw; height: 8px; border-radius: 12px; background: var(--paper); }
   & .duo-clock i { display: block; height: 100%; border-radius: inherit; background: var(--bar); }
-  & .yacht-tray { grid-area: 3 / 1; }
-  & .duo-hint { grid-area: 3 / 1; align-self: end; color: white; z-index: 1; pointer-events: none; font-size: 15px; margin-bottom: 10px; }
+  & > :is(.yacht-tray, .yacht-toggle) { grid-area: 3 / 1; }
+  /* 창이 낮아 판이 줄면 족보 접기를 컵 왼쪽에 둔다. */
+  @media (height < 890px) { &[data-expanded="true"] > .yacht-toggle { margin-right: calc(3.5cqw + min(20cqw, 170px)); } }
   & .duo-detail { grid-area: 6 / 1; font-size: .9em; }
   & .duo-prompt { display: flex; align-items: center; justify-content: center; gap: 12px; }
   & .duo-prompt, & > .game-actions { grid-area: 5 / 1; }
-  &[data-expanded="true"] .duo-hint { display: none; }
   & .duo-prompt button { flex: 1; height: 42px; border: 2px solid; border-radius: 14px; }
   & .duo-prompt button:last-child { background: var(--ink); color: white; }
 
