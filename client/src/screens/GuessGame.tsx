@@ -16,6 +16,49 @@ for (const [letters, jamo] of keyboardRows) {
   [...letters].forEach((letter, i) => physicalKeys.set("Key" + letter.toUpperCase(), jamo[i]));
 }
 const doubledKeys = new Set(["KeyQ", "KeyW", "KeyE", "KeyR", "KeyT"]);
+
+// 한글 IME가 key를 Process로 보내도 물리 키 위치는 code로 알 수 있다.
+function typedJamo({ code, shiftKey }: KeyboardEvent) {
+  const key = physicalKeys.get(code);
+  return key && shiftKey && doubledKeys.has(code) ? key + key : key;
+}
+// 숫자 줄과 숫자 키패드를 모두 받는다. Num Lock이 꺼진 키패드와 Shift+숫자는 key가 숫자가 아니라서 빠진다.
+function typedDigit({ key, code }: KeyboardEvent) {
+  return (key === "Process" ? code : key).match(/^(?:Digit|Numpad)?([1-9])$/)?.[1];
+}
+
+// 화면 자판을 키보드로도 누르게 한다. 돌려준 ref를 자판에 붙인다.
+export function useKeypad({ kind, active, append, erase, submit }: {
+  kind: GuessKind; active: boolean; append: (key: string) => void; erase: () => void; submit: () => void;
+}) {
+  const keypad = useRef<HTMLDivElement>(null);
+  const onKey = useEffectEvent((event: KeyboardEvent) => {
+    const keys = keypad.current;
+    // 채팅을 펼치면 게임판은 화면에서만 숨겨진다.
+    if (!keys?.getClientRects().length || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (event.target instanceof Element && event.target.closest("textarea, input, select, [contenteditable]")) return;
+    if (event.key === "Enter") {
+      if (event.target !== document.body && !keys.contains(event.target as Node)) return;
+      event.preventDefault();
+      if (!event.repeat) submit();
+    } else if (event.key === "Backspace") {
+      event.preventDefault();
+      erase();
+    } else {
+      const key = kind === "word" ? typedJamo(event) : typedDigit(event);
+      if (!key) return;
+      event.preventDefault();
+      if (!event.repeat) append(key);
+    }
+  });
+  useEffect(() => {
+    if (!active) return;
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [active]);
+  return keypad;
+}
+
 const labels = {
   baseball: {
     keys: "123456789", submit: "던지기", count: "번 던졌어요.", entry: "입력한 숫자 ",
@@ -70,7 +113,6 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
   const [entry, setEntry] = useState("");
   const [cooling, setCooling] = useState(false);
   const [resigning, resign] = useState(false);
-  const keypad = useRef<HTMLDivElement>(null);
   const { kind, guesses, partnerCount } = game;
   const word = kind === "word";
   const { length } = rules[kind];
@@ -107,31 +149,7 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
     setEntry(current => current.slice(0, -1));
   }
 
-  const onKey = useEffectEvent((event: KeyboardEvent) => {
-    const keys = keypad.current;
-    // 채팅을 펼치면 게임판은 화면에서만 숨겨진다.
-    if (!keys?.getClientRects().length || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.target instanceof Element && event.target.closest("textarea, input, select, [contenteditable]")) return;
-    if (event.key === "Enter") {
-      if (event.target !== document.body && !keys.contains(event.target as Node)) return;
-      event.preventDefault();
-      if (!event.repeat) submit();
-    } else if (event.key === "Backspace") {
-      event.preventDefault();
-      erase();
-    } else {
-      // 한글 IME가 key를 Process로 보내도 물리 키 위치는 code로 알 수 있다.
-      const key = physicalKeys.get(event.code);
-      if (!key) return;
-      event.preventDefault();
-      if (!event.repeat) append(event.shiftKey && doubledKeys.has(event.code) ? key + key : key);
-    }
-  });
-  useEffect(() => {
-    if (!word || game.phase !== "play" || resigning) return;
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [word, game.phase, resigning]);
+  const keypad = useKeypad({ kind, active: game.phase === "play" && !resigning, append, erase, submit });
 
   if (game.phase === "over") {
     const won = game.winner === game.mine;
