@@ -20,7 +20,7 @@
   .waiting h1 { margin: 0; justify-self: center; }
   .page.achievements, dialog { container-type: inline-size; }
   dialog { margin: auto; border-radius: 24px; }
-  dialog.achievement-dialog { width: min(850px, 92vw); }
+  dialog.chat-closet-dialog { width: min(850px, 92vw); }
   .lunch .pick-heading { padding-right: 10px; }
   .lunch .pick-options { max-width: 440px; }
   .album-empty .pair { max-width: min(440px, 44cqh); }

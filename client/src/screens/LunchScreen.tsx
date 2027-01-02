@@ -1,10 +1,11 @@
+import { RouletteTabs } from "./RouletteTabs";
 import { lunchArt } from "../preload";
 import { useScreenBack } from "../useScreenBack";
 import { go } from "../motion";
 import { Cat } from "../Cats";
-import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TrackAchievement } from "../achievements";
-import { categories, colors, createSnackPicker, mealCategory, menuChoices, places, recordDraw, remainingChoices, type DrawHistory, type Category, type Choice, type LunchGroup } from "./lunchData";
+import { categories, colors, createSnackPicker, mealCategory, drawPool, outingCategories, type OutingCategory, type DrawCategory, places, recordDraw, remainingChoices, type DrawHistory, type Category, type Choice, type LunchGroup } from "./lunchData";
 import { MenuPicker, asMeal } from "./MenuPicker";
 import { spinWheel } from "./wheelMotion";
 import "./lunch.css";
@@ -42,9 +43,9 @@ function shortName(item: Choice) {
   return first.length > 5 ? item.meal : first;
 }
 
-function Wheel({ choices, category, choose, spinning, finish, startSpin, pick, customize }: {
-  choices: Choice[]; category: Category; choose: (category: Category) => void;
-  spinning: boolean; finish: (index: number) => void; startSpin: () => void; pick: () => void; customize: () => void;
+function Wheel({ choices, category, filters, spinning, finish, startSpin, pick }: {
+  choices: Choice[]; category: DrawCategory; filters: ReactNode;
+  spinning: boolean; finish: (index: number) => void; startSpin: () => void; pick: () => void;
 }) {
   const [burst, setBurst] = useState(0);
   const rotor = useRef<HTMLDivElement>(null);
@@ -55,6 +56,7 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick, c
   const [current, setCurrent] = useState(0);
   const [phase, setPhase] = useState<"running" | "slowing" | "picked">("running");
   const picked = phase === "picked";
+  const outing = !!choices[0].outing;
   const generic = !choices[0].link;
   const count = choices.length;
   const angle = 360 / count;
@@ -92,16 +94,15 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick, c
 
   return <>
     <section className="wheel-panel">
-      <h1>{picked ? "골랐다냥!" : phase === "slowing" ? "과연 오늘은?" : spinning ? "돌아간다냥!" : "오늘 뭐 먹지?"}</h1>
-      {!spinning ? <div className="menu-tabs" role="group" aria-label="룰렛 종류">
-        {categories.map(c => <button key={c} aria-pressed={category === c} onClick={() => choose(c)}>{c}</button>)}
-        <button onClick={customize}>맞춤</button>
-      </div> : <p>{picked ? (drinking ? "오늘의 술은…" : generic ? "오늘의 메뉴는…" : "오늘은 여기다냥!") : phase === "slowing" ? "마지막 한 바퀴!" : "마음이 가는 순간 멈춰요."}</p>}
+      {!spinning ? filters : <>
+        <h1>{picked ? "골랐다냥!" : phase === "slowing" ? "과연 오늘은?" : "돌아간다냥!"}</h1>
+        <p>{picked ? (outing ? "오늘의 놀거리는…" : drinking ? "오늘의 술은…" : generic ? "오늘의 메뉴는…" : "오늘은 여기다냥!") : phase === "slowing" ? "마지막 한 바퀴!" : "마음이 가는 순간 멈춰요."}</p>
+      </>}
       <div className={generic ? "wheel many" : "wheel"} role="group" aria-label={(generic ? category : "맛집") + " 룰렛"}
         onClick={() => setBurst(n => n + 1)}>
         <div className="wheel-stickers" aria-hidden="true" key={category + burst + phase}>
           {choices.slice(0, 4).map(({ icon }, i) =>
-            <Art key={i} name={icon} />)}
+            outing ? <span key={i}>{icon}</span> : <Art key={i} name={icon} />)}
         </div>
         <div className="wheel-clip">
         <div className="rotor" ref={rotor}>
@@ -121,13 +122,13 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick, c
           </div>)}
         </div>
         </div>
-        <div className={picked ? "hub celebrating" : "hub"}><Cat variant="chef" /></div>
+        <div className={picked ? "hub celebrating" : "hub"}>{outing ? <span className="outing-hub" aria-hidden="true">🎡</span> : <Cat variant="chef" />}</div>
         <Art name="pin" />
       </div>
-      {!spinning ? <button className="more-lunch" onClick={pick}>학식 · 근처 맛집 룰렛　›</button>
+      {!spinning ? outing ? <strong className="outing-caption">대전 놀거리 {count}개 중 하나를 뽑아요</strong> : <button className="more-lunch" onClick={pick}>학식 · 근처 맛집 룰렛　›</button>
         : <strong ref={label} className={generic ? "active-meal" : undefined} />}
     </section>
-    {!spinning ? <button className="primary" onClick={startSpin}>{drinking ? count + "종 술로 돌리기" : generic ? count + "개 메뉴로 돌리기" : "룰렛 돌리기"}</button> : <button className="primary stop-wheel" onClick={stop} disabled={phase !== "running"}>
+    {!spinning ? <button className="primary" onClick={startSpin}>{outing ? "놀거리 룰렛 돌리기" : drinking ? count + "종 술로 돌리기" : generic ? count + "개 메뉴로 돌리기" : "룰렛 돌리기"}</button> : <button className="primary stop-wheel" onClick={stop} disabled={phase !== "running"}>
       {picked ? "결과 공개!" : phase === "slowing" ? "멈추는 중…" : "여기서 멈추기!"}
     </button>}
   </>;
@@ -141,7 +142,9 @@ export function LunchScreen({ home }: { home: () => void }) {
   const [group, select] = useState<LunchGroup | null>(null);
   const [manual, setManual] = useState<Category | null>(null);
   const [automatic, setAutomatic] = useState(mealCategory);
-  const category = manual ?? automatic;
+  const [outing, setOuting] = useState(false);
+  const [theme, setTheme] = useState<OutingCategory>("대전");
+  const category = outing ? theme : manual ?? automatic;
 
   // 직접 고른 탭과 진행 중인 추첨은 시간대가 바뀌어도 유지한다.
   useEffect(() => {
@@ -160,7 +163,7 @@ export function LunchScreen({ home }: { home: () => void }) {
   const editing = view === "custom";
   const [personal, setPersonal] = useState(false);
   const choices = personal ? custom.map(asMeal) : group?.choices ?? remainingChoices(category, history);
-  const exhausted = !personal && history[category]?.length === menuChoices(category).length;
+  const exhausted = !personal && history[category]?.length === drawPool(category).length;
   const [winner, setWinner] = useState<{ item: Choice; index: number } | null>(null);
   const [pickSnack] = useState(createSnackPicker);
   const [snack, setSnack] = useState("");
@@ -181,7 +184,7 @@ export function LunchScreen({ home }: { home: () => void }) {
     else home();
   }
   useScreenBack(back);
-  const backLabel = personal ? "메뉴 편집" : picker ? "메뉴 룰렛" : view === "list" ? (generic ? "홈으로" : "다시 고르기") : generic ? "룰렛으로" : "후보 6곳";
+  const backLabel = personal ? "메뉴 편집" : picker ? "룰렛" : view === "list" ? (generic ? "홈으로" : "다시 고르기") : generic ? "룰렛으로" : "후보 6곳";
   useLayoutEffect(() => {
     page.current?.scrollTo(0, 0);
     page.current?.focus({ preventScroll: true });
@@ -203,7 +206,7 @@ export function LunchScreen({ home }: { home: () => void }) {
     style={{ background: result && winner ? colors[winner.index % colors.length] : undefined }}>
     <header className="mast">
       <button onClick={back}>‹　{backLabel}</button>
-      {editing || personal ? "맞춤 룰렛" : picker ? "맛집 룰렛" : group?.title ?? (view === "list" ? "메뉴 룰렛" : category + " 룰렛")}
+      {editing || personal ? "맞춤 룰렛" : picker ? "맛집 룰렛" : group?.title ?? (view === "list" ? "룰렛" : outing ? "대전 놀거리 룰렛" : category + " 룰렛")}
     </header>
 
     {editing ? <>
@@ -235,6 +238,18 @@ export function LunchScreen({ home }: { home: () => void }) {
       </section>
       <button className="primary" onClick={() => go("forward", () => show("spin"))}>이 6곳으로 돌리기</button>
       <small>식당을 누르면 추천 정보가 바로 열려요.</small>
+    </> : result && item?.outing ? <>
+      <section className="outing-result" role="status">
+        <p className="pen">오늘은 여기다냥!</p>
+        <h1>{item.name}</h1>
+        <div aria-hidden="true">{item.icon}</div>
+        <strong>{item.outing.search} · {item.outing.theme}</strong>
+        <p>{item.question}</p>
+      </section>
+      <a className="primary" href={"https://map.naver.com/p/search/" + encodeURIComponent(item.outing.search)}
+        target="_blank" rel="noopener noreferrer">네이버 지도에서 보기　↗</a>
+      <footer><button className="outline" onClick={() => go("back", () => show("spin"))}>다시 돌리기</button>
+        <button onClick={back}>다른 놀거리 고르기</button></footer>
     </> : result && item ? <>
       <section className={item.snacks ? "meal drink-result" : "meal"} role="status">
         <p className="pen">{generic ? (item.snacks ? "오늘의 술은" : "오늘의 메뉴는") : "오늘은 여기다냥!"}</p>
@@ -255,10 +270,19 @@ export function LunchScreen({ home }: { home: () => void }) {
       <footer>{!generic && <button className="outline" onClick={() => go("back", () => show("spin"))}>다시 돌리기</button>}
         <button onClick={home}>{generic ? "이걸로 결정!　홈으로" : "‹　홈으로"}</button></footer>
     </> : <>
-      <Wheel key={view} choices={choices} category={personal ? "전체" : category} choose={setManual} spinning={view === "spin"} finish={finish}
-        customize={() => go("forward", () => show("custom"))}
+      <Wheel key={view} choices={choices} category={personal ? "전체" : category} spinning={view === "spin"} finish={finish}
+        filters={<>
+          <RouletteTabs outing={outing} select={setOuting} />
+          <div className="menu-tabs" role="group" aria-label={outing ? "대전 놀거리 분류" : "메뉴 분류"}>
+            {outing ? outingCategories.map(c =>
+              <button key={c} aria-pressed={theme === c} onClick={() => setTheme(c)}>{c === "대전" ? "전체" : c}</button>) : <>
+              {categories.map(c => <button key={c} aria-pressed={category === c} onClick={() => setManual(c)}>{c}</button>)}
+              <button onClick={() => go("forward", () => show("custom"))}>맞춤</button>
+            </>}
+          </div>
+        </>}
         startSpin={() => show("spin")} pick={() => go("forward", () => show("picker"))} />
-      {personal ? <small>직접 고른 메뉴로 돌리고 있어요.</small> : generic ? <small>{exhausted ? "모두 뽑았어요. 이번에는 직전 당첨만 제외해요." : history[category]?.length ? "이미 나온 메뉴를 제외하고 " + choices.length + "개 남았어요." : "한 번 나온 메뉴는 모두 뽑을 때까지 제외돼요."}</small>
+      {personal ? <small>직접 고른 메뉴로 돌리고 있어요.</small> : generic ? <small>{exhausted ? "모두 뽑았어요. 이번에는 직전 당첨만 제외해요." : outing ? "같은 분류를 다 뽑을 때까지 중복 없이 추천해요." : history[category]?.length ? "이미 나온 메뉴를 제외하고 " + choices.length + "개 남았어요." : "한 번 나온 메뉴는 모두 뽑을 때까지 제외돼요."}</small>
         : <small>빨간 화살표가 가리키는 식당을 뽑아요.</small>}
     </>}
   </main>;

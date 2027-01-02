@@ -8,6 +8,15 @@ export function createDaily(db) {
     db.put(dailyPK(day), dailyAccountSK(username), { entityType: "DAILY_ACCOUNT", browser });
   // 조건에 걸리면 이미 있거나 그사이 바뀐 것이다.
   const attempt = action => action().then(() => true, error => { if (conflict(error)) return false; throw error; });
+  // 읽은 뒤 바뀌지 않았을 때만 저장한다. 계정이 새로 붙으면 역참조도 함께 만든다.
+  function save(play, changes) {
+    const { day, browser, version } = play;
+    const username = play.username ?? changes.username;
+    const next = db.put(dailyPK(day), dailyPlaySK(browser), dailyPlay({ ...play, ...changes, username, version: version + 1 }), "#v=:v");
+    next.Put.ExpressionAttributeNames = { "#v": "version" };
+    next.Put.ExpressionAttributeValues = { ":v": version };
+    return attempt(() => db.transact([next, ...(!play.username && username ? [link(day, username, browser)] : [])]));
+  }
   return {
     word,
     recentWords: async (day, count) => (await db.range(dailyWords, "0", day, count + 1, true))
@@ -26,14 +35,9 @@ export function createDaily(db) {
         ...(username ? [link(day, username, browser)] : []),
       ]));
     },
-    guess(play, { username, text, solved, now }) {
-      const { day, browser, version } = play;
-      const next = db.put(dailyPK(day), dailyPlaySK(browser), dailyPlay({ ...play, username: play.username ?? username,
-        guesses: [...play.guesses, text], guessedAt: now, solvedAt: solved ? now : null, version: version + 1 }), "#v=:v");
-      next.Put.ExpressionAttributeNames = { "#v": "version" };
-      next.Put.ExpressionAttributeValues = { ":v": version };
-      return attempt(() => db.transact([next, ...(!play.username && username ? [link(day, username, browser)] : [])]));
-    },
+    guess: (play, { username, text, solved, now }) =>
+      save(play, { username, guesses: [...play.guesses, text], guessedAt: now, solvedAt: solved ? now : null }),
+    claim: async (play, username) => !play.username && play.solvedAt !== null && save(play, { username }),
     async plays(day) {
       const plays = await db.query(dailyPK(day), dailyPlaySK(""));
       const profiles = await db.batchGet(plays.filter(play => play.username).map(play => [accountKey(play.username), "PROFILE"]),

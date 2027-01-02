@@ -1,0 +1,156 @@
+.picker-close, .picker-hint, .picker-connected, .chat .picker-next { display: none; }
+
+.match-heading, .game-ticket > .game-sticker { display: none; }
+
+/* PC에서는 목록, 초대, 플레이, 결과에 같은 채팅 영역을 사용한다. */
+@media (min-width: 960px) and (min-height: 580px) and (any-pointer: fine) {
+  body:has(.chat.gaming:not(.expanded) > .game-panel) #root {
+    width: min(100%, 1440px); height: min(100%, 900px);
+  }
+  .chat.gaming:not(.expanded):has(> .game-panel) {
+    --brown: #392e29;
+    --side-gap: clamp(16px, 1.875cqw, 28px);
+    grid-template-columns: minmax(0, 81fr) minmax(350px, 47fr);
+    grid-template-rows: auto 0 minmax(0, 1fr) auto auto auto;
+    background: #f8f7ed; border-radius: 0; color: var(--brown);
+
+    &:has(> .game-picker) > :is(.chat-handle, .match-heading), & .game-picker :is(.pen, .pair, .picker-original) { display: none; }
+    & > .game-picker {
+      grid-area: 1 / 1 / -1; display: grid;
+      grid-template: "title fold" auto "hint fold" auto "cards cards" minmax(0, 1fr) / 1fr auto;
+      background: var(--paper); align-items: center; text-align: left;
+      padding: 1.94em 2.44em 2.625em; gap: 0;
+      font-size: min(1.25cqw, 2.22cqh);
+    }
+    & .picker-title { grid-area: title; padding-left: 5.3em; position: relative; }
+    & .picker-title::before {
+      content: ""; position: absolute; left: 0; top: 0; width: 4.34em; aspect-ratio: 1;
+      background: url("./solo-art/pad.svg") center / contain no-repeat;
+    }
+    & .picker-title h2 {
+      width: fit-content; font-size: 2.375em; line-height: 1.25;
+      background: linear-gradient(transparent 63%, var(--green) 63% 92%, transparent 92%);
+    }
+    & .game-picker > small[role="status"] {
+      grid-area: hint; padding-left: 5.3em; color: #595347; font-size: inherit;
+      line-height: 1.6; overflow-wrap: anywhere;
+    }
+    & .picker-hint { display: inline; }
+    & .picker-close, & > .chat-handle {
+      display: flex; align-items: center; justify-content: center; gap: .55em;
+      font-size: 1.1875em; background: white; border: 2px solid; width: 7.53em;
+      height: 2.42em; min-height: 42px; box-shadow: 0 3px var(--brown);
+    }
+    & .picker-close { grid-area: fold; }
+    & :is(.picker-close, .chat-handle)::before { content: ""; width: 1.16em; aspect-ratio: 1; background: url("./fold-panel.svg") center / contain no-repeat; }
+    & :is(.picker-close, .chat-handle):hover { background: #fff3ce; }
+    & :is(.picker-close, .chat-handle):active { box-shadow: none; transform: translateY(3px); }
+    & .game-picker .game-choices {
+      grid-area: cards; align-self: stretch; width: 100%; max-width: none; margin-top: 1.72em;
+      grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); gap: 1.125em;
+    }
+    & .game-choices button {
+      grid-column: auto; flex-direction: column; justify-content: center; gap: .34em;
+      padding: 0 3px; font-size: inherit; text-align: center; border-radius: 1.5em;
+      border-color: var(--brown); box-shadow: 0 4px var(--brown);
+    }
+    & .game-choices button::after {
+      content: ""; position: absolute; right: 1em; top: 1em; width: 1.34em; height: 1.28em;
+      transform: rotate(24deg); opacity: .115; background: url("./picker-paw.svg") center / contain no-repeat;
+    }
+    & .game-choices .game-sticker { width: 4.875em; }
+    & .game-choices b { font-size: 1.625em; margin-bottom: .1em; color: var(--brown); }
+    & .game-choices .picker-hint { font-size: max(12px, .875em); }
+    & .game-choices button:active { box-shadow: 0 1px var(--brown); }
+
+    & > .match-heading {
+      grid-area: 1 / 1; display: flex; align-items: center; gap: 1cqw;
+      padding-inline: 3cqw; background: var(--paper); border-right: 1px solid #dedccd;
+    }
+    & .match-heading .game-sticker { width: min(5.4cqw, 9cqh); }
+    & .match-heading strong {
+      font: clamp(24px,2.65cqw,38px)/1.2 var(--ui);
+      background: linear-gradient(transparent 62%, var(--card) 62% 95%, transparent 95%);
+    }
+    & .match-heading span {
+      background: var(--card); padding: 5px 13px; border-radius: 20px;
+      font: max(14px,1.22cqw) var(--ui);
+    }
+    & > .chat-handle {
+      grid-area: 1 / 1; align-self: center; justify-self: end; margin-right: 3cqw;
+      border: 2px solid; border-radius: 30px; font-size: clamp(16px,1.48cqw,20px);
+    }
+    & > .chat-handle :is(.fold-arrow, [aria-live]) { display: none; }
+    & > .game-panel:not(.game-picker) {
+      grid-area: 2 / 1 / -1; background: var(--paper); padding: 1cqh 3cqw 3cqh;
+      gap: clamp(6px,1.5cqh,16px);
+    }
+    & > .game-panel:not(.game-picker) {
+      & > .game-title { display: flex; align-items: center; justify-content: center; gap: 12px; }
+      & > .game-title h2 { font-size: clamp(22px, 3.8cqh, 32px); }
+      & > .game-title .pen { font-size: 17px; }
+      & > .game-title:has(.result-face) .pen,
+      &:is(.profile-game, .guess-game, .yacht-game) > .game-title .pen { display: none; }
+      & .shared-disc { width: min(70cqw, 49cqh, 400px); }
+      & .guess-both { gap: 12px; }
+      & .guess-both .guess-records { background: white; padding: 10px; border: 1px solid #dedccd; border-radius: 16px; }
+      & > .game-actions { max-width: 520px; }
+      & > .game-actions button, & .move-controls button {
+        border-radius: 18px; border: 2px solid var(--brown); font-size: 17px;
+      }
+      & > .game-actions button:enabled, & .move-controls button:enabled { box-shadow: 0 3px var(--brown); }
+      & > .game-actions button:enabled:last-child { background: var(--brown); color: var(--paper); }
+      & > .game-actions button:enabled:active, & .move-controls button:active { transform: translateY(2px); box-shadow: none; }
+      & .players > div { background: white; border: 2px solid var(--brown); }
+      & .players .active { background: var(--green); box-shadow: 0 3px var(--brown); }
+      & .players, & .move-controls { max-width: 660px; }
+      & .balance-options { width: min(100%, 650px); gap: 18px; }
+      & .balance-options button { box-shadow: 0 4px var(--brown); border-color: var(--brown); }
+      & .board { box-shadow: 0 4px var(--brown); }
+      & .guess-entry > span { border-radius: 12px; }
+      & > .guess-records { padding: 12px; border: 1.5px solid #dedccd; border-radius: 18px; background: white; }
+      & .guess-keys, & .baseball-rules { max-width: 650px; }
+    }
+    & > .lobby:not(.game-picker) {
+      justify-content: center; gap: min(4cqh, 34px);
+      & .pair { display: none; }
+      & .game-ticket {
+        width: min(100%,520px); padding: min(3cqh,28px); gap: 8px;
+        border-radius: 28px; box-shadow: 0 5px var(--brown); background: var(--card);
+      }
+      & .game-ticket .game-sticker { display: block; width: min(16cqh,130px); }
+      & .game-ticket .game-preview { display: none; }
+      & .game-ticket b { font-size: 30px; }
+      & .game-ticket { font-size: 17px; }
+    }
+    & > .top {
+      grid-area: 1 / 2; height: min(14.45cqh, 112px); gap: 1.1cqw;
+      padding: 0 var(--side-gap); border-bottom-color: #b9c98e;
+    }
+    & .avatar { background: var(--paper); border: 1.5px solid var(--brown); }
+    & .top .avatar { width: 4.69cqw; height: 4.69cqw; }
+    & .top h1:not(.long-name) { font-size: 2cqw; }
+    & .top .partner-info > span { font-size: max(13px, 1.17cqw); }
+    & .chat-timer {
+      height: 4.4cqw; min-height: 46px; grid-template-columns: 2.35cqw 5cqw;
+      grid-template-rows: 1.4cqw 1.9cqw; padding: 0 1cqw; gap: 0 .8cqw;
+    }
+    & .chat-timer small { font-size: max(12px, 1.02cqw); }
+    & .chat-timer strong { font-size: 1.875cqw; }
+    & > .log { padding: 1.7cqw var(--side-gap); gap: 1.4cqw; }
+    & .log > small { display: none; }
+    & .picker-connected { display: block; text-align: center; color: var(--muted); font-size: max(13px,1.1cqw); margin-bottom: 1cqw; }
+    & .picker-next { display: block; }
+    & .line { gap: .65cqw; }
+    & .line .avatar { width: 3.125cqw; height: 3.125cqw; }
+    & .line time { font-size: max(10px,.94cqw); }
+    & .line .bubble {
+      font-size: clamp(14px,1.33cqw,18px); padding: .85cqw 1.17cqw; line-height: 1.4;
+      border-color: #d9d5c9; max-width: calc(100% - 9.5cqw);
+    }
+    & .line .me { background: #ffcd92; border-color: #e4a461; max-width: calc(100% - 6cqw); }
+    & > form { margin: 8px var(--side-gap) 2.2cqw; padding: 6px; box-shadow: 0 3px var(--brown); }
+    & form textarea { font-size: max(14px, 1.25cqw); }
+    & form button:last-child { width: 6cqw; font-size: max(16px, 1.48cqw); }
+  }
+}

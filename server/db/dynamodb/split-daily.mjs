@@ -31,6 +31,18 @@ export function createSplitDaily(client, { wordsTable, playsTable, administrator
     ExpressionAttributeNames: { "#day": "day" } } });
   const link = (day, username, browser) => put({ day, browser: accountKey(username), linkedBrowser: browser });
 
+  // Save only if the play is unchanged since it was read. A newly attached account gets its link in the same transaction.
+  function save(play, changes) {
+    const username = play.username ?? changes.username ?? null;
+    const write = { Put: { TableName: playsTable, Item: { ...play, ...changes, username, version: play.version + 1 },
+      ConditionExpression: "#version = :version AND attribute_exists(#day)",
+      ExpressionAttributeNames: { "#version": "version", "#day": "day" },
+      ExpressionAttributeValues: { ":version": play.version } } };
+    return attempt(() => client.send(new TransactWriteCommand({ TransactItems: [
+      write, ...(!play.username && username ? [link(play.day, username, play.browser)] : []),
+    ] })));
+  }
+
   async function administrators(plays) {
     const names = [...new Set(plays.flatMap(play => play.username ? [play.username.toLowerCase()] : []))];
     if (!names.length) return new Set();
@@ -77,15 +89,12 @@ export function createSplitDaily(client, { wordsTable, playsTable, administrator
     },
     async guess(play, { username, text, solved, now }) {
       if (play.solvedAt != null || play.guesses.includes(text)) return false;
-      const next = { ...play, username: play.username ?? username ?? null,
-        guesses: [...play.guesses, text], guessedAt: now, solvedAt: solved ? now : null, version: play.version + 1 };
-      const write = { Put: { TableName: playsTable, Item: next,
-        ConditionExpression: "#version = :version AND attribute_exists(#day)",
-        ExpressionAttributeNames: { "#version": "version", "#day": "day" },
-        ExpressionAttributeValues: { ":version": play.version } } };
-      return attempt(() => client.send(new TransactWriteCommand({ TransactItems: [
-        write, ...(!play.username && username ? [link(play.day, username, play.browser)] : []),
-      ] })));
+      return save(play, { username, guesses: [...play.guesses, text], guessedAt: now, solvedAt: solved ? now : null });
+    },
+    // Attach an account to a solved guest play. The link fails if that account already has a play today.
+    async claim(play, username) {
+      if (!username || play.username || play.solvedAt == null) return false;
+      return save(play, { username });
     },
     async plays(day) {
       const rowsForDay = await rows(QueryCommand, { TableName: playsTable,

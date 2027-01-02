@@ -15,8 +15,6 @@
 :is(.waiting-game, .solo-games) :is(.fish, .gold, .cucumber) > path:last-child { fill: none; }
 
 .waiting-game {
-  --text: "Flow Hangul", var(--fallback);
-  --ui: Jua, var(--text);
   font-family: var(--text);
   display: flex; flex-direction: column; align-items: center;
 }
@@ -32,25 +30,29 @@
 .waiting-game > .game-panel { padding-bottom: max(14px, env(safe-area-inset-bottom)); }
 
 .fish-game {
-  display: flex; flex-direction: column; gap: 8px;
+  container-type: size; display: grid; grid-template: 32px minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: center; gap: 8px; cursor: pointer; touch-action: none;
   padding: 10px 14px max(14px, env(safe-area-inset-bottom));
 }
-.fish-score { flex: none; display: flex; justify-content: space-between; align-items: center; font: 24px/1.2 var(--ui); }
+/* 남은 공간에 비율을 지켜 가장 크게 넣는다. 100:150은 waitingGames.ts의 field와 같다. */
+.fish-game > * { --field: min(100cqw, (100cqh - 40px) * 100 / 150); }
+.fish-score {
+  width: var(--field); display: flex; justify-content: space-between; align-items: center; font: 24px/1.2 var(--ui);
+}
 .fish-score i { margin-left: 3px; font-style: normal; color: #e8604a; }
 .fish-score .lost { color: #d7d7c8; }
-/* 남은 공간에 비율을 지켜 가장 크게 넣는다. 100:150은 waitingGames.ts의 field와 같다. */
-.fish-area { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
 .fish-field {
-  position: relative; width: min(100cqw, 100cqh * 100 / 150); aspect-ratio: 100 / 150; overflow: hidden;
-  border: 2px solid; border-radius: 20px; background: #f2f5df; cursor: pointer; touch-action: none;
+  grid-area: 2 / 1; align-self: center; position: relative; width: var(--field); aspect-ratio: 100 / 150; overflow: hidden;
+  border: 2px solid; border-radius: 20px; background: #f2f5df;
 }
 .fish-field > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fish-field[data-mood="scared"] { background: #ffe3d6; }
-.fish-cat { position: absolute; bottom: 0; aspect-ratio: 1; pointer-events: none; }
+.fish-cat { position: absolute; bottom: 0; aspect-ratio: 1; }
 .fish-cat .cat-crop { position: absolute; inset: 0; overflow: hidden; }
 .fish-cat .cat-art { position: absolute; width: 210.58%; left: -14.74%; top: -11.22%; }
 .fish-note {
-  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  grid-area: 2 / 1; z-index: 1; width: var(--field);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 12px; padding: 0 12px 30%; text-align: center; word-break: keep-all;
 }
 .fish-note h2 { font-size: 30px; }
@@ -59,6 +61,29 @@
 .fish-note > :is(b, button) {
   display: grid; place-items: center; min-height: 48px; padding: 0 26px; border-radius: 40px;
   background: var(--ink); color: var(--green); font: 19px var(--ui);
+}
+@media (width < 800px) {
+  .fish-game[data-phase="playing"] > .fish-note { display: none; }
+  /* 끝난 뒤 남은 생선과 오이가 점수와 버튼을 가리지 않게 한다. */
+  .fish-game[data-phase="over"] > .fish-field > svg { display: none; }
+}
+/* PC에서는 게임 칸을 왼쪽에 크게, 점수와 안내를 오른쪽에 둔다. */
+@media (min-width: 800px) {
+  .waiting-game > header { min-height: 64px; padding-inline: 28px 20px; }
+  .waiting-game > header p { font-size: 20px; }
+  .waiting-game > header button { font-size: 18px; }
+  .waiting-game > .fish-game {
+    grid-template: 2fr 3fr / 1fr 1fr; gap: 24px 56px; padding: 20px 28px 24px;
+  }
+  .fish-game > * { --field: min(50cqw - 28px, 100cqh * 100 / 150); }
+  .fish-field { grid-area: 1 / 1 / -1; justify-self: end; }
+  .fish-game > :is(.fish-score, .fish-note) { grid-column: 2; justify-self: start; width: min(100%, 360px); }
+  .fish-score { align-self: end; padding-bottom: 16px; border-bottom: 1.5px solid; font-size: 40px; }
+  .fish-note { align-items: flex-start; justify-content: flex-start; gap: 18px; padding: 0; text-align: left; }
+  .fish-note h2 { font-size: 36px; }
+  .fish-note p { font-size: 18px; }
+  .fish-note ul { gap: 28px; font-size: 18px; text-align: center; }
+  .fish-note li svg { width: 52px; height: 52px; }
 }
 /* 게임 버튼이 연결 취소와 붙지 않도록 아래쪽 여백을 줄인다. */
 @media (width < 800px) {

@@ -1,0 +1,189 @@
+/* Only the seven games opened from the solo lobby use these controls. */
+.solo-play {
+  --accent: #cde8ff;
+  color: var(--ink);
+  background: linear-gradient(var(--green), var(--paper) clamp(145px, 30cqh, 265px));
+}
+.solo-play[data-kind="tic"] { --accent: #e4f3bb; }
+.solo-play[data-kind="gomoku"] { --accent: #ffdeb0; }
+.solo-play[data-kind="baseball"] { --accent: #ccf1e3; }
+.solo-play[data-kind="word"] { --accent: #fff0ac; }
+.solo-play[data-kind="darts"] { --accent: #ffdac9; }
+.solo-play[data-kind="yacht"] { --accent: #ffedb9; }
+.solo-play > header {
+  max-width: 1080px;
+  padding: calc(8px + env(safe-area-inset-top)) 16px 8px;
+  background: transparent;
+  border: 0;
+}
+.solo-play h1 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: clamp(21px, 6cqw, 32px)/1.1 var(--ui);
+  white-space: nowrap;
+}
+.solo-play h1 .game-sticker { width: clamp(36px, 6.6cqh, 57px); }
+.solo-play .play-goal { display: none; }
+.solo-play > header button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: var(--paper);
+  border: 1px solid;
+  font: 16px var(--ui);
+  min-height: 40px;
+}
+.solo-play > header button span { font: bold 24px/1 sans-serif; }
+.solo-play .game-title .pen {
+  display: inline-block;
+  padding: 4px 13px;
+  font: 17px/1.2 var(--ui);
+  background: var(--accent);
+  color: var(--ink);
+  border-radius: 30px;
+  font-variant-numeric: tabular-nums;
+}
+.solo-play .game-title h2 { text-wrap: balance; }
+.solo-play .game-actions button, .solo-play .move-controls button {
+  font-family: var(--ui);
+  border-radius: 16px;
+}
+.solo-play .game-actions button:enabled {
+  box-shadow: 0 3px var(--ink);
+  font-size: 18px;
+}
+.solo-play .game-actions button:last-child:enabled { background: var(--ink); color: white; }
+.solo-play .game-actions button:disabled { background: #eae7df; color: #736c65; }
+.solo-play .solo-result p { padding: 8px; border-radius: 14px; background: var(--accent); }
+.solo-play .solo-result p:empty { display: none; }
+
+/* Turn clock and playing pieces */
+.solo-play .solo-status { align-items: center; padding-top: 2px; gap: 14px; font-size: 17px; }
+.solo-play .play-wins { display: flex; align-items: center; gap: 6px; }
+.play-wins::before { content: ""; width: 21px; height: 21px; background: url("./solo-art/cup.svg") center/contain no-repeat; }
+.solo-play .turn-track { flex: 1; height: 9px; border-radius: 20px; background: #e8e5db; overflow: hidden; }
+.turn-track i { display: block; height: 100%; border-radius: inherit; background: #48947d; }
+.turn-track[data-urgent="true"] i { background: #de5846; }
+.solo-play [role=timer][data-urgent="true"] { color: #ae321f; }
+.solo-play .players { gap: 8px; }
+.solo-play .players > div { border: 2px solid #e4dfd2; border-radius: 15px; }
+.solo-play .players > .active { background: var(--accent); border-color: var(--ink); box-shadow: 0 2px var(--ink); }
+.solo-play .board { box-shadow: inset 0 -5px #392e2920; }
+.solo-play .board.tic { background: var(--accent); }
+.solo-play .tic button { box-shadow: 0 3px var(--ink); }
+.solo-play .tic .p1, .solo-play .players b.p1 { color: #33756e; }
+.solo-play .tic .p2, .solo-play .players b.p2 { color: #d6573e; }
+.solo-play .tic button.selected { background: #fff3c8; box-shadow: none; }
+.solo-play .tic button.won { background: #ffdb73; }
+.solo-play .board.gomoku { background-color: #ffda98; }
+.solo-play .gomoku .stone { box-shadow: inset -2px -3px #0002, 0 2px 2px #392e2940; }
+.solo-play .gomoku .stone::before {
+  content: ""; position: absolute; width: 25%; height: 15%;
+  inset: 19% auto auto 21%; background: #fff6; border-radius: 50%; transform: rotate(-35deg);
+}
+.solo-play .move-controls .confirm-move { color: var(--ink); border: 2px solid; background: var(--accent); }
+
+/* Guess history and ranking */
+.solo-play .game-panel > :is(.guess-records, .daily-ranking) {
+  border: 2px solid var(--ink);
+  border-radius: 20px;
+  background: white;
+  box-shadow: 0 3px var(--ink);
+  padding: 0;
+  overflow: hidden;
+}
+.solo-play :is(.guess-records, .daily-ranking) > b {
+  padding: 8px 14px;
+  background: var(--accent);
+  border-bottom: 1.5px solid;
+  color: var(--ink);
+  font: 17px/1.15 var(--ui);
+}
+.solo-play :is(.guess-records, .daily-ranking) ol { padding: 0 10px 5px; }
+.solo-play .guess-records li { padding-block: 7px; }
+.solo-play .guess-records li:first-child { border-radius: 10px; background: #faf8ee; }
+.solo-play .guess-records > small, .solo-play .daily-ranking > p {
+  margin: auto; padding: 3px 6px; font: 15px var(--ui); word-break: keep-all;
+}
+.solo-play .baseball-rules { background: #e6f7f1; padding-inline: 14px; }
+.solo-play .guess-entry span:not(.filled) { border-color: #aba79a; background: white; }
+.solo-play .guess-entry span.filled { background: var(--accent); }
+.solo-play .guess-keys button:enabled { box-shadow: 0 2px var(--ink); }
+.solo-play .guess-keys button:last-child:enabled { background: var(--accent); }
+.solo-play .daily .daily-name { background: #e8f4ff; }
+.solo-play .daily-rate b { color: #295e93; }
+
+/* Darts and yacht */
+.solo-play .darts-scores > div { gap: 2px; flex-direction: column; height: 70px; font: 14px var(--ui); }
+.solo-play .darts-scores b { line-height: 1.1; }
+.solo-play .darts-area {
+  border: 2px solid var(--ink); border-radius: 22px;
+  background: radial-gradient(#eac7b6 1px, transparent 1.5px) 0 0 / 16px 16px, #fff1e9;
+}
+.solo-play .yacht-tray {
+  background: radial-gradient(ellipse at top, #579b84, #286556);
+  box-shadow: inset 0 0 0 5px #ffffff26, inset 0 4px 14px #193e32a6;
+}
+.solo-play .yacht-block, .solo-play .yacht-total, .solo-play .yacht-sum { border-radius: 10px; overflow: hidden; }
+.solo-play .yacht-total { background: var(--ink); }
+.solo-play .yacht-total b { background: var(--accent); }
+.solo-play .yacht-row + .yacht-row { border-color: #d9d3c6; }
+
+@media (min-width: 800px) {
+  .solo-play > header { padding: 12px 28px 6px; }
+  .solo-play .play-goal { display: block; margin-right: auto; padding: 5px 14px; border-radius: 20px; background: var(--accent); font: 16px var(--ui); }
+  .solo-play .game-title .pen { margin-bottom: 10px; font-size: 18px; }
+  .solo-play .game-panel .players > div { height: 54px; font-size: 18px; }
+  .solo-play .darts-scores > div { flex-direction: row; gap: 12px; padding-inline: 16px; }
+  .solo-play .darts-scores b { order: 1; margin-left: auto; }
+  .solo-play .darts-scores small { font-size: 16px; }
+  .solo-play .game-panel :is(.guess-records, .daily-ranking) > b { padding: 14px 20px; font-size: 21px; }
+  .solo-play .guess-records > small, .solo-play .daily-ranking > p { font-size: 18px; }
+  .solo-play .guess-records > small::before, .solo-play .daily-ranking > p::before {
+    display: block; content: ""; width: 150px; height: 80px; margin: 0 auto 16px;
+    background: url("./solo-art/cat.svg") center / contain no-repeat;
+  }
+  .solo-play .players:not(.darts-scores) { flex-direction: column; }
+  .solo-play .players:not(.darts-scores) > div { flex: none; }
+  .solo-play .match-board .move-controls { flex-wrap: wrap; justify-content: center; }
+  .solo-play .match-board .move-controls span { text-align: center; flex: 1 0 100%; }
+  .solo-play .move-controls button { padding-inline: 20px; font-size: 17px; }
+}
+@media (min-width: 800px) and (min-height: 680px) {
+  .solo-play .match-board .game-title:not(:has(.result-face))::before {
+    content: ""; display: block; height: 10cqh; margin: 0 auto -4px;
+    background: url("./solo-art/cat.svg") center bottom / contain no-repeat;
+  }
+}
+@media (max-width: 799px) {
+  .solo-play .game-panel { padding-inline: 14px; }
+  .solo-play .match-board .game-title .pen { display: none; }
+  .solo-play .guess-game .game-title h2 { font-size: clamp(19px, 3.5cqh, 26px); }
+  .solo-play .guess-records { min-height: 80px; }
+  .solo-play .guess-keys { margin-bottom: 3px; }
+}
+@container (height < 660px) {
+  .solo-play > header { padding-block: calc(env(safe-area-inset-top) + 4px) 4px; min-height: 48px; }
+  .solo-play .game-panel { gap: 6px; }
+  .solo-play .game-title .pen { font-size: 15px; margin-bottom: 0; }
+  .solo-play .game-panel h2 { font-size: 21px; }
+  .solo-play .game-panel .players > div { font-size: 14px; }
+  .solo-play .game-actions button:enabled { font-size: 16px; }
+}
+@media (min-width: 800px) and (max-height: 710px) {
+  .solo-play > .game-panel:has(> .guess-records, > .daily-ranking) {
+    gap: clamp(6px, 1.5cqh, 10px);
+    padding-block: 12px;
+  }
+  .solo-play > .game-panel .game-title h2 { font-size: clamp(22px, 4.3cqh, 28px); }
+  .solo-play .game-title .pen { margin-bottom: 5px; }
+  .solo-play .game-panel .players > div { font-size: 17px; }
+}
+@media (hover: hover) {
+  .solo-play > header button:hover, .solo-play .guess-keys button:enabled:not([data-mark]):hover,
+  .solo-play .tic button:enabled:not(.selected):hover { background: #fff0bc; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .solo-play .turn-track i { transition: width .24s ease; }
+}
