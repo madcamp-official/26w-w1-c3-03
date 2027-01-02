@@ -360,14 +360,14 @@ node server/index.mjs
 
 ## 몰캠 게시판
 
-로그인 없이 읽고 쓸 수 있다. 서버가 발급한 브라우저별 `flow_board` 쿠키로 내 글을 구분한다. 쿠키를 삭제하면 이전 작성자 표시를 복원할 수 없다. 고양이 별명은 중복될 수 있다.
+로그인 없이 읽고 쓸 수 있다. 서버가 발급한 브라우저별 `flow_board` 쿠키로 내 글을 구분한다. 쿠키를 삭제하면 이전 작성자 표시를 복원할 수 없다. 게시글과 댓글의 공개 별명은 모두 ‘몰입냥이’로 표시하며, `cat`은 고양이 그림을 고르는 데 사용한다.
 
 새 글 저장이 끝나면 서버는 연결된 클라이언트에 `board_post` 이벤트로 `{ id, category }`만 전송한다. 목록은 각 브라우저의 쿠키로 다시 조회한다. 댓글이나 등록 실패에는 이 이벤트를 보내지 않는다.
 
 | 요청 | 입력 | 응답 |
 | --- | --- | --- |
 | GET /api/auth/board | 선택 쿼리 `category`, `before` (마지막 글 ID) | `cat`, 최신순 `posts` 최대 20개, `more` |
-| POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
+| POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담, 홍보), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
 | GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments` |
 | POST /api/auth/board?id=글ID | JSON `body` 1~200자 | 201 및 부모 글 `id` |
 | POST /api/auth/board?id=글ID | JSON `reaction` (heart, laugh, sad, ok, no, zzz), `on` (true면 달기, false면 취소), 선택 `entry` (댓글 ID, 없으면 글) | 200 및 해당 글·댓글의 `reactions` |

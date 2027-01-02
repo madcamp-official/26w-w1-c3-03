@@ -1,17 +1,7 @@
 .home .home-links { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
 .home-links .community-open { display:flex; align-items:center; gap:6px; background:#ffc37b; border:1.5px solid; font-size:clamp(14px,4cqw,17px) }
 .album-face.board-face { flex:none; width:34px; margin:0 }
-/* Load Hangul once on board entry. Keep the system face if a slow download
-   would otherwise change glyph widths while the user is typing. */
-@font-face {
-  font-family:"Board Noto KR";
-  src:local("Noto Sans KR Variable"),url("@fontsource-variable/noto-sans-kr/files/noto-sans-kr-korean-wght-normal.woff2") format("woff2");
-  font-weight:100 900;
-  font-display:optional;
-  unicode-range:U+1100-11FF,U+3130-318F,U+AC00-D7A3;
-}
 .community {
-  --text:"Board Noto KR",system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
   display:flex; flex-direction:column; color:var(--ink); --gutter:clamp(14px,5cqw,24px); font:500 14px/1.55 var(--text)
 }
 .community > header { background:var(--green); border-bottom:1px solid var(--ink); flex:none }
@@ -22,6 +12,11 @@
 .community button:disabled { opacity:.55 }
 .community nav { display:flex; gap:8px; padding:18px var(--gutter) 12px }
 .community nav button { flex:1; min-height:42px; border:1px solid var(--muted); font:700 14px var(--text) }
+.community nav [data-kind="같이해요"] { flex:1.4 }
+.community nav [data-kind="홍보"]:not([aria-pressed=true]) { background:#e8ddff }
+.project-intro { display:flex; align-items:center; gap:10px; padding:12px; border-radius:16px; background:#f1eaff; font-size:13px; word-break:keep-all }
+.project-intro b { font:19px var(--ui) }
+.thread a { color:#523693; text-underline-offset:3px; overflow-wrap:anywhere }
 .community nav [aria-pressed=true] { background:var(--ink); color:var(--green); border-color:var(--ink) }
 .board-feed:not([hidden]),.board-editor { display:flex; flex-direction:column; min-height:0; flex:1 }
 .board-scroll { min-height:0; flex:1; overflow-y:auto; overscroll-behavior:contain; padding:0 var(--gutter) 20px }
@@ -31,6 +26,7 @@
 .post-row .board-tag { background:#f2f5df; justify-self:end }
 .post-row [data-kind="같이해요"] { background:var(--green) }
 .post-row [data-kind="질문"] { background:#ffda96 }
+.post-row [data-kind="홍보"] { background:#e8ddff }
 .post-row b { grid-column:1/-1; font:21px/1.45 var(--ui); color:var(--ink) }
 .post-row b,.post-row > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
 .post-row strong { font:700 14px var(--text); text-align:right }

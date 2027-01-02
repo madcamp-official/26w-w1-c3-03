@@ -1,3 +1,4 @@
+import { lunchArt } from "../preload";
 import { useState } from "react";
 import type { GameAction, SharedWheelGame } from "../types";
 import { asMeal, MenuPicker } from "./MenuPicker";
@@ -23,7 +24,7 @@ export function SharedWheel({ game, play, archived, menu }: {
             style={{ transform: "rotate(" + rotation + "deg)" }}>
             {game.items.map((name, i) => <span key={i} title={name} className={over && i === game.index ? "chosen" : ""}
               style={{ transform: "rotate(" + i * 60 + "deg) translateY(-34cqw) rotate(" + (-i * 60 - rotation) + "deg)" }}>
-                <img src={"/lunch/" + asMeal(name).icon + ".svg"} alt="" draggable={false} />
+                <img src={lunchArt(asMeal(name).icon)} alt="" draggable={false} />
                 <em>{name}</em>
               </span>)}
           </div>

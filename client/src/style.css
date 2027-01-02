@@ -1,6 +1,5 @@
 @import "@fontsource/bagel-fat-one/latin-400.css";
 @import "@fontsource/jua/latin-400.css";
-@import "@fontsource-variable/noto-sans-kr";
 @import "./fonts/ui.css";
 
 :root {
@@ -9,7 +8,8 @@
   --ink: #191b15;
   --muted: #545b49;
   /* 글꼴은 두 가지만 쓴다. --ui는 제목·버튼·라벨, --text는 흐린 설명과 채팅처럼 읽는 글. */
-  --text: "Noto Sans KR Variable", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  --fallback: "Flow Latin", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --text: "Noto Sans KR Variable", var(--fallback);
   --ui: Jua, var(--text);
   font: 500 15px/1.4 var(--text);
   font-synthesis: none; /* Jua는 굵기가 하나라 가짜 볼드로 뭉개지지 않게 한다. */
@@ -18,6 +18,13 @@
   color: var(--ink);
   letter-spacing: -.35px;
   background: #eae9e4;
+}
+/* The waiting screen starts the same download used by chat and its games.
+   Recompute --ui here too so rare syllables in Jua labels use the same fallback. */
+:where(.waiting, .matched, .chat, .community, .account, .menu-picker) {
+  --text: "Flow Hangul", var(--fallback);
+  --ui: Jua, var(--text);
+  font-family: var(--text);
 }
 * { box-sizing: border-box; }
 body, h1, h2, p { margin: 0; }

@@ -2,6 +2,31 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { connectClient, flushClients, startServer } from "./helpers.mjs";
 
+test("홍보 글은 전체와 홍보 목록에만 나타나며 링크와 댓글을 유지한다", async t => {
+  const app = await startServer(t);
+  const reader = await connectClient(t, app.url);
+  const events = [];
+  reader.on("board_post", post => events.push(post));
+  const board = app.url + "/api/auth/board";
+  const write = (path, data) => fetch(board + path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data),
+  });
+  const body = "캠퍼스 지도\nhttps://example.org/map?a=1&b=2";
+  const created = await write("", { title: "[산책팀] 지도", category: "홍보", body });
+  assert.equal(created.status, 201);
+  const { id } = await created.json();
+  assert.equal((await write("?id=" + id, { body: "잘 써봤어요!" })).status, 201);
+  for (const category of ["", "홍보", "잡담", "같이해요", "질문"]) {
+    const { posts } = await (await fetch(board + "?category=" + category)).json();
+    assert.deepEqual(posts.map(p => p.id), !category || category === "홍보" ? [id] : []);
+  }
+  const detail = await (await fetch(board + "?id=" + id)).json();
+  assert.equal(detail.body, body);
+  assert.equal(detail.comments.length, 1);
+  await flushClients(app, reader);
+  assert.deepEqual(events, [{ id, category: "홍보" }]);
+});
+
 test("board entries are shared, but author identities stay private", async t => {
   const app = await startServer(t);
   const { url } = app;

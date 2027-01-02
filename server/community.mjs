@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import catalog from "./catalog.json" with { type: "json" };
 import { boardRepository } from "./db/board.mjs";
 
-export const boardGroups=["같이해요","질문","잡담"];
+export const boardGroups=["같이해요","질문","잡담","홍보"];
 export const boardEmojis=catalog.boardReactions.map(([key])=>key);
 export const boardReactionLimit=catalog.boardReactionLimit;
 const clean=value=>typeof value==="string"?value.trim():"";

@@ -6,7 +6,8 @@ import { go } from "../motion";
 import { cats, boardReactions, boardReactionLimit } from "../../../server/catalog.json";
 import "./board.css";
 
-const categories = ["전체", "같이해요", "질문", "잡담"];
+const categories = ["전체", "같이해요", "질문", "잡담", "홍보"];
+const authorName = "몰입냥이";
 // 목록에서는 개수만 오고, 글을 열면 내가 단 이모지인지(mine)도 함께 온다.
 type Reaction = { emoji: string; count: number; mine?: number };
 type Entry = { id: number; cat: number; mine: number; writer?: number; created: number; body: string; reactions: Reaction[] };
@@ -40,7 +41,7 @@ export function BoardCat({ index }: { index: number }) {
 
 function Author({ item }: { item: Entry }) {
   return <span className="post-author"><BoardCat index={item.cat} />
-    {cats[item.cat][0]}{item.mine ? " (나)" : ""}{item.writer ? " · 글쓴이" : ""} · {age(item.created)}
+    {authorName}{item.mine ? " (나)" : ""}{item.writer ? " · 글쓴이" : ""} · {age(item.created)}
   </span>;
 }
 
@@ -95,9 +96,21 @@ function Reactions({ item, react }: { item: Entry; react: (item: Entry, emoji: s
   </div>;
 }
 
+function ProjectBody({ text }: { text: string }) {
+  return <p>{text.split(/(https?:\/\/[^\s<>"']+)/gi).map((part, index) => {
+    if (index % 2 === 0) return part;
+    const href = part.replace(/[.,!?;:。，]+$/u, "");
+    try {
+      const url = new URL(href);
+      if (url.username || url.password) return part;
+      return <span key={index}><a href={url.href} target="_blank" rel="noopener noreferrer ugc">{href}</a>{part.slice(href.length)}</span>;
+    } catch { return part; }
+  })}</p>;
+}
+
 function Filters({ value, select, writing = false }: { value: string; select: (s: string) => void; writing?: boolean }) {
   return <nav aria-label="게시글 분류">{categories.slice(writing ? 1 : 0).map(c =>
-    <button type="button" key={c} aria-pressed={value === c} onClick={() => select(c)}>{c}</button>)}</nav>;
+    <button type="button" key={c} data-kind={c} aria-pressed={value === c} onClick={() => select(c)}>{c}</button>)}</nav>;
 }
 
 const prompts: Record<string, string> = {
@@ -105,6 +118,7 @@ const prompts: Record<string, string> = {
   같이해요: "같이 밥 먹거나 산책할 친구를 찾아보세요.",
   질문: "막힌 코드부터 캠퍼스 생활까지 물어보세요.",
   잡담: "오늘 있었던 소소한 일을 들려주세요.",
+  홍보: "몰입캠프에서 만든 프로젝트와 체험 링크를 공유해 주세요.",
 };
 
 export function BoardScreen({ home }: { home: () => void }) {
@@ -125,6 +139,7 @@ export function BoardScreen({ home }: { home: () => void }) {
   const list = useRef<HTMLDivElement>(null);
   const bottom = useRef(false);
   const writing = view === "write";
+  const promoting = draftCategory === "홍보";
   const drafts = useRef(new Map<number, string>());
   function updateComment(text: string) {
     if (typeof view !== "number") return;
@@ -283,7 +298,7 @@ export function BoardScreen({ home }: { home: () => void }) {
       const result = await request(writing ? "" : "?id=" + view, writing ? { title, body, category: draftCategory } : { body });
       setTitle(""); setBody("");
       if (writing) {
-        filter("전체");
+        filter(promoting ? "홍보" : "전체");
         change(result.id);
       } else {
         updateComment("");
@@ -298,45 +313,51 @@ export function BoardScreen({ home }: { home: () => void }) {
   return <main className="community">
     <header>
       <button aria-label="뒤로 가기" disabled={saving} onClick={back}>←</button>
-      <h1>{writing ? "글쓰기" : "몰캠 게시판"}</h1>
+      <h1>{writing ? promoting ? "홍보 글쓰기" : "글쓰기" : "몰캠 게시판"}</h1>
       {writing ? <button className="board-action" disabled={saving || !title.trim() || !body.trim()} onClick={submit}>등록</button>
-        : view === null ? <button className="board-action" onClick={writePost}>＋ 글쓰기</button>
+        : view === null ? <button className="board-action" onClick={writePost}>{category === "홍보" ? "＋ 홍보하기" : "＋ 글쓰기"}</button>
         : post && <button className="board-tag" onClick={() => { if (!saving) { filter(post.category); back(); } }}>{post.category}</button>}
     </header>
     {error && <div role="alert">{error} {error === "불러오지 못했어요." && <button onClick={() => reload(v => v + 1)}>다시 시도</button>}</div>}
     <section hidden={view !== null} className="board-feed">
       <Filters value={category} select={filter} />
       <div className="board-scroll" ref={list}>
+        {category === "홍보" && posts.length > 0 && <div className="project-intro">
+          <BoardCat index={4} /><div><b>몰입캠프 팀 프로젝트</b><br />다른 팀의 작품을 써 보고 댓글을 남겨 보세요.</div>
+        </div>}
         {posts.map(p => <button key={p.id} className="post-row" onClick={() => openPost(p.id)}>
           <Author item={p} /><span className="board-tag" data-kind={p.category}>{p.category}</span>
           <b>{p.title}</b><span>{p.body}</span><strong><ReactionSummary reactions={p.reactions} />댓글 {p.replies}</strong>
         </button>)}
         {loading ? <p role="status">불러오는 중…</p> : !error && (more ?
           <button className="board-more" onClick={() => setBefore(posts.at(-1)?.id)}>더 보기</button> :
-          posts.length < 3 && <div className={"board-empty feed-invite" + (posts.length ? " compact" : "")}>
-            <BoardCat index={[1, 0, 2, 3][categories.indexOf(category)]} />
-            {!posts.length && <h2>아직 글이 없어요</h2>}
+          posts.length < (category === "홍보" ? 1 : 3) && <div className={"board-empty feed-invite" + (posts.length ? " compact" : "")}>
+            <BoardCat index={[1, 0, 2, 3, 4][categories.indexOf(category)]} />
+            {!posts.length && <h2>{category === "홍보" ? "우리 팀을 소개해요" : "아직 글이 없어요"}</h2>}
             <p>{posts.length && category === "전체" ? "몰캠 친구들에게 어떤 이야기를 들려줄까요?" : prompts[category]}</p>
-            <button className="board-action" onClick={writePost}>{posts.length ? "새 글 쓰기" : "첫 글 쓰기"}</button>
+            <button className="board-action" onClick={writePost}>{category === "홍보" ? "프로젝트 홍보하기" : posts.length ? "새 글 쓰기" : "첫 글 쓰기"}</button>
           </div>)}
       </div>
     </section>
     {writing ? <section className="board-editor board-scroll">
-      <h2>어떤 이야기인가요?</h2>
+      <h2>{promoting ? "어떤 프로젝트를 만들었나요?" : "어떤 이야기인가요?"}</h2>
       <Filters writing value={draftCategory} select={setDraftCategory} />
       <label className="post-field">
         <span>제목 <small>{title.length} / 60</small></span>
-        <textarea rows={1} disabled={saving} aria-label="제목" maxLength={60} placeholder="제목을 적어 주세요"
+        <textarea rows={1} disabled={saving} aria-label="제목" maxLength={60} placeholder={promoting ? "[팀 이름] 프로젝트 이름" : "제목을 적어 주세요"}
           value={title} onChange={e => setTitle(e.target.value.replace(/[\r\n]+/g, " "))} />
       </label>
       <label className="post-field post-content">
         <span>내용 <small>{body.length} / 1000</small></span>
-        <textarea disabled={saving} aria-label="내용" maxLength={1000} placeholder="몰캠 친구들에게 하고 싶은 이야기를 적어 주세요." value={body} onChange={e => setBody(e.target.value)} />
+        <textarea disabled={saving} aria-label="내용" maxLength={1000} placeholder={promoting
+          ? "프로젝트와 추천 기능을 소개해 주세요.\n\n체험 링크나 시연 영상 주소를 https://로 시작해 적으면 바로 열 수 있어요."
+          : "몰캠 친구들에게 하고 싶은 이야기를 적어 주세요."} value={body} onChange={e => setBody(e.target.value)} />
       </label>
-      <p>{alias !== undefined && <BoardCat index={alias} />}<span>공개 별명 · {alias !== undefined ? cats[alias][0] : "익명 고양이"}<br />개인정보는 적지 말아 주세요.</span></p>
+      <p>{alias !== undefined && <BoardCat index={alias} />}<span>공개 별명 · {authorName}<br />개인정보는 적지 말아 주세요.</span></p>
     </section> : view !== null && (post ? <>
       <div className="board-scroll thread" ref={thread}>
-        <Author item={post} /><h2>{post.title}</h2><p>{post.body}</p>
+        <Author item={post} /><h2>{post.title}</h2>
+        {post.category === "홍보" ? <ProjectBody text={post.body} /> : <p>{post.body}</p>}
         <Reactions key={post.id} item={post} react={react} />
         <h3>댓글 {post.comments.length}</h3>
         {post.comments.map(reply => <article key={reply.id}>

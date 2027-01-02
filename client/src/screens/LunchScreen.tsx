@@ -1,3 +1,4 @@
+import { lunchArt } from "../preload";
 import { useScreenBack } from "../useScreenBack";
 import { go } from "../motion";
 import { Cat } from "../Cats";
@@ -9,7 +10,7 @@ import { spinWheel } from "./wheelMotion";
 import "./lunch.css";
 
 function Art({ name }: { name: string }) {
-  return <img draggable={false} className={"food-art " + name} src={"/lunch/" + name + ".svg"} alt="" />;
+  return <img draggable={false} className={"food-art " + name} src={lunchArt(name)} alt="" />;
 }
 
 const hotDishes = new Set([

@@ -13,7 +13,7 @@ function source(name) {
   return stripTypeScriptTypes(code).replace(/^import [^;]+;/gm, "").replace(/^export \{ pieces \};/gm, "").replaceAll("export ", "");
 }
 
-test("각 소품은 기존 칭호의 목표를 채운 시점부터 저장할 수 있고 다른 계정과 분리된다", () => {
+test("각 소품은 획득 목표를 채운 시점부터 저장할 수 있고 다른 계정과 분리된다", () => {
   const storage = new Map();
   const ctx = {
     titles, pieces: items, createContext() {}, useEffect() {},
@@ -46,9 +46,12 @@ test("각 소품은 기존 칭호의 목표를 채운 시점부터 저장할 수
   assert.equal(guest.save([]), false);
 });
 
-test("소품 9종은 칭호와 연결되고 부위별로 세 개씩이다", () => {
-  for (const id of Object.keys(items)) assert.ok(titles[id]);
-  for (const slot of [0, 1, 2]) assert.equal(Object.values(items).filter(p => p.slot === slot).length, 3);
+test("소품 36종은 각자 그림이 있고 부위별로 12개씩이다", () => {
+  for (const id of Object.keys(items)) {
+    const svg = readFileSync(new URL("../../client/public/closet/" + id + ".svg", import.meta.url), "utf8");
+    assert.match(svg, /<svg /);
+  }
+  for (const slot of [0, 1, 2]) assert.equal(Object.values(items).filter(p => p.slot === slot).length, 12);
 });
 
 test("매칭은 부위별 허용된 소품만 상대에게 전달하고 다음 방에는 이전 장식을 남기지 않는다", async t => {
