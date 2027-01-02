@@ -44,8 +44,24 @@
   .page.home:has(.home-shortcuts) {
     grid-template-rows: auto 1fr auto auto auto auto auto 1fr;
   }
-  .page.home > nav.home-shortcuts { grid-area: 6 / 1; margin: 0; }
+  .page.home > :is(button.primary, nav.home-shortcuts) { max-width: 480px; }
+  .page.home > nav.home-shortcuts {
+    grid-area: 6 / 1;
+    margin: 0;
+    gap: clamp(9px, 1.3cqw, 16px);
+  }
+  .home-shortcuts button {
+    height: clamp(68px, 11.5cqh, 100px);
+    font-size: clamp(16px, 1.8cqw, 20px);
+    gap: clamp(4px, .85cqh, 8px);
+  }
+  .home-shortcuts svg { height: clamp(28px, 4.8cqh, 42px); }
   .page.home > small[role] { grid-area: 7 / 1; }
+}
+@media (min-width: 800px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .home-shortcuts button, .home > .primary svg { transition: translate .16s ease; }
+  .home-shortcuts button:enabled:hover:not(:active) { translate: 0 -3px; }
+  .home > .primary:enabled:hover svg { translate: 4px 0; }
 }
 @media (max-width: 799px) {
   @container (height < 680px) {
