@@ -122,9 +122,9 @@ test("split admin HTTP routes, daily totals, log slots and session writes agains
       ConditionExpression: "attribute_not_exists(id)" }));
     tracked.set(JSON.stringify([tables.roomsTable, metric]), [tables.roomsTable, { id: metric }]);
     room.databaseRecord = await rooms.saveRoom(room);
-    await rooms.countMessage(room, midnight);
+    await rooms.countMessage(room, midnight, "a");
     await rooms.endRoom(room, midnight + 1000);
-    await assert.rejects(rooms.countMessage(room, midnight), { name: "TransactionCanceledException" });
+    await assert.rejects(rooms.countMessage(room, midnight, "a"), { name: "TransactionCanceledException" });
     const report = await admin.report(midnight + 2000, 7);
     assert.equal(report.hours[23], 1);
     assert.deepEqual(report.series.at(-2), {

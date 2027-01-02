@@ -66,7 +66,7 @@ test("split album markRead guards the session and compares the album version", a
 test("guest merge keeps existing unread state and writes marker atomically", async () => {
   let transaction;
   const client = { async send(command) {
-    if (command instanceof GetCommand) return { Item: {
+    if (command instanceof GetCommand) return command.input.TableName === "imports" ? {} : { Item: {
       username: "name", cat: 0, first_met: 50, encounters: 3, unread: 0, version: 2,
     } };
     if (command instanceof QueryCommand) return { Items: [] };
@@ -83,4 +83,14 @@ test("guest merge keeps existing unread state and writes marker atomically", asy
   assert.equal(transaction[3].Put.Item.encounters, 5);
   assert.equal(transaction[3].Put.Item.unread, 0);
   assert.equal(transaction[3].Put.ExpressionAttributeValues[":old"], 2);
+});
+
+test("split album uses the HTTP repository contract to reject malformed requests", async () => {
+  const album = createSplitAlbum({ send() { assert.fail("invalid request accessed storage"); } }, {
+    albumsTable: "album", encountersTable: "encounters", accountsTable: "accounts",
+    sessionsTable: "sessions", importsTable: "imports", size: 2,
+  });
+  assert.equal(await album.syncAlbum("Name", { action: "meet", cat: 0, requestId: ["a".repeat(32)] }), null);
+  assert.equal(await album.syncAlbum("Name", { action: "load", guest: [undefined, null] }), null);
+  assert.equal(await album.syncAlbum("Name", { action: "other", cat: 0 }), null);
 });

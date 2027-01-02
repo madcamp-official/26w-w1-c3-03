@@ -21,7 +21,8 @@ test("split signup writes account and activity atomically with a normalized key"
 });
 
 test("split signup distinguishes duplicate username from other transaction failures", async () => {
-  const cancelled = Object.assign(new Error("cancelled"), { name: "TransactionCanceledException" });
+  const cancelled = Object.assign(new Error("cancelled"), { name: "TransactionCanceledException",
+    CancellationReasons: [{ Code: "ConditionalCheckFailed" }] });
   let exists = true;
   const client = { async send(command) {
     if (command instanceof GetCommand) return { Item: exists ? {

@@ -19,12 +19,15 @@ test("split rooms atomically save the room and both participants", async () => {
   assert.ok(calls[0].input.TransactItems.slice(1).every(item => item.Put.Item.room_id === room.id));
 
   room.databaseRecord = record;
-  await rooms.countMessage(room, Date.parse("2027-01-02T00:00:00+09:00"));
+  const sentAt = Date.parse("2027-01-02T00:00:00+09:00");
+  await rooms.countMessage(room, sentAt, "other");
+  await rooms.countMessage(room, sentAt, "a");
   await rooms.endRoom(room, 200);
   assert.ok(calls[1] instanceof TransactWriteCommand);
-  const [total, daily] = calls[1].input.TransactItems.map(item => item.Update);
-  assert.equal(total.ConditionExpression, "#status = :active");
-  assert.match(daily.Key.id, /^METRIC#MESSAGES#2027-01-02#\d{2}$/);
+  const [participant, total, daily] = calls[1].input.TransactItems;
+  assert.equal(participant.ConditionCheck.Key.id, record.participantIds.get("a"));
+  assert.equal(total.Update.ConditionExpression, "#status = :active");
+  assert.match(daily.Update.Key.id, /^METRIC#MESSAGES#2027-01-02#\d{2}$/);
   assert.equal(calls[2].input.ExpressionAttributeValues[":end"], 200);
   assert.equal(JSON.stringify(calls).includes("MESSAGE#"), false);
 });

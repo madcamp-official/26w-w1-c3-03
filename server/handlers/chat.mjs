@@ -1,3 +1,4 @@
+import { activeOutfitSession, publicOutfit } from "../outfit.mjs";
 import { publicTitle } from "../achievements.mjs";
 import { USER_STATUS } from "../state.mjs";
 import { closeRoom } from "../services/rooms.mjs";
@@ -18,6 +19,15 @@ export function registerChatHandlers(socket, context) {
     if (now >= room.expiresAt) return closeRoom(socket, context);
     return room;
   }
+
+  socket.on("set_outfit", items => {
+    const room = currentRoom();
+    if (!room || !Array.isArray(items) || !activeOutfitSession(socket.data, store)) return;
+    const outfit = publicOutfit(items);
+    if (items.length && !outfit) return;
+    socket.data.outfit = outfit;
+    socket.to(room.id).emit("partner_outfit", outfit ?? []);
+  });
 
   socket.on("set_title", id => {
     const title = publicTitle(id);
@@ -82,9 +92,9 @@ export function registerChatHandlers(socket, context) {
     socket.emit("new_message", { sender: "me", text, sentAt });
     partnerSocket.emit("new_message", { sender: "partner", text, sentAt });
     if (store.driver === "dynamodb") {
-      room.persistence = store.track(room.persistence.then(() => store.countMessage(room, sentAt)));
+      room.persistence = store.track(room.persistence.then(() => store.countMessage(room, sentAt, socket.id)));
     } else {
-      store.countMessage(room, sentAt);
+      store.countMessage(room, sentAt, socket.id);
     }
   });
 

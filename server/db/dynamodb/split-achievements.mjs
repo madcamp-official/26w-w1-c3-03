@@ -21,7 +21,7 @@ export function createSplitAchievements(client, { countsTable, secretsTable, acc
     return items;
   }
 
-  async function sync(username, snapshot, session) {
+  async function syncAchievements(username, snapshot, session) {
     const { source, clicks, wins, spins, secrets = [] } = snapshot ?? {};
     if (typeof source !== "string" || !/^[a-f0-9]{32}$/.test(source) ||
         ![clicks, wins, spins].every(value => Number.isInteger(value) && value >= 0 && value <= 2147483647) ||
@@ -39,6 +39,7 @@ export function createSplitAchievements(client, { countsTable, secretsTable, acc
       for (const [field, value] of Object.entries({ clicks, wins, spins })) {
         next[field] = Math.max(old?.[field] ?? 0, value);
       }
+      const updateSource = ["clicks", "wins", "spins"].some(field => next[field] > (old?.[field] ?? 0));
       const now = Date.now();
       const known = new Set(oldSecrets.map(item => item.secret));
       const newSecrets = [...new Set(secrets)].filter(secret => !known.has(secret));
@@ -48,14 +49,14 @@ export function createSplitAchievements(client, { countsTable, secretsTable, acc
         { ConditionCheck: { TableName: sessionsTable, Key: { token_hash: session.tokenHash },
           ConditionExpression: "username = :username AND authVersion = :version AND expires_at > :now",
           ExpressionAttributeValues: { ":username": owner, ":version": session.authVersion, ":now": now } } },
-        { Put: { TableName: countsTable, Item: next,
+        ...(updateSource ? [{ Put: { TableName: countsTable, Item: next,
           ConditionExpression: old ? "#version = :version" : "attribute_not_exists(username)",
           ...(old ? { ExpressionAttributeNames: { "#version": "version" },
-            ExpressionAttributeValues: { ":version": old.version } } : {}) } },
+            ExpressionAttributeValues: { ":version": old.version } } : {}) } }] : []),
         ...newSecrets.map(secret => ({ Put: { TableName: secretsTable, Item: { username: owner, secret },
           ConditionExpression: "attribute_not_exists(username)" } })),
       ];
-      await client.send(new TransactWriteCommand({ TransactItems: items }));
+      if (items.length > 2) await client.send(new TransactWriteCommand({ TransactItems: items }));
       const [counts, allSecrets] = await Promise.all([query(countsTable, owner), query(secretsTable, owner)]);
       const total = { clicks: 0, wins: 0, spins: 0 };
       for (const row of counts) for (const field of Object.keys(total)) {
@@ -67,5 +68,5 @@ export function createSplitAchievements(client, { countsTable, secretsTable, acc
     });
   }
 
-  return { sync };
+  return { sync: syncAchievements, syncAchievements };
 }

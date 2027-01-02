@@ -1,5 +1,5 @@
 import { GetCommand, TransactGetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
-import { retry } from "./client.mjs";
+import { conflict, retry } from "./client.mjs";
 
 // These operations are the first part of the split-table adapter.
 // The application still uses the existing adapter until all repositories exist.
@@ -54,7 +54,7 @@ export function createSplitAccounts(client, { accountsTable, activityTable, sess
     return result.Item ? undefined : { username: profile.username };
   }
 
-  async function login(expected, key, tokenHash, expiresAt, previousHash, now) {
+  async function loginOnce(expected, key, tokenHash, expiresAt, previousHash, now) {
     if (!sessionsTable) throw new Error("Session table is required");
     const username = expected.username.toLowerCase();
     const previous = previousHash ? await client.send(new GetCommand({
@@ -100,7 +100,7 @@ export function createSplitAccounts(client, { accountsTable, activityTable, sess
       await client.send(new TransactWriteCommand({ TransactItems: items }));
       return true;
     } catch (error) {
-      if (error.name === "TransactionCanceledException") {
+      if (conflict(error)) {
         const current = await find(expected.username);
         if (!current || current.authVersion !== expected.authVersion ||
             current.passwordVersion !== expected.passwordVersion ||
@@ -110,7 +110,7 @@ export function createSplitAccounts(client, { accountsTable, activityTable, sess
     }
   }
 
-  async function logout(tokenHash) {
+  async function logoutOnce(tokenHash) {
     const response = await client.send(new GetCommand({
       TableName: sessionsTable, Key: { token_hash: tokenHash }, ConsistentRead: true,
     }));
@@ -131,7 +131,7 @@ export function createSplitAccounts(client, { accountsTable, activityTable, sess
     ] }));
   }
 
-  async function signup(username, salt, passwordHash, registeredAt = Date.now()) {
+  async function signupOnce(username, salt, passwordHash, registeredAt = Date.now()) {
     const key = username.toLowerCase();
     try {
       await client.send(new TransactWriteCommand({
@@ -162,12 +162,16 @@ export function createSplitAccounts(client, { accountsTable, activityTable, sess
       }));
       return { changes: 1 };
     } catch (error) {
-      if (error.name === "TransactionCanceledException" && await find(username)) {
+      if (conflict(error) && await find(username)) {
         return { changes: 0 };
       }
       throw error;
     }
   }
 
-  return { find, signup, session, owner, member, login, logout };
+  return { find, session, owner, member,
+    signup: (...args) => retry(() => signupOnce(...args)),
+    login: (...args) => retry(() => loginOnce(...args)),
+    logout: hash => retry(() => logoutOnce(hash)),
+  };
 }

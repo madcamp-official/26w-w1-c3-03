@@ -25,7 +25,11 @@ test("같은 계정의 별도 세션에서 글과 댓글을 관리하고 공유 
   const path = "board?id=" + id;
   const read = async cookie => (await request(path,cookie)).json();
   assert.equal((await request(path,first,{body:"댓글"})).status,201);
-  assert.equal((await (await request("board",second)).json()).posts[0].mine,1);
+  const listed = async cookie => (await (await request("board",cookie)).json()).posts[0];
+  for(const cookie of [first,second]){
+    const item = await listed(cookie);
+    assert.deepEqual([item.mine,item.writer,(await read(cookie)).writer],[1,1,1]);
+  }
   const detail = await read(second);
   const commentId = detail.comments[0].id;
   assert.deepEqual([detail.mine,detail.comments[0].mine,detail.comments[0].writer],[1,1,1]);
@@ -36,14 +40,26 @@ test("같은 계정의 별도 세션에서 글과 댓글을 관리하고 공유 
   const removeReply = {...remove,commentId};
   for(const cookie of [browser,other]){
     const view = await read(cookie);
-    assert.deepEqual([view.mine,view.comments[0].mine],[0,0]);
+    assert.deepEqual([view.mine,view.writer,(await listed(cookie)).writer],[0,0,0]);
+    assert.deepEqual([view.comments[0].mine,view.comments[0].writer],[0,1]);
     for(const data of [edit,reply,remove,removeReply])
       assert.equal((await request(path,cookie,{...data,username:"Board_A"})).status,403);
   }
   for(const data of [edit,reply])assert.equal((await request(path,second,data)).status,200);
   const updated = await read(first);
   assert.deepEqual([updated.body,updated.comments[0].body],[edit.body,reply.body]);
+  assert.equal(updated.writer,1);
+  const response = await request(path,second,{body:"답글",replyTo:commentId});
+  assert.equal(response.status,201);
+  const {replyId} = await response.json();
+  for(const cookie of [first,other]){
+    const child = (await read(cookie)).comments.find(c => c.id === replyId);
+    assert.deepEqual([child.writer,child.mine,child.anonymousNo],[1,Number(cookie===first),undefined]);
+  }
   await request("logout",first,{});
+  assert.equal((await read(first)).writer,0);
+  assert.equal((await read(second)).writer,1);
+  assert.equal((await request(path,second,{...remove,commentId:replyId})).status,200);
   assert.equal((await request(path,first,remove)).status,403);
   assert.equal((await request(path,second,removeReply)).status,200);
   assert.deepEqual((await read(second)).comments,[]);
@@ -68,6 +84,8 @@ test("비회원 글과 댓글은 각각 작성한 브라우저만 수정·삭제
   const path = "?id=" + id;
   await send(path, friend, {body:"저요"});
   const initial = await get(path);
+  assert.equal(initial.writer,1);
+  assert.equal(initial.comments[0].writer,0);
   const commentId = initial.comments[0].id;
   const edit = {action:"edit", category:"같이해요", title:"저녁 약속", body:"  여섯 시  "};
   const reply = {action:"edit", commentId, body:"저도 갈게요"};

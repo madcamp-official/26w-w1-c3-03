@@ -1,4 +1,4 @@
-import { GetCommand, ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, ScanCommand, TransactGetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { createBoardDeletion } from "./split-board-delete.mjs";
 import { retry } from "./client.mjs";
 
@@ -27,43 +27,49 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
     reactions: Object.fromEntries(Object.entries(item).filter(([key]) => key.startsWith("reaction_"))
       .map(([key, count]) => [key.slice("reaction_".length), count])) };
 
-  async function allEntries() {
+  async function boardEntries(filter, names, values) {
     const items = [];
     let cursor;
     do {
       const page = await client.send(new ScanCommand({
         TableName: entriesTable, ConsistentRead: true, ExclusiveStartKey: cursor,
+        FilterExpression: "attribute_not_exists(deleting) AND " + filter,
+        ExpressionAttributeNames: names, ExpressionAttributeValues: values,
       }));
       items.push(...(page.Items ?? []));
       if (items.length > 20000) throw new Error("Board scan budget exceeded");
       cursor = page.LastEvaluatedKey;
     } while (cursor);
-    return items.filter(item => !item.deleting && (item.kind === "post" || item.kind === "comment"));
+    return items;
   }
 
   async function post(id) {
-    const item = await get(postKey(id));
-    if (item?.deleting) return undefined;
-    const record = publicRecord(item);
-    if (!record || !record.hasPhoto) return record;
-    if (!photosTable) throw new Error("Photos table is required");
-    const photo = (await client.send(new GetCommand({
-      TableName: photosTable, Key: { id: String(id) }, ConsistentRead: true,
-    }))).Item;
-    return { ...record, photo: photo?.photo };
+    if (!photosTable) {
+      const item = await get(postKey(id));
+      if (item?.hasPhoto) throw new Error("Photos table is required");
+      return item?.deleting ? undefined : publicRecord(item);
+    }
+    const { Responses } = await retry(() => client.send(new TransactGetCommand({ TransactItems: [
+      { Get: { TableName: entriesTable, Key: { id: postKey(id) } } },
+      { Get: { TableName: photosTable, Key: { id: String(id) } } },
+    ] })));
+    const [item, photo] = Responses.map(response => response.Item);
+    return item && !item.deleting ? { ...publicRecord(item), photo: photo?.photo } : undefined;
   }
 
   async function comments(id) {
-    const entries = await allEntries();
-    if (!entries.some(item => item.id === postKey(id))) return [];
-    return entries.filter(item => item.kind === "comment" && item.parent === id)
-      .sort((a, b) => a.entry_id - b.entry_id).map(publicRecord);
+    const post = await get(postKey(id));
+    if (!post || post.deleting) return [];
+    const entries = await boardEntries("kind = :comment AND #parent = :post", { "#parent": "parent" },
+      { ":comment": "comment", ":post": id });
+    return entries.sort((a, b) => a.entry_id - b.entry_id).map(publicRecord);
   }
 
   async function list(category, before) {
-    return (await allEntries()).filter(item => item.kind === "post" && item.entry_id < before &&
-      (!category || item.category === category)).sort((a, b) => b.entry_id - a.entry_id)
-      .slice(0, 21).map(publicRecord);
+    const entries = await boardEntries("kind = :post AND entry_id < :before" + (category ? " AND #category = :category" : ""),
+      category ? { "#category": "category" } : undefined,
+      { ":post": "post", ":before": before, ...(category && { ":category": category }) });
+    return entries.sort((a, b) => b.entry_id - a.entry_id).slice(0, 21).map(publicRecord);
   }
 
   async function reacted(post, author) {
@@ -73,6 +79,8 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
     do {
       const page = await client.send(new ScanCommand({
         TableName: reactionsTable, ConsistentRead: true, ExclusiveStartKey: cursor,
+        FilterExpression: "post_id = :post AND author = :author",
+        ExpressionAttributeValues: { ":post": post, ":author": author },
       }));
       reactions.push(...(page.Items ?? []));
       if (reactions.length > 20000) throw new Error("Reaction scan budget exceeded");
@@ -80,7 +88,6 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
     } while (cursor);
     const grouped = {};
     for (const row of reactions) {
-      if (row.post_id !== post || row.author !== author) continue;
       (grouped[row.entry_id] ??= []).push(row.emoji);
     }
     return grouped;
@@ -91,16 +98,19 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
     return retry(async () => {
       const targetKey = entry === postId ? postKey(entry) : commentKey(entry);
       const markerKey = "REACTION#" + entry + "#" + author;
-      const [target, marker, parent] = await Promise.all([
-        get(targetKey), get(markerKey), entry === postId ? null : get(postKey(postId)),
-      ]);
+      const keys = [targetKey, markerKey, ...(entry === postId ? [] : [postKey(postId)])];
+      const { Responses } = await client.send(new TransactGetCommand({ TransactItems: keys.map(id => ({
+        Get: { TableName: entriesTable, Key: { id } },
+      })) }));
+      const [target, marker, parent] = Responses.map(response => response.Item);
       if (!target || target.deleting || (entry !== postId && (!parent || parent.deleting || target.parent !== postId))) return { status: 404 };
       const mine = marker?.emojis ?? [];
       const reactions = publicRecord(target).reactions;
       if (mine.includes(emoji) === on) return { reactions, mine };
       if (on && mine.length >= limit) return { status: 409 };
       const next = on ? [...mine, emoji] : mine.filter(value => value !== emoji);
-      const count = (reactions[emoji] ?? 0) + (on ? 1 : -1);
+      const prior = reactions[emoji];
+      const count = (prior ?? 0) + (on ? 1 : -1);
       if (count < 0) throw new Error("Invalid reaction count");
       const version = marker?.version ?? 0;
       const key = { entry: String(entry), author_emoji: author + "#" + emoji };
@@ -114,9 +124,10 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
           ...(marker ? { ExpressionAttributeNames: { "#version": "version" },
             ExpressionAttributeValues: { ":version": version } } : {}) } },
         { Update: { TableName: entriesTable, Key: { id: targetKey },
-          UpdateExpression: "ADD #count :change", ConditionExpression: live,
+          UpdateExpression: "ADD #count :change",
+          ConditionExpression: live + (prior === undefined ? " AND attribute_not_exists(#count)" : " AND #count = :prior"),
           ExpressionAttributeNames: { "#count": "reaction_" + emoji },
-          ExpressionAttributeValues: { ":change": on ? 1 : -1 } } },
+          ExpressionAttributeValues: { ":change": on ? 1 : -1, ...(prior !== undefined && { ":prior": prior }) } } },
         reaction,
         ...(entry === postId ? [] : [postCheck(postId)]),
       ] }));
@@ -185,7 +196,7 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
           ConditionExpression: sequence ? "#next = :old" : "attribute_not_exists(id)",
           ...(sequence ? { ExpressionAttributeNames: { "#next": "next" }, ExpressionAttributeValues: { ":old": old } } : {}) } },
         { Put: { TableName: entriesTable, Item: { id: "RATE#" + entry.author, recent: [...recent, entry.created],
-          version: rateVersion + 1, ttlExpiresAt: Math.ceil((entry.created + 60000) / 1000) },
+          version: rateVersion + 1, ttlExpiresAt: Math.ceil((Math.max(entry.created, ...recent) + 60000) / 1000) },
           ConditionExpression: rate ? "#version = :version" : "attribute_not_exists(id)",
           ...(rate ? { ExpressionAttributeNames: { "#version": "version" }, ExpressionAttributeValues: { ":version": rateVersion } } : {}) } },
         { Put: { TableName: entriesTable, Item: record, ConditionExpression: "attribute_not_exists(id)" } },

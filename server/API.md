@@ -384,7 +384,7 @@ node server/index.mjs
 
 수정과 삭제는 작성자만 가능하다. 작성자가 다르면 403, 대상이 없거나 댓글이 해당 글에 속하지 않으면 404를 반환한다. 글을 삭제하면 소속 댓글도 삭제하고, 글이나 댓글에 달린 이모지도 함께 삭제한다.
 
-`cat`은 고양이 번호, `created`는 밀리초 단위 시각이다. `mine`은 내 글 여부, 댓글의 `writer`는 원글 작성자 여부를 0 또는 1로 표시한다. 목록의 `replies`는 댓글 수다.
+`cat`은 고양이 번호, `created`는 밀리초 단위 시각이다. `mine`은 내가 작성했으면 1, 아니면 0이다. 게시글 목록과 본문에서 `writer`는 `mine`과 같다. 댓글과 답글에서 `writer`는 원글 작성자가 썼으면 1, 아니면 0이다. 목록의 `replies`는 댓글 수다.
 
 `reactions`는 `{ emoji, count, mine }` 배열이며 1개 이상인 이모지만 담는다. 목록에는 `mine`이 없다. 한 사람이 글이나 댓글 하나에 서로 다른 이모지를 5개까지 달 수 있고, 넘으면 409를 반환한다. 이모지 종류와 제한은 `server/catalog.json`에 있다.
 
@@ -397,9 +397,9 @@ node server/index.mjs
 | GET /api/auth/word | 없음 | 혼자 하는 단어 맞추기의 `word` 하나. 판정은 화면이 하며 오늘의 단어와 관계없다 |
 | GET /api/auth/daily | 없음 | 아래의 상태 |
 | POST /api/auth/daily | `{ "action": "start" }` | 오늘의 도전을 시작한 상태. 이미 시작했으면 그대로 둔다 |
-| POST /api/auth/daily | `{ "action": "guess", "day": "2027-01-10", "text": "ㅅㅜㅂㅏㄱ" }` | 추측을 반영한 상태. 이미 맞혔으면 바꾸지 않는다 |
+| POST /api/auth/daily | `{ "action": "guess", "day": "2027-01-10", "text": "ㅅㅜㅂㅏㄱ" }` | 추측을 반영한 상태. 이미 맞혔거나 이미 낸 답이면 바꾸지 않는다 |
 
-상태는 `{ day, username, total, ranking, play }`다. `day`는 한국 시간의 날짜, `total`은 맞힌 사람 수다. `ranking`은 먼저 맞힌 순서로 100명까지이며 항목은 `rank`, `name`(아이디 또는 몰입냥이), `solvedAt`(맞힌 시각, ms), `elapsed`(걸린 시간, ms), `tries`이고 내 기록에만 `mine: true`가 있다. `play`는 시작 전에는 `null`, 진행 중에는 `{ guesses: [{ text, marks }] }`다. 맞힌 뒤에는 `answer`와 내 랭킹 항목인 `result`를 더한다. 맞히기 전에는 정답을 보내지 않는다.
+상태는 `{ day, username, admin, total, started, ranking, play }`다. `day`는 한국 시간의 날짜, `admin`은 관리자로 로그인했는지, `total`은 맞힌 사람 수, `started`는 시작한 사람 수다. 정답률은 `total / started`다. 관리자의 기록은 `total`, `started`, `ranking`에 넣지 않는다. `ranking`은 먼저 맞힌 순서로 100명까지이며 항목은 `rank`, `name`(아이디 또는 몰입냥이), `solvedAt`(맞힌 시각, ms), `elapsed`(걸린 시간, ms), `tries`이고 내 기록에만 `mine: true`가 있다. `play`는 시작 전에는 `null`, 진행 중에는 `{ guesses: [{ text, marks }] }`다. 맞힌 뒤에는 `answer`와 내 랭킹 항목인 `result`를 더한다. 관리자의 `result.rank`는 `null`이다. 맞히기 전에는 정답을 보내지 않는다.
 
 GET은 참여자를 구분하는 HttpOnly 쿠키 `flow_daily`를 발급하고, DB에는 그 해시만 저장한다. 채팅의 브라우저 ID와는 관계없는 값이다. 로그인했으면 계정의 기록을 먼저 찾고, 없으면 이 브라우저의 기록을 쓴다. 손님으로 시작했어도 맞히기 전에 로그인하면 아이디로 기록한다.
 

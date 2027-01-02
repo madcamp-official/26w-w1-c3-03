@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GetCommand, ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, ScanCommand, TransactGetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
 import { createSplitBoard } from "../db/dynamodb/split-board.mjs";
 
 test("board creation reserves sequence and author rate in the same transaction", async () => {
@@ -20,11 +20,14 @@ test("board creation reserves sequence and author rate in the same transaction",
 
 test("board listing scans every page and orders only posts", async () => {
   const client = { async send(command) {
+    if (command instanceof GetCommand) return { Item: { id: "POST#1" } };
     if (!(command instanceof ScanCommand)) throw new Error("Unexpected command");
+    if (command.input.ExpressionAttributeValues[":comment"]) {
+      return { Items: [{ id: "COMMENT#3", entry_id: 3, kind: "comment", parent: 1 }] };
+    }
     return command.input.ExclusiveStartKey
       ? { Items: [{ id: "POST#2", entry_id: 2, kind: "post", category: "질문" }] }
-      : { Items: [{ id: "POST#1", entry_id: 1, kind: "post", category: "질문" },
-          { id: "COMMENT#3", entry_id: 3, kind: "comment", parent: 1 }],
+      : { Items: [{ id: "POST#1", entry_id: 1, kind: "post", category: "질문" }],
         LastEvaluatedKey: { id: "next" } };
   } };
   const board = createSplitBoard(client, { entriesTable: "board" });
@@ -35,8 +38,9 @@ test("board listing scans every page and orders only posts", async () => {
 test("board reaction changes ownership and aggregate in one transaction", async () => {
   let writes;
   const client = { async send(command) {
-    if (command instanceof GetCommand) return command.input.Key.id === "POST#1"
-      ? { Item: { id: "POST#1", entry_id: 1, kind: "post" } } : {};
+    if (command instanceof TransactGetCommand) return { Responses: [
+      { Item: { id: "POST#1", entry_id: 1, kind: "post" } }, {},
+    ] };
     if (command instanceof TransactWriteCommand) { writes = command.input.TransactItems; return {}; }
     throw new Error("Unexpected command");
   } };

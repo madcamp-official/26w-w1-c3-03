@@ -34,9 +34,11 @@ export function createSplitRooms(client, { roomsTable, participantsTable }) {
     return { roomId: room.id, participantIds };
   }
 
-  async function countMessage(room, sentAt = Date.now()) {
-    if (!room.databaseRecord) return;
-    const id = room.databaseRecord.roomId;
+  async function countMessage(room, sentAt, socketId) {
+    const record = room.databaseRecord;
+    const participant = record?.participantIds.get(socketId);
+    if (!participant || !Number.isSafeInteger(sentAt) || sentAt < 0) return;
+    const id = record.roomId;
     const roomCount = { TableName: roomsTable, Key: { id },
       UpdateExpression: "ADD message_count :one",
       ConditionExpression: "#status = :active",
@@ -46,7 +48,10 @@ export function createSplitRooms(client, { roomsTable, participantsTable }) {
     const dailyCount = { TableName: roomsTable, Key: { id: dailyMessageKey(sentAt, id) },
       UpdateExpression: "ADD message_count :one", ExpressionAttributeValues: { ":one": 1 },
     };
-    await retry(() => client.send(new TransactWriteCommand({ TransactItems: [
+    const token = randomUUID();
+    await retry(() => client.send(new TransactWriteCommand({ ClientRequestToken: token, TransactItems: [
+      { ConditionCheck: { TableName: participantsTable, Key: { id: participant },
+        ConditionExpression: "room_id = :room", ExpressionAttributeValues: { ":room": id } } },
       { Update: roomCount }, { Update: dailyCount },
     ] })));
   }

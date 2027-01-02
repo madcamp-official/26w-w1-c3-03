@@ -1,14 +1,18 @@
-import { GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
-import { conflict } from "./client.mjs";
+import { BatchGetCommand, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { parallel, retry } from "./client.mjs";
 
-export function createSplitDaily(client, { wordsTable, playsTable }) {
+export function createSplitDaily(client, { wordsTable, playsTable, administratorsTable }) {
   if (!wordsTable || !playsTable || wordsTable === playsTable) throw new Error("Distinct daily tables are required");
   const get = async (table, key) =>
     (await client.send(new GetCommand({ TableName: table, Key: key, ConsistentRead: true }))).Item;
-  const attempt = async action => {
+  const attempt = action => retry(async () => {
     try { await action(); return true; }
-    catch (error) { if (conflict(error)) return false; throw error; }
-  };
+    catch (error) {
+      if (error.name === "ConditionalCheckFailedException" ||
+          error.CancellationReasons?.some(reason => reason.Code === "ConditionalCheckFailed")) return false;
+      throw error;
+    }
+  });
   const accountKey = username => "ACCOUNT#" + username.toLowerCase();
   const word = async day => (await get(wordsTable, { day }))?.word;
   async function rows(command, args) {
@@ -26,10 +30,32 @@ export function createSplitDaily(client, { wordsTable, playsTable }) {
     ConditionExpression: "attribute_not_exists(#day)",
     ExpressionAttributeNames: { "#day": "day" } } });
   const link = (day, username, browser) => put({ day, browser: accountKey(username), linkedBrowser: browser });
+
+  async function administrators(plays) {
+    const names = [...new Set(plays.flatMap(play => play.username ? [play.username.toLowerCase()] : []))];
+    if (!names.length) return new Set();
+    if (!administratorsTable) throw new Error("Administrator table is required for daily participation");
+    const chunks = Array.from({ length: Math.ceil(names.length / 100) }, (_, i) => names.slice(i * 100, (i + 1) * 100));
+    const admins = new Set();
+    await parallel(chunks, async chunk => {
+      let request = { [administratorsTable]: { Keys: chunk.map(username => ({ username })), ConsistentRead: true } };
+      for (let attempt = 0;; attempt++) {
+        const result = await client.send(new BatchGetCommand({ RequestItems: request }));
+        for (const item of result.Responses?.[administratorsTable] ?? []) admins.add(item.username);
+        request = result.UnprocessedKeys;
+        if (!request?.[administratorsTable]?.Keys?.length) return;
+        if (attempt >= 5) throw new Error("Daily administrator lookup incomplete");
+        await new Promise(resolve => setTimeout(resolve, 20 * 2 ** attempt));
+      }
+    }, 3);
+    return admins;
+  }
   return {
     word,
     async recentWords(day, count) {
-      const words = await rows(ScanCommand, { TableName: wordsTable });
+      const words = await rows(ScanCommand, { TableName: wordsTable,
+        FilterExpression: "#day < :day", ExpressionAttributeNames: { "#day": "day" },
+        ExpressionAttributeValues: { ":day": day } });
       return words.filter(item => item.day < day).sort((a, b) => b.day.localeCompare(a.day))
         .slice(0, count).map(item => item.word);
     },
@@ -50,6 +76,7 @@ export function createSplitDaily(client, { wordsTable, playsTable }) {
       ] })));
     },
     async guess(play, { username, text, solved, now }) {
+      if (play.solvedAt != null || play.guesses.includes(text)) return false;
       const next = { ...play, username: play.username ?? username ?? null,
         guesses: [...play.guesses, text], guessedAt: now, solvedAt: solved ? now : null, version: play.version + 1 };
       const write = { Put: { TableName: playsTable, Item: next,
@@ -60,12 +87,15 @@ export function createSplitDaily(client, { wordsTable, playsTable }) {
         write, ...(!play.username && username ? [link(play.day, username, play.browser)] : []),
       ] })));
     },
-    async solved(day) {
-      const plays = await rows(QueryCommand, { TableName: playsTable,
+    async plays(day) {
+      const rowsForDay = await rows(QueryCommand, { TableName: playsTable,
         KeyConditionExpression: "#day = :day", ExpressionAttributeNames: { "#day": "day" },
         ExpressionAttributeValues: { ":day": day } });
-      return plays.filter(play => Array.isArray(play.guesses) && play.solvedAt != null)
-        .sort((a, b) => a.solvedAt - b.solvedAt || a.browser.localeCompare(b.browser))
+      const plays = rowsForDay.filter(play => Array.isArray(play.guesses));
+      const admins = await administrators(plays);
+      return plays.filter(play => !play.username || !admins.has(play.username.toLowerCase()))
+        .sort((a, b) => (a.solvedAt ?? Infinity) - (b.solvedAt ?? Infinity) ||
+          (a.browser < b.browser ? -1 : a.browser > b.browser ? 1 : 0))
         .map(({ guesses, ...play }) => ({ ...play, tries: guesses.length }));
     },
   };
