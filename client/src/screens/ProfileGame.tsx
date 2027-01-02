@@ -69,7 +69,7 @@ function Setup({ name, game, play, partnerNickname }: Props) {
   return <section className="game-panel profile-game setup" {...steadyTaps}>
     <div className="game-title"><p className="pen">{name}</p><h2>내 정답을 적어라냥!</h2></div>
     <p className="profile-consent">상대가 맞히면 내 성별, 분반, MBTI, 이름이 상대에게 알려져요.
-      입력한 정답은 저장하지 않지만, 채팅으로 말한 내용은 저장돼요.</p>
+      입력한 정답은 저장하지 않아요.</p>
     <div className="profile-fields">
       {items.map(item => <div key={item}><b>{labels[item].label}</b>
         <Field item={item} value={answers[item]} disabled={ready}
