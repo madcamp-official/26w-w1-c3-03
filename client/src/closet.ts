@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import titles from "../../server/titles.json";
 import pieces from "../../server/closet.json";
-import type { useAchievements } from "./achievements";
+import { goals, type Goal, type useAchievements } from "./achievements";
 
 export type Piece = keyof typeof pieces;
 export const ids = Object.keys(pieces) as Piece[];
@@ -35,9 +36,16 @@ export function useCloset(username: string | null, achievements: ReturnType<type
 
   const rewards = ids.map(id => {
     const { goal, target, ...piece } = pieces[id];
-    const option = achievements.options.find(o => o.id === id)!;
-    const value = achievements.counts[goal as "clicks" | "wins" | "spins" | "chats"];
-    return { ...piece, id, target, value, earned: option.earned, detail: option.detail };
+    const option = achievements.options.find(o => o.id === id);
+    const value = achievements.counts[goal as Goal];
+    const category = goals[goal as Goal];
+    const detail = option?.detail ?? ({
+      clicks: `고양이 ${target}번 누르기`,
+      chats: `대화 ${target}번 나누기`,
+      wins: `게임 합계 ${target}승`,
+      spins: `룰렛 ${target}번 돌리기`,
+    })[goal as Goal];
+    return { ...piece, id, target, value, earned: value >= target, detail, label: option ? titles[option.id] : category.title };
   });
   const ready = !!key && record.key === key;
   const earned = ready ? rewards.filter(r => r.earned).map(r => r.id) : [];
@@ -45,9 +53,9 @@ export function useCloset(username: string | null, achievements: ReturnType<type
     earned.filter(id => pieces[id].slot === i && list.includes(id)).slice(0, 1));
   const outfit = valid(record.outfit);
   const fresh = earned.filter(id => !record.seen.includes(id));
-  function markSeen(id: Piece) {
-    if (!earned.includes(id)) return;
-    const seen = [...new Set([...record.seen, id])];
+  function markSeen(...items: Piece[]) {
+    if (!ready) return;
+    const seen = [...new Set([...record.seen, ...items.filter(id => earned.includes(id))])];
     setRecord({ ...record, seen });
     try { localStorage.setItem(key + ".seen", JSON.stringify(seen)); } catch { /* 탭에서만 유지 */ }
   }

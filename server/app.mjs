@@ -52,7 +52,8 @@ export async function createChatServer({ databasePath = process.env.DB_PATH ?? D
       if (socket?.data.account === username) socket.disconnect();
     }
   }
-  const httpServer = createServer(withAuth(store.database, createStaticHandler(staticDir), activity, health, cancelWaiting));
+  const httpServer = createServer(withAuth(store.database, createStaticHandler(staticDir), activity, health, cancelWaiting,
+    post => io.emit("board_post", post)));
   httpServer.on(errorMonitor, error => health.record("server", "http", error));
 
   // 화면 파일(HTTP)과 Socket.IO가 같은 포트를 사용한다. 개발 중에는 Vite 프록시를 거친다.

@@ -1,6 +1,6 @@
 import { useScreenBack } from "../useScreenBack";
 import { go } from "../motion";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { useAlbum } from "../useAlbum";
 import { Cat, CatPair, CatProvider, ReceiverArt } from "../Cats";
 import { AccountScreen } from "./AccountScreen";
@@ -25,6 +25,7 @@ export function AlbumButton({ album, open, disabled }: { album: Collection; open
 export function AlbumScreen({ album, home, start, initial = null, initialTab = "cats" }: { initialTab?: "cats" | "homeRecords" | "homeCloset"; initial?: number | null; album: Collection; home: () => void; start: () => void }) {
   const { entries, count, fresh, markRead } = album;
   const [selected, select] = useState<number | null>(initial);
+  const touch = useRef<{ x: number; y: number } | null>(null);
   const detail = selected !== null;
   const entry = detail ? entries[selected] : null;
   const back = () => detail ? go("back", () => select(null)) : home();
@@ -41,7 +42,7 @@ export function AlbumScreen({ album, home, start, initial = null, initialTab = "
     <nav aria-label="도감 분류">
       <button aria-pressed={tab === "cats"} onClick={() => setTab("cats")}>만난 냥이　{count} / {cats.length}</button>
       <button aria-pressed={tab !== "cats"} onClick={() => setTab("rewards")}>
-        내 업적　{closet.rewards.filter(item => item.earned).length} / {closet.rewards.length}{closet.fresh.length > 0 && <i aria-label="새 보상" />}
+        소품 보상　{closet.rewards.filter(item => item.earned).length} / {closet.rewards.length}{closet.fresh.length > 0 && <i aria-label="새 보상" />}
       </button>
     </nav>
   </header>;
@@ -56,17 +57,38 @@ export function AlbumScreen({ album, home, start, initial = null, initialTab = "
     records={() => setTab("records")} editing={editing} fromHome={tab === "homeCloset"} onRewards={openRewards} />;
   function show(index: number) {
     // 만난 고양이는 카드가 뒤집히며 열리므로 화면을 밀지 않는다.
-    if (entries[index]) select(index);
+    if (detail || entries[index]) select(index);
     else go("forward", () => select(index));
     if (entries[index]?.unread) markRead(index);
+  }
+  function step(delta: number) {
+    if (selected !== null) show((selected + delta + cats.length) % cats.length);
   }
   const action = detail ? (entry ? "도감으로 돌아가기" : "랜덤으로 연결하기　→")
     : !count ? "첫 고양이 만나러 가기　→" : fresh >= 0 ? "새로 만난 " + cats[fresh][0] + " 보기　→" : "새 친구 만나러 가기　→";
 
   return <main className="page album">
-    {detail ? <header className="mast"><button onClick={back}>‹　도감</button>냥이 도감</header>
-      : nav(() => setTab("edit"))}
-    <div className="album-body" key={selected ?? "list"}>
+    {detail ? <header className="collection-nav card-nav">
+      <div><button aria-label="도감 목록으로" onClick={back}>←</button><h1>냥이 도감</h1>
+        <button aria-label="이전 카드" onClick={() => step(-1)}>‹</button>
+        <span aria-live="polite">{selected + 1} / {cats.length}</span>
+        <button aria-label="다음 카드" onClick={() => step(1)}>›</button>
+      </div>
+    </header> : nav(() => setTab("edit"))}
+    <div className="album-body" key={selected ?? "list"}
+      onTouchStart={e => {
+        const point = e.touches[0];
+        touch.current = detail && e.touches.length === 1 ? { x: point.clientX, y: point.clientY } : null;
+      }}
+      onTouchCancel={() => { touch.current = null; }}
+      onTouchEnd={e => {
+        const origin = touch.current;
+        touch.current = null;
+        if (!origin) return;
+        const dx = e.changedTouches[0].clientX - origin.x;
+        const dy = e.changedTouches[0].clientY - origin.y;
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+      }}>
       {!detail ? <>
         <div className="album-heading"><h1>{count === cats.length ? "모두 만났어요!" : "만난 냥이들"}</h1><b>{count} / {cats.length}</b></div>
         <div className="album-progress">{cats.map(([name], i) => <i key={name} className={i < count ? "filled" : ""} />)}</div>

@@ -1,27 +1,26 @@
+import { lunchArt } from "../preload";
 import { useScreenBack } from "../useScreenBack";
 import { go } from "../motion";
 import { Cat } from "../Cats";
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { TrackAchievement } from "../achievements";
-import { categories, colors, createSnackPicker, menuChoices, places, recordDraw, remainingChoices, type DrawHistory, type Category, type Choice, type LunchGroup } from "./lunchData";
+import { categories, colors, createSnackPicker, mealCategory, menuChoices, places, recordDraw, remainingChoices, type DrawHistory, type Category, type Choice, type LunchGroup } from "./lunchData";
 import { MenuPicker, asMeal } from "./MenuPicker";
 import { spinWheel } from "./wheelMotion";
 import "./lunch.css";
 
 function Art({ name }: { name: string }) {
-  return <img draggable={false} className={"food-art " + name} src={"/lunch/" + name + ".svg"} alt="" />;
+  return <img draggable={false} className={"food-art " + name} src={lunchArt(name)} alt="" />;
 }
 
-const stickers = {
-  전체: ["burger", "pizza", "sushi", "noodles"],
-  점심: ["toast", "bowl", "burger", "sushi"],
-  저녁: ["stew", "taco", "pizza", "pasta"],
-  술: ["beer", "wine", "highball", "soju"],
-};
+const hotDishes = new Set([
+  "stew", "noodles", "pasta", "pho", "duck-pho", "ramen", "kalguksu", "seolleongtang",
+  "budae", "sundubu", "malatang", "tteokbokki", "sotbap", "rose-pasta", "vongole", "jjajang",
+]);
 
 function FoodReaction({ item }: { item: Choice }) {
   const [replay, setReplay] = useState(0);
-  const hot = ["stew", "noodles", "pasta"].includes(item.icon) && item.name !== "냉면";
+  const hot = hotDishes.has(item.icon);
   const effect = item.snacks ? "fizz" : hot ? "steam" : "twinkle";
   return <button type="button" className="dish" aria-label={(item.meal || item.name) + " 그림 움직이기"}
     onClick={() => setReplay(n => n + 1)}>
@@ -101,7 +100,7 @@ function Wheel({ choices, category, choose, spinning, finish, startSpin, pick, c
       <div className={generic ? "wheel many" : "wheel"} role="group" aria-label={(generic ? category : "맛집") + " 룰렛"}
         onClick={() => setBurst(n => n + 1)}>
         <div className="wheel-stickers" aria-hidden="true" key={category + burst + phase}>
-          {(generic ? stickers[category] : choices.slice(0, 4).map(c => c.icon)).map((icon, i) =>
+          {choices.slice(0, 4).map(({ icon }, i) =>
             <Art key={i} name={icon} />)}
         </div>
         <div className="wheel-clip">
@@ -140,7 +139,22 @@ export function LunchScreen({ home }: { home: () => void }) {
   const track = useContext(TrackAchievement);
   const [view, show] = useState<View>("list");
   const [group, select] = useState<LunchGroup | null>(null);
-  const [category, setCategory] = useState<Category>("전체");
+  const [manual, setManual] = useState<Category | null>(null);
+  const [automatic, setAutomatic] = useState(mealCategory);
+  const category = manual ?? automatic;
+
+  // 직접 고른 탭과 진행 중인 추첨은 시간대가 바뀌어도 유지한다.
+  useEffect(() => {
+    if (manual || group || view !== "list") return;
+    const sync = () => setAutomatic(mealCategory());
+    sync();
+    const timer = window.setInterval(sync, 30_000);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", sync);
+    };
+  }, [manual, group, view]);
   const [history, setHistory] = useState<DrawHistory>({});
   const [custom, setCustom] = useState<string[]>([]);
   const editing = view === "custom";
@@ -241,7 +255,7 @@ export function LunchScreen({ home }: { home: () => void }) {
       <footer>{!generic && <button className="outline" onClick={() => go("back", () => show("spin"))}>다시 돌리기</button>}
         <button onClick={home}>{generic ? "이걸로 결정!　홈으로" : "‹　홈으로"}</button></footer>
     </> : <>
-      <Wheel key={view} choices={choices} category={personal ? "전체" : category} choose={setCategory} spinning={view === "spin"} finish={finish}
+      <Wheel key={view} choices={choices} category={personal ? "전체" : category} choose={setManual} spinning={view === "spin"} finish={finish}
         customize={() => go("forward", () => show("custom"))}
         startSpin={() => show("spin")} pick={() => go("forward", () => show("picker"))} />
       {personal ? <small>직접 고른 메뉴로 돌리고 있어요.</small> : generic ? <small>{exhausted ? "모두 뽑았어요. 이번에는 직전 당첨만 제외해요." : history[category]?.length ? "이미 나온 메뉴를 제외하고 " + choices.length + "개 남았어요." : "한 번 나온 메뉴는 모두 뽑을 때까지 제외돼요."}</small>

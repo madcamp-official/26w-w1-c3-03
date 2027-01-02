@@ -37,5 +37,10 @@ export function migrationFixture(path, now) {
     [20,null,"잡담","마지막 글","보존 검증",boardAuthor,0,now-117000],
     [21,20,null,null,"다른 작성자 댓글","a".repeat(64),1,now-116000]])
     db.prepare("INSERT INTO board_entries VALUES(?,?,?,?,?,?,?,?)").run(...entry);
+  for(const reaction of [[1,boardAuthor,"heart"],[1,boardAuthor,"zzz"],[1,"a".repeat(64),"heart"],[21,boardAuthor,"ok"]])
+    db.prepare("INSERT INTO board_reactions VALUES(?,?,?)").run(...reaction);
+  db.prepare("INSERT INTO daily_words VALUES(?,?)").run("2027-01-10","수박");
+  for(const play of [["1".repeat(64),"fixturea",now-500,now-100,now-100,'["ㄱㅡㄴㅓㅣ","ㅅㅜㅂㅏㄱ"]'],["2".repeat(64),null,now-400,null,null,"[]"]])
+    db.prepare("INSERT INTO daily_plays VALUES('2027-01-10',?,?,?,?,?,?)").run(...play);
   return {store,salt,passwordHash,password,hash,token,boardToken,boardAuthor};
 }

@@ -45,7 +45,7 @@ export type MatchInfo = {
 // 이벤트 이름이나 형식을 바꾸려면 세 명이 먼저 합의한다. (CLAUDE.md의 이벤트 명세)
 export type BoardKind = "tic" | "gomoku";
 // 배포 전에 열어 둔 화면이 모르는 게임. 서버에 지원 목록으로 보낸다.
-export const newGames = ["baseball", "word", "profile", "darts"] as const;
+export const newGames = ["baseball", "word", "profile", "darts", "yacht"] as const;
 export type NewGameKind = typeof newGames[number];
 export type GameKind = BoardKind | "balance" | "wheel" | NewGameKind;
 export type GameAction = { action: "invite"; kind: GameKind }
@@ -54,6 +54,8 @@ export type GameAction = { action: "invite"; kind: GameKind }
   | { action: "guess"; text: string }
   | { action: "answers"; answers: Record<ProfileItem, string> }
   | { action: "throw"; vx: number; vy: number }
+  | { action: "roll"; keep: boolean[] }
+  | { action: "score"; category: number }
   | { action: "spin" | "editMenus" }
   | { action: "accept" | "cancel" | "resign" };
 export type SharedWheelGame = {
@@ -68,7 +70,7 @@ export type Game = { revision: number } & (
     { phase: "play" | "over"; kind: BoardKind; board: number[]; forbidden?: Record<number, "33" | "44" | "장목">; turn: number; last?: number;
       turnRemainingMs?: number; turnEndsAt?: number;
       winner?: number; line?: number[]; reason?: "resign" | "timeout" } |
-    SharedWheelGame | BalanceGame | GuessGame | ProfileGame | DartsGame
+    SharedWheelGame | BalanceGame | GuessGame | ProfileGame | DartsGame | YachtGame
   )
 );
 // 숫자야구의 marks는 [스트라이크, 볼], 단어 맞추기는 칸마다 2(초록), 1(노랑), 0(회색)이다.
@@ -100,6 +102,15 @@ export type DartsGame = {
   turnRemainingMs?: number; turnEndsAt?: number;
   winner?: number; reason?: "resign" | "timeout";
 };
+// 요트 다이스. scores는 [초대한 사람, 초대받은 사람]이고 족보 순서는 server/games/yachtRules.mjs와 같다.
+export type YachtGame = {
+  phase: "play" | "over"; kind: "yacht"; match: number; turn?: number;
+  dice: number[]; kept: boolean[]; rolls: number; scores: YachtScores[];
+  last?: { player: 1 | 2; category: number; points: number; dice: number[] };
+  turnRemainingMs?: number; turnEndsAt?: number;
+  winner?: number; reason?: "resign" | "timeout";
+};
+export type YachtScores = (number | null)[];
 // partnerPick은 둘 다 고르기 전까지 null이다.
 export type BalanceGame = {
   phase: "play" | "over"; kind: "balance"; options: [string, string];

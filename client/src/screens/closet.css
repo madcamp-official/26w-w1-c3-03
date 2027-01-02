@@ -14,11 +14,13 @@
 .closet-overview, .closet-inventory, .closet-controls { display:contents }
 .worn,.closet-hero > img { position:absolute }
 .worn { display:grid; place-items:center; aspect-ratio:10/7 }
-.worn.slot-0 { left:40%; top:7.79%; width:20% }
+.worn.slot-0 { left:40%; width:20%; top:9%; align-items:end }
+.worn.slot-0[data-piece=paw] { width:24%; left:38%; top:4% }
+.worn.slot-0 .piece { margin-block:0 }
 .worn.slot-1 { left:38.85%; top:45.3%; width:22.86%; transform:translateY(-50%) }
 .worn.slot-2 { left:48.7%; top:69%; width:19%; transform:translate(-50%,-50%) }
 .worn[data-piece="taster"] { width:26%; top:73% }
-.worn[data-piece="talk"] { width:26%; top:75% }
+.worn[data-piece="talk"] { width:28%; top:74% }
 .worn:not(.slot-0) .piece { width:96% }
 .spark { left:11%; top:22%; width:7% }
 .spark2 { left:77.5%; top:54%; width:9% }
@@ -29,11 +31,8 @@
 .closet-tabs { background:#efefe3; border-radius:30px; padding:4px }
 .closet-tabs button { height:40px; font:700 16px var(--text) }
 .closet-tabs [aria-pressed=true] { background:var(--ink); color:var(--paper) }
-.closet-tiles { gap:10px }
-.closet-tiles button { height:clamp(88px,14cqh,119px); background:#f3f2e8; position:relative; border-radius:20px; font:700 14px var(--text); display:grid; grid-template-rows:1fr auto; padding:16px 4px 12px; gap:6px }
-.closet-tiles button:is([aria-pressed=true],[data-preview=true]) { background:var(--green); box-shadow:inset 0 0 0 2px var(--ink) }
-.closet-tiles .piece { width:65%; height:clamp(37px,6cqh,51px) }
-.piece-status { position:absolute; top:10px; right:10px; width:15px }
+.closet-tiles button { background:#f3f2e8; position:relative; font:700 14px var(--text); display:grid }
+.closet-tiles button[aria-pressed=true] { background:var(--green); box-shadow:inset 0 0 0 2px var(--ink) }
 .closet-info,.outfit-summary { background:#f3f2e8; border-radius:22px; padding:clamp(12px,2cqh,18px); display:grid; gap:9px; min-height:clamp(102px,15cqh,126px) }
 .closet-info[data-locked=true],.gift-card { background:#fff0c2 }
 .closet progress { width:100%; border:0; border-radius:10px; overflow:hidden; height:10px; background:#e9e9dc; accent-color:var(--ink) }
@@ -61,7 +60,7 @@
 .outfit-summary .piece { height:60px; margin:6px auto }
 .closet-open { background:var(--green); padding:6px 13px; border:1.5px solid; display:flex; align-items:center; gap:6px }
 .closet-open img { width:22px }
-.closet-open img[src$="/lock.svg"] { width:14px }
+.closet-open img[data-locked=true] { width:14px }
 .home-collection { display:grid; width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
 .home-collection .closet-open { background:var(--paper); justify-content:center; font-size:clamp(14px,4cqw,16px); padding:4px; min-height:44px; white-space:nowrap }
 .home-collection .closet-open span { padding:3px 6px; border-radius:16px; background:var(--green); font-size:12px }
@@ -79,14 +78,11 @@
   .closet { gap:9px }
   .closet-hero { width:min(100%, 35cqh); border-radius:20px }
   .closet-hero span { font-size:11px; padding:3px 7px; left:6px; top:6px }
-  .closet .closet-info { gap:4px; min-height:96px }
-  .closet .closet-tiles button { height:88px }
   .closet h1 { font-size:24px }
   .home-actions:has(.closet-open) .intro { display:none }
 }
 @container (height < 590px) {
   .closet { gap:7px }
-  .closet .closet-info { min-height:90px; padding:9px 12px }
   .closet:is(.saved,.unlock) h1 { margin:0; font-size:28px }
   .outfit-summary .piece { height:44px }
 }
@@ -107,7 +103,7 @@
   .closet .mast :is(button,b) { font-size:18px }
   .closet h1, .closet:is(.saved,.unlock) h1 { font-size:clamp(28px,3.3cqw,42px); margin:0 }
   .closet > .closet-line, .closet > h1 { grid-area:3 / 1; text-align:left }
-  .closet .closet-hero { grid-area:4 / 1; width:100%; align-self:start }
+  .closet .closet-stage { grid-area:4 / 1; width:100%; align-self:start }
   .closet:not(.edit) > .closet-hero { grid-area:2 / 1 / -1; align-self:center }
   .closet:is(.saved,.unlock) > h1 { grid-area:3 / 2; text-align:center }
   .closet:is(.saved,.unlock) > p { grid-area:4 / 2 }
@@ -118,9 +114,6 @@
   }
   .closet.edit .closet-controls { grid-area:2 / 2 / -1; align-self:center }
   .closet .closet-tabs button { height:46px }
-  .closet .closet-tiles button { height:clamp(105px,16cqh,148px); font-size:16px }
-  .closet .closet-tiles .piece { height:clamp(44px,8cqh,74px) }
-  .closet .closet-info { padding:20px 22px; gap:10px }
   .closet .primary { font-size:18px; min-height:50px }
   .closet.rewards { grid-template-rows:auto 1fr auto auto 1fr }
   .closet-overview { grid-area:3 / 1 }
@@ -140,3 +133,76 @@
 .cat-art .cat-piece.other { left:73%; top:32%; rotate:0deg }
 .cat-art .cat-piece.other.s1 { top:48%; transform:translate(-50%,-50%) rotate(10deg) }
 .cat-art .cat-piece.other.s2 { top:63% }
+
+dialog.closet-sheet { inset:0; transform:none; margin:auto; height:fit-content; max-height:92dvh; width:min(360px,92vw); padding:24px 18px; border-radius:24px }
+.closet-sheet h2 { font-size:23px }
+.closet-sheet p { margin:12px 0 18px; word-break:keep-all }
+.closet-sheet .piece { height:70px; width:78px; margin-bottom:14px }
+.closet-sheet .plain { margin-top:6px; font-size:16px }
+.closet-actions { display:flex; gap:8px; position:sticky; bottom:0; z-index:1; margin-top:auto; background:var(--paper) }
+.closet-actions .condition { background:var(--green); flex:1; font-size:16px }
+.closet-actions .primary { flex:1; margin:0 }
+.closet-actions .primary:disabled { background:#e8e8dc; color:var(--muted) }
+@container (width < 360px) {
+  .closet-actions .condition, .closet-actions .condition + .primary { font-size:14px }
+}
+
+/* 한 부위의 소품 12개와 미리보기를 함께 보여 준다. */
+.closet.edit .closet-tiles { grid-template-columns:repeat(4,minmax(0,1fr)); gap:clamp(4px,0.85cqh,10px) }
+.closet.edit .closet-tiles button {
+  height:clamp(49px,8.7cqh,108px); padding:6px 1px; gap:2px; border-radius:14px;
+  grid-template-rows:minmax(0,1fr) auto; font-size:clamp(11px,3.15cqw,15px); letter-spacing:-.04em;
+}
+.closet.edit .closet-tiles .piece { height:100%; width:68%; max-height:65px }
+.closet-tiles .piece-status, .piece-new { position:absolute; right:5px; top:5px; width:12px }
+.piece-new { width:7px; height:7px; background:#ed643e; border-radius:50% }
+@media (width < 800px) {
+  .closet.edit { gap:clamp(4px,.8cqh,10px); padding-block:1cqh max(1.5cqh,env(safe-area-inset-bottom)) }
+  .closet.edit .closet-stage { width:min(100%,34cqh); align-self:center }
+}
+@container (height < 645px) {
+  .closet.edit .closet-tabs button { height:36px }
+}
+.cat-art .cat-piece.s0 {
+  transform:translate(-50%,-10%);
+}
+
+.closet-stage { position:relative }
+.closet .closet-stage .closet-hero { width:100% }
+.closet-zoom { position:absolute; inset:0; border-radius:20px; cursor:zoom-in; display:flex; justify-content:flex-end; align-items:end; padding:6px }
+.closet-zoom svg { background:var(--paper); border-radius:50%; width:34px; height:34px; padding:7px }
+dialog.closet-sheet.zoom-sheet { width:min(620px,96vw); padding:12px; text-align:center; overflow:auto }
+.zoom-sheet .zoom-frame { overflow:hidden; border-radius:20px; aspect-ratio:1.1 }
+.closet .zoom-sheet .closet-hero { width:100%; transform:scale(1.5); transform-origin:50% 10% }
+.zoom-sheet .closet-hero > :is(span,img) { display:none }
+.outfit-tools { display:flex; gap:8px }
+.outfit-tools button { flex:1; min-height:38px; font:700 14px var(--text); border-radius:22px; display:flex; align-items:center; justify-content:center; gap:6px; background:var(--green) }
+.outfit-tools button + button { background:transparent; border:1px solid #c7c9b9 }
+.outfit-tools button:disabled { opacity:.48 }
+.closet-tiles button[data-preview=true] { background:#fff1db; outline:2px dashed #c65b17; outline-offset:-2px }
+.closet-tiles .checked { width:16px; height:16px; top:3px; right:3px }
+.closet.edit .closet-info { min-height:76px; align-content:center; padding:8px 13px; gap:4px }
+.closet.edit .closet-info p { font-size:clamp(12px,3.5cqw,15px); line-height:1.3 }
+.closet.edit .closet-info h2 { font-size:19px }
+.worn.slot-0:is([data-piece=witch],[data-piece=grad]) { width:26%; left:37%; top:3%; filter:drop-shadow(0 1px 1px #fff9cc) }
+.worn.slot-0[data-piece=grad] { top:5.5% }
+.worn.slot-2:not([data-piece=rookie],[data-piece=taster],[data-piece=talk]) { width:28%; top:74% }
+.worn.slot-2[data-piece=bat] { width:38%; top:75% }
+.cat-art .cat-piece.s0:is([data-piece=witch],[data-piece=grad]) { width:21%; transform:translate(-50%,-30%); filter:drop-shadow(0 1px 1px #fff9cc) }
+.cat-art .cat-piece.s0[data-piece=grad] { transform:translate(-50%,-19%) }
+.cat-art .cat-piece.s2:not([data-piece=rookie],[data-piece=taster],[data-piece=talk]) { width:21%; margin-top:2% }
+.cat-art .cat-piece.s2:is([data-piece=taster],[data-piece=talk]) { width:20%; margin-top:1.5% }
+.cat-art .cat-piece.s2[data-piece=bat] { width:29% }
+@media (width < 800px) {
+  .closet.edit .closet-tiles button { height:clamp(48px,8.3cqh,104px) }
+}
+@media (width >= 800px) {
+  .closet.edit .closet-controls { gap:clamp(8px,1.9cqh,22px) }
+}
+@container (height < 675px) {
+  .closet.edit .closet-stage { width:min(100%,26cqh) }
+  .closet.edit .closet-info { min-height:65px; padding:5px 9px; gap:2px }
+  .closet.edit .closet-info h2 { font-size:16px }
+  .closet.edit .outfit-tools button { min-height:32px; font-size:13px }
+  .closet-zoom svg { width:27px; height:27px; padding:5px }
+}

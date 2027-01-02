@@ -1,10 +1,5 @@
-<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="67.2" height="44.1" viewBox="0 0 67.2 44.1" fill="none" xmlns="http://www.w3.org/2000/svg">
-<g id="Group">
-<path id="Vector" d="M39.9 12.6L62.3 31.5L50.4 42.7L30.1 20.3L39.9 12.6Z" fill="#A995EC" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#25231F"/>
-<path id="Vector_2" d="M57.4 1.4H9.8C5.16081 1.4 1.4 5.16081 1.4 9.8V13.3C1.4 17.9392 5.16081 21.7 9.8 21.7H57.4C62.0392 21.7 65.8 17.9392 65.8 13.3V9.8C65.8 5.16081 62.0392 1.4 57.4 1.4Z" fill="#BBA9FF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="#25231F"/>
-<g id="Vector_3">
-<path d="M14 3.5V19.6ZM21.7 3.5V19.6ZM47.6 3.5V19.6ZM55.3 3.5V19.6Z" fill="#25231F"/>
-<path d="M14 3.5V19.6M21.7 3.5V19.6M47.6 3.5V19.6M55.3 3.5V19.6" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" stroke="white"/>
-</g>
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60" stroke-linecap="round" stroke-linejoin="round">
+  <path fill="#9d85ca" stroke="#28231E" stroke-width="4.5" d="M48 26L70 17L94 42L75 56Z"/>
+  <path fill="#b6a1dd" stroke="#28231E" stroke-width="4.5" d="M9 6Q45 10 91 4Q99 6 95 28Q95 34 88 34Q55 39 9 36Q1 35 4 13Q4 7 9 6Z"/>
+  <path fill="none" stroke="#fffdf6" stroke-width="4" d="M22 10L24 33M33 11L34 34M81 8L80 32"/>
 </svg>

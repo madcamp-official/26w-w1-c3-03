@@ -131,6 +131,9 @@ Query는 필요한 범위의 `LastEvaluatedKey`를 처리한다. 일반 요청�
 | 브라우저 오류 | LOG#CLIENT | SLOT#slot | sequence, eventId, 수신 시각, 제한된 진단 필드, 선택적 album 상세, TTL |
 | 서버 오류 | LOG#SERVER | SLOT#slot | sequence, eventId, createdAt, area, operation, code |
 | 로그 순번 | LOG#CLIENT 또는 LOG#SERVER | SEQUENCE | 다음 슬롯 배정용 단조 증가 순번 |
+| 오늘의 단어 정답 | DAILY#WORDS | day | word |
+| 오늘의 단어 기록 | DAILY#day | PLAY#browserHash | username(없으면 null), startedAt, guessedAt, solvedAt, guesses, version |
+| 계정별 기록 역참조 | DAILY#day | ACCOUNT#u | browser. 계정마다 하루에 하나 |
 | 연결·스키마 점검 | SYSTEM | SCHEMA | schemaVersion, migrationId. 인증 정보 없는 probe |
 
 accounts·administrators·account_activity는 PROFILE로 합친다. 도감은 현재 catalog의 12종을 작은 맵으로 묶는다. album_error_details는 해당 오류 항목에 포함해 한 번에 저장한다.

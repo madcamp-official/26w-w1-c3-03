@@ -79,10 +79,12 @@ POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·
 |---|---|
 | `submitMenus` | 공동 룰렛에서 서로 다른 메뉴 3개를 `items` 문자열 배열로 확정 |
 | `spin` | 양쪽 메뉴가 확정되면 한 사람이 공동 추첨 시작 |
-| `invite` | 대기 또는 결과 화면에서 `kind`를 `tic`, `gomoku`, `balance`, `wheel`, `baseball`, `word`, `profile`, `darts` 중 하나로 지정해 초대. 뒤의 네 게임은 `matched`의 `games`에 있을 때만 가능 |
+| `invite` | 대기 또는 결과 화면에서 `kind`를 `tic`, `gomoku`, `balance`, `wheel`, `baseball`, `word`, `profile`, `darts`, `yacht` 중 하나로 지정해 초대. 뒤의 다섯 게임은 `matched`의 `games`에 있을 때만 가능 |
 | `guess` | 숫자야구는 `text`에 1~9 중 서로 다른 숫자 3개, 단어 맞추기는 자모 5개를 문자열로 전달. 상대 맞추기는 내 차례에 지금 항목의 답을 전달 |
 | `answers` | 상대 맞추기에서 `answers`에 내 정답 `{ gender, class, mbti, name }`을 전달. 한 판에 한 번만 가능하며 시작에 동의한다는 뜻이다 |
 | `throw` | 다트에서 내 차례에 `vx`와 `vy`를 전달. 1초에 던지는 영역 너비의 몇 배를 쓸었는지이며 오른쪽과 위쪽이 양수다 |
+| `roll` | 요트 다이스에서 내 차례에 주사위를 굴림. `keep`은 남길 주사위를 참으로 표시한 5칸 배열이며 첫 번째 굴림에서는 무시 |
+| `score` | 요트 다이스에서 굴린 뒤 `category`(0~11)에 기록하고 차례를 넘김 |
 | `accept` | 초대받은 사람이 수락 |
 | `cancel` | 보낸 사람은 취소, 받은 사람은 거절 |
 | `move` | `at`에 왼쪽 위부터 행 우선으로 센 0 기반 위치 전달 |
@@ -98,6 +100,8 @@ POST는 JSON 본문과 `X-Flow-Admin: 1` 헤더를 요구한다. 권한 부여·
 상대 맞추기의 `kind`는 `profile`이다. `stage`가 `setup`이면 두 사람이 `answers`로 자기 정답을 입력한다. `gender`는 남 또는 여, `class`는 1~99의 숫자 문자열(예: `"3"`), `mbti`는 대문자 네 글자, `name`은 한글 2~10자다. 이 단계에서는 `ready`와 `partnerReady`만 알린다. 둘 다 입력하면 `quiz`로 바뀌고 `item`(지금 항목)과 `turn`(답할 사람)이 온다. 항목은 성별, 분반, MBTI, 이름 순서이고 초대한 사람부터 한 번씩 답한다. `results`의 각 항목은 `player`(답한 사람), `item`, `text`, `correct`이며, 시간 안에 답하지 못하면 `text`가 `null`이다. 8번 답하면 맞힌 수로 `winner`를 정한다. 제한 시간은 입력 2분, 답하기 차례마다 1분이다. 입력 단계에서 `resign`하거나 시간이 지나면 승패 없이 `phase: idle`, `reason: decline`이 된다. 입력한 정답은 서버 메모리에만 두었다가 게임이 끝나면 지우고, 틀렸거나 게임이 끝난 뒤에도 보내지 않는다.
 
 다트의 `kind`는 `darts`다. 초대한 사람부터 번갈아 세 발씩 던진다. 화면은 손놀림만 보내고 착지점과 점수는 서버가 계산하므로 두 사람이 같은 결과를 본다. `throws`의 각 항목은 `player`, `x`, `y`, `score`이고, 판의 가운데가 (0, 0), 반지름이 1이며 오른쪽과 위쪽이 양수다. 빗나간 다트는 점수가 0이고 판 바로 바깥 위치를 보낸다. `turn`은 `play`에만 있다. 숫자가 아니거나, 위로 던지지 않았거나, 너무 느린 값은 무시한다. 한 발에 15초이고 시간이 지나면 차례인 사람이 `reason: timeout`으로 진다. 여섯 발을 던지면 합계로 `winner`를 정한다. 조작감을 정하는 값은 `server/games/rules.json`의 `darts`에 있다. `aim`이 크면 좌우로 더 많이 벗어나고, `centerSpeed`는 가운데에 꽂히는 빠르기, `speedRange`는 판 가장자리까지의 빠르기 차이다.
+
+요트 다이스의 `kind`는 `yacht`다. 초대한 사람부터 번갈아 한 차례에 최대 세 번 굴리고 빈 족보 하나에 기록한다. 주사위는 서버가 굴린다. `dice`는 지금 눈(굴리기 전에는 빈 배열), `kept`는 마지막 굴림에서 남긴 주사위, `rolls`는 굴린 횟수다. `scores`는 [초대한 사람, 초대받은 사람]의 족보별 점수이며 비어 있으면 `null`이다. `last`는 방금 기록한 `player`, `category`, `points`, `dice`다. 족보 번호는 0~5가 에이스~식스, 6 초이스, 7 포 다이스, 8 풀하우스, 9 스몰 스트레이트, 10 라지 스트레이트, 11 요트다. 점수 규칙은 `server/games/yachtRules.mjs`에 있고 화면도 같은 파일을 쓴다. 굴리거나 기록할 때마다 30초를 새로 주며 시간이 지나면 차례인 사람이 `reason: timeout`으로 진다. 둘 다 12칸을 채우면 합계로 `winner`를 정한다.
 
 배포 전에 열어 둔 화면은 새 게임을 모르므로, 화면은 `join_queue`의 `games`에 지원하는 새 게임 목록을 보낸다. 서버는 두 사람이 모두 지원하는 게임만 `matched`의 `games`에 담고 그 밖의 새 게임 초대는 무시한다. 함께 할 새 게임이 없으면 `games`를 보내지 않는다.
 
@@ -362,15 +366,41 @@ node server/index.mjs
 
 ## 몰캠 게시판
 
-로그인 없이 읽고 쓸 수 있다. 서버가 발급한 브라우저별 `flow_board` 쿠키로 내 글을 구분한다. 쿠키를 삭제하면 이전 작성자 표시를 복원할 수 없다. 고양이 별명은 중복될 수 있다.
+글 등록·수정 시 선택 필드 `photo`에는 JPEG 데이터 URL 한 장(최대 380,000자, 긴 변 1,600px)을 넣는다. 수정 시 생략하면 기존 사진을 유지하며 null이면 제거한다. 사진은 글 상세 응답에만 포함하고 댓글에는 첨부할 수 없다.
+
+로그인 없이 읽고 쓸 수 있다. 로그인 후 작성한 글과 댓글은 서버가 확인한 계정으로 소유권을 구분한다. 같은 계정은 다른 브라우저에서도 관리할 수 있다. 비회원 글과 계정 연동 도입 전의 글은 로그아웃 상태에서 기존 `flow_board` 쿠키로 관리한다. 쿠키가 사라지면 해당 글과 댓글의 관리 권한을 복구할 수 없다. 이모지 반응과 고양이 그림은 브라우저별로 유지한다. 게시글과 댓글의 공개 별명은 모두 ‘몰입냥이’로 표시한다.
+
+새 글 저장이 끝나면 서버는 연결된 클라이언트에 `board_post` 이벤트로 `{ id, category }`를 전송한다. 수정·삭제 이벤트는 여기에 `action`, `commentId`(글은 null), `previous`(기존 분류)를 포함한다. 목록은 각 브라우저의 쿠키로 다시 조회한다. 댓글 등록이나 실패에는 이벤트를 보내지 않는다.
 
 | 요청 | 입력 | 응답 |
 | --- | --- | --- |
 | GET /api/auth/board | 선택 쿼리 `category`, `before` (마지막 글 ID) | `cat`, 최신순 `posts` 최대 20개, `more` |
-| POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
-| GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments` |
-| POST /api/auth/board?id=글ID | JSON `body` 1~200자 | 201 및 부모 글 `id` |
+| POST /api/auth/board | JSON `category` (같이해요, 질문, 잡담, 홍보), `title` 1~60자, `body` 1~1000자 | 201 및 글 `id` |
+| GET /api/auth/board?id=글ID | 양의 정수 | 게시글과 등록순 `comments`. 답글은 `replyTo` 포함. 원댓글 삭제 시에도 답글 유지 |
+| POST /api/auth/board?id=글ID | JSON `body` 1~200자, 답글은 같은 글의 원댓글 ID인 `replyTo` 추가 | 201 및 부모 글 `id`, 답글은 `replyId` 포함 |
+| POST /api/auth/board?id=글ID | JSON `reaction` (heart, laugh, sad, ok, no, zzz), `on` (true면 달기, false면 취소), 선택 `entry` (댓글 ID, 없으면 글) | 200 및 해당 글·댓글의 `reactions` |
+| POST /api/auth/board?id=글ID | `action: "edit"` 및 글 등록과 같은 세 필드. 댓글은 `commentId`와 `body`만 추가 | 200 및 글 `id` |
+| POST /api/auth/board?id=글ID | `action: "delete"`와 선택 항목 `commentId` | 200 및 글 `id` |
+
+수정과 삭제는 작성자만 가능하다. 작성자가 다르면 403, 대상이 없거나 댓글이 해당 글에 속하지 않으면 404를 반환한다. 글을 삭제하면 소속 댓글도 삭제하고, 글이나 댓글에 달린 이모지도 함께 삭제한다.
 
 `cat`은 고양이 번호, `created`는 밀리초 단위 시각이다. `mine`은 내 글 여부, 댓글의 `writer`는 원글 작성자 여부를 0 또는 1로 표시한다. 목록의 `replies`는 댓글 수다.
 
+`reactions`는 `{ emoji, count, mine }` 배열이며 1개 이상인 이모지만 담는다. 목록에는 `mine`이 없다. 한 사람이 글이나 댓글 하나에 서로 다른 이모지를 5개까지 달 수 있고, 넘으면 409를 반환한다. 이모지 종류와 제한은 `server/catalog.json`에 있다.
+
 잘못된 입력은 400, 없는 글은 404, 지원하지 않는 메서드는 405, JSON 이외의 등록 요청은 415, 같은 작성자의 분당 20회 초과 등록은 429, 저장소 오류는 503과 함께 `error`를 반환한다.
+
+## 1인용 단어와 오늘의 단어
+
+| 요청 | 입력 | 응답 |
+| --- | --- | --- |
+| GET /api/auth/word | 없음 | 혼자 하는 단어 맞추기의 `word` 하나. 판정은 화면이 하며 오늘의 단어와 관계없다 |
+| GET /api/auth/daily | 없음 | 아래의 상태 |
+| POST /api/auth/daily | `{ "action": "start" }` | 오늘의 도전을 시작한 상태. 이미 시작했으면 그대로 둔다 |
+| POST /api/auth/daily | `{ "action": "guess", "day": "2027-01-10", "text": "ㅅㅜㅂㅏㄱ" }` | 추측을 반영한 상태. 이미 맞혔으면 바꾸지 않는다 |
+
+상태는 `{ day, username, total, ranking, play }`다. `day`는 한국 시간의 날짜, `total`은 맞힌 사람 수다. `ranking`은 먼저 맞힌 순서로 100명까지이며 항목은 `rank`, `name`(아이디 또는 몰입냥이), `solvedAt`(맞힌 시각, ms), `elapsed`(걸린 시간, ms), `tries`이고 내 기록에만 `mine: true`가 있다. `play`는 시작 전에는 `null`, 진행 중에는 `{ guesses: [{ text, marks }] }`다. 맞힌 뒤에는 `answer`와 내 랭킹 항목인 `result`를 더한다. 맞히기 전에는 정답을 보내지 않는다.
+
+GET은 참여자를 구분하는 HttpOnly 쿠키 `flow_daily`를 발급하고, DB에는 그 해시만 저장한다. 채팅의 브라우저 ID와는 관계없는 값이다. 로그인했으면 계정의 기록을 먼저 찾고, 없으면 이 브라우저의 기록을 쓴다. 손님으로 시작했어도 맞히기 전에 로그인하면 아이디로 기록한다.
+
+형식이 잘못됐거나 쿠키가 없거나 100번을 넘긴 추측은 400, 로그인해서 시작한 기록을 로그아웃하거나 다른 계정으로 이어서 추측하면 403, 날짜가 바뀌었거나 시작하지 않았거나 다른 화면과 겹친 추측은 409, 0.7초 안에 다시 보낸 추측은 429, 저장소 오류는 503과 함께 `error`를 반환한다.

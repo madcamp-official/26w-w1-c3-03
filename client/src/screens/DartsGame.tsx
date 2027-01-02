@@ -21,7 +21,7 @@ function Dart({ mine }: { mine: boolean }) {
 type Point = { x: number; y: number; time: number };
 
 // 다트를 잡고 위로 쓸어 던진다. 던질 수 없을 만큼 약하거나 아래로 쓸면 제자리로 돌아온다.
-function useThrow(active: boolean, onThrow: (vx: number, vy: number) => void, onWeak: () => void) {
+export function useThrow(active: boolean, onThrow: (vx: number, vy: number) => void, onWeak: () => void) {
   const grip = useRef<{ id: number; width: number; points: Point[] } | null>(null);
   const [offset, move] = useState<{ x: number; y: number } | null>(null);
   const drop = () => { grip.current = null; move(null); };
@@ -61,26 +61,49 @@ function useThrow(active: boolean, onThrow: (vx: number, vy: number) => void, on
   } };
 }
 
+// 마지막 다트가 날아가는 중인지. 게임판을 다시 열었을 때 이미 꽂힌 다트는 날리지 않는다.
+export function useFlight(count: number, hidden?: boolean) {
+  const [landed, land] = useState(count);
+  useEffect(() => {
+    // 숨은 화면에서는 애니메이션이 끝났다는 신호가 오지 않으므로 시간으로 끝낸다.
+    const still = hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(() => land(count), still ? 0 : FLIGHT);
+    return () => clearTimeout(timer);
+  }, [count, hidden]);
+  return !hidden && landed < count;
+}
+
+export function Dartboard({ throws, flying, ready, hand, offset, handlers }: {
+  throws: { x: number; y: number; mine: boolean }[]; flying: boolean; ready: boolean; hand: boolean;
+} & ReturnType<typeof useThrow>) {
+  return <div className="darts-area" data-ready={ready || undefined} {...handlers}>
+    <svg className="dartboard" viewBox={[-view, -view, view * 2, view * 2].join(" ")} role="img" aria-label="다트 과녁">
+      {[...rings].reverse().map(({ radius }, i) => <circle key={radius} r={radius * R} data-ring={rings.length - 1 - i} />)}
+      {rings.slice(1).map(({ radius, score }, i) => <text key={score} y={(radius + rings[i].radius) / 2 * R + 4}>{score}</text>)}
+      {throws.map(({ x, y, mine }, i) => <g key={i} transform={`translate(${x * R} ${-y * R})`}>
+        <g className={flying && i === throws.length - 1 ? "flying" : undefined}
+          style={{ "--from-x": -x * R + "px", "--from-y": y * R + view + 50 + "px" } as CSSProperties}><Dart mine={mine} /></g>
+      </g>)}
+    </svg>
+    {hand && <svg className="hand-dart" viewBox="-15 -3 30 56" aria-hidden="true" data-held={offset ? true : undefined}
+      style={offset ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}><Dart mine /></svg>}
+  </div>;
+}
+
 export function DartsGame({ name, game, play, partnerNickname, archived, hidden, menu }: {
   name: string; game: DartsGameState & { mine: 1 | 2 }; play: (action: GameAction) => void;
   partnerNickname: string; archived?: boolean; hidden?: boolean; menu: () => void;
 }) {
   const { throws, mine } = game;
   const count = throws.length;
-  // 게임판을 다시 열었을 때 이미 꽂힌 다트는 날리지 않는다.
-  const [landed, land] = useState(count);
+  const flying = useFlight(count, hidden);
   const [sent, send] = useState(false);
   const [weak, warn] = useState(false);
   const [resigning, resign] = useState(false);
-  const flying = !hidden && landed < count;
   useEffect(() => {
     send(false);
     warn(false);
     if (hidden) resign(false);
-    // 숨은 화면에서는 애니메이션이 끝났다는 신호가 오지 않으므로 시간으로 끝낸다.
-    const still = hidden || matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = setTimeout(() => land(count), still ? 0 : FLIGHT);
-    return () => clearTimeout(timer);
   }, [count, hidden]);
   // 서버는 거부한 이유를 보내지 않는다. 답이 없으면 다트를 돌려준다.
   useEffect(() => {
@@ -92,7 +115,7 @@ export function DartsGame({ name, game, play, partnerNickname, archived, hidden,
   const over = game.phase === "over" && !flying;
   const myTurn = game.phase === "play" && game.turn === mine;
   const ready = myTurn && !flying && !sent && !resigning && !hidden;
-  const { offset, handlers } = useThrow(ready, (vx, vy) => {
+  const hand = useThrow(ready, (vx, vy) => {
     send(true);
     play({ action: "throw", vx, vy });
   }, () => warn(true));
@@ -126,18 +149,7 @@ export function DartsGame({ name, game, play, partnerNickname, archived, hidden,
         </div>;
       })}
     </div>
-    <div className="darts-area" data-ready={ready || undefined} {...handlers}>
-      <svg className="dartboard" viewBox={[-view, -view, view * 2, view * 2].join(" ")} role="img" aria-label="다트 과녁">
-        {[...rings].reverse().map(({ radius }, i) => <circle key={radius} r={radius * R} data-ring={rings.length - 1 - i} />)}
-        {rings.slice(1).map(({ radius, score }, i) => <text key={score} y={(radius + rings[i].radius) / 2 * R + 4}>{score}</text>)}
-        {throws.map(({ player, x, y }, i) => <g key={i} transform={`translate(${x * R} ${-y * R})`}>
-          <g className={flying && i === count - 1 ? "flying" : undefined}
-            style={{ "--from-x": -x * R + "px", "--from-y": y * R + view + 50 + "px" } as CSSProperties}><Dart mine={player === mine} /></g>
-        </g>)}
-      </svg>
-      {!over && <svg className="hand-dart" viewBox="-15 -3 30 56" aria-hidden="true" data-held={offset ? true : undefined}
-        style={offset ? { transform: `translate(${offset.x}px, ${offset.y}px)` } : undefined}><Dart mine /></svg>}
-    </div>
+    <Dartboard throws={throws.map(one => ({ ...one, mine: one.player === mine }))} flying={flying} ready={ready} hand={!over} {...hand} />
     {over || resigning ? <p role="status">{hint}</p> : <div className="move-controls">
       <span role="status">{hint}</span>
       <button onClick={() => resign(true)}>기권</button>

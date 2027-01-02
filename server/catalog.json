@@ -1,6 +1,8 @@
 {
   "chatSeconds": 120,
-  "turnSeconds": { "tic": 5, "gomoku": 5, "balance": 10, "wheel": 60, "baseball": 180, "word": 180, "profile": 60, "profileSetup": 120, "darts": 15 },
+  "turnSeconds": { "tic": 5, "gomoku": 5, "balance": 10, "wheel": 60, "baseball": 180, "word": 180, "profile": 60, "profileSetup": 120, "darts": 15, "yacht": 30 },
+  "boardReactionLimit": 5,
+  "boardReactions": [["heart", "❤️", "하트"], ["laugh", "😂", "웃겨요"], ["sad", "😢", "슬퍼요"], ["ok", "🆗", "오케이"], ["no", "❌", "안 돼요"], ["zzz", "💤", "졸려요"]],
   "cats": [
     [
       "버터",

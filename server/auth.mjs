@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHash, randomBytes, randomInt, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { clientAddress, createHealth } from "./health.mjs";
 import { serveAdmin, updateAdmin } from "./admin.mjs";
@@ -7,18 +7,20 @@ import { syncAchievements } from "./achievements.mjs";
 import { createErrorCollector } from "./clientErrors.mjs";
 import { accountRepository } from "./db/accounts.mjs";
 import { community } from "./community.mjs";
+import { daily } from "./daily.mjs";
+import { words } from "./games/words.mjs";
 
 const derive = promisify(scrypt);
 const hash = token => createHash("sha256").update(token).digest("hex");
 const lifetime = 7 * 24 * 3600;
 const passwordKey = (password, salt) => derive(password, salt, 32, { N: 32768, r: 8, p: 3, maxmem: 64 * 1024 ** 2 });
 
-async function readCredentials(req) {
+async function readCredentials(req, limit = 4096) {
   const chunks = [];
   let size = 0;
   for await (const chunk of req) {
     size += chunk.length;
-    if (size > 4096) return null;
+    if (size > limit) return null;
     chunks.push(chunk);
   }
   try {
@@ -37,7 +39,7 @@ export function sessionOwner(db, sessionId) {
   } catch { return undefined; }
 }
 
-export function withAuth(db, fallback, getActivity, health = createHealth(), onSessionsEnded = () => {}) {
+export function withAuth(db, fallback, getActivity, health = createHealth(), onSessionsEnded = () => {}, onBoardPost) {
   const accounts = accountRepository(db);
   health.attach(db);
   const collect = createErrorCollector(db, health.record);
@@ -66,10 +68,31 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
       res.end(JSON.stringify(body));
     }
     const fail = (status, error) => send(status, { error });
+    const token = req.headers.cookie?.match(/(?:^|;\s*)flow_session=([a-f0-9]{64})(?:;|$)/)?.[1];
+    // 혼자 하는 단어 맞추기의 정답. 판정은 화면이 하며 오늘의 단어와는 관계없다.
+    if (action === "word") {
+      return req.method === "GET" ? send(200, { word: words[randomInt(words.length)] }) : fail(405, "잘못된 요청 방식이에요.");
+    }
+    if (action === "daily") {
+      if (!["GET", "POST"].includes(req.method)) return fail(405, "잘못된 요청 방식이에요.");
+      if (req.method === "POST" && !/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415, "JSON 요청이 필요해요.");
+      try {
+        const body = req.method === "POST" ? await readCredentials(req) : null;
+        const username = token ? await accounts.owner(hash(token), Date.now()) : null;
+        return await daily(db, req, res, body, send, fail, username);
+      } catch (error) {
+        health.record("db", "daily", error);
+        return fail(503, "잠시 후 다시 시도해 주세요.");
+      }
+    }
     if(action==="board") {
       if(!["GET","POST"].includes(req.method))return fail(405,"잘못된 요청 방식이에요.");
       if(req.method==="POST"&&!/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""))return fail(415,"JSON 요청이 필요해요.");
-      try{return await community(db,req,res,req.method==="POST"?await readCredentials(req):null,send,fail);}
+      try{
+        const body=req.method==="POST"?await readCredentials(req, 384 * 1024):null;
+        const username=token?await accounts.owner(hash(token),Date.now()):null;
+        return await community(db,req,res,body,send,fail,onBoardPost,username);
+      }
       catch(error){health.record("db","board",error);return fail(503,"잠시 후 다시 시도해 주세요.");}
     }
     const write = ["admin/revoke", "admin/password"].includes(action);
@@ -80,7 +103,6 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
       return fail(415, "JSON 요청이 필요해요.");
     }
 
-    const token = req.headers.cookie?.match(/(?:^|;\s*)flow_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     function setCookie(value, age) {
       const secure = req.socket.encrypted || req.headers["x-forwarded-proto"] === "https";
       res.setHeader("Set-Cookie", `flow_session=${value}; HttpOnly; Path=/api/auth; SameSite=Lax; Max-Age=${age}${secure ? "; Secure" : ""}`);

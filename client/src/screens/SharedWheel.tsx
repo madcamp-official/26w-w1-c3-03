@@ -1,16 +1,8 @@
+import { lunchArt } from "../preload";
 import { useState } from "react";
 import type { GameAction, SharedWheelGame } from "../types";
-import { MenuPicker } from "./MenuPicker";
+import { asMeal, MenuPicker } from "./MenuPicker";
 import { Cat } from "../Cats";
-
-const dishes: Record<string, string> = {
-  돈가스: "🍖", 쌀국수: "🍜", 비빔밥: "🍚", 햄버거: "🍔", 김치찌개: "🍲", 초밥: "🍣",
-  파스타: "🍝", 피자: "🍕", 제육덮밥: "🍛", 부대찌개: "🥘", 타코: "🌮", 우동: "🍜",
-  김밥: "🍙", 냉면: "🍜", 닭갈비: "🍗", 떡볶이: "🍢", 라멘: "🍜", 볶음밥: "🍚",
-  마라탕: "🥘", 치킨: "🍗", 순두부찌개: "🍲", 포케: "🥗", 제육볶음: "🥩", 설렁탕: "🍲",
-  규동: "🍛", 도시락: "🍱", 토스트: "🍞", 샌드위치: "🥪", 샐러드볼: "🥗", 손칼국수: "🍜",
-  솥밥: "🍚", 로제파스타: "🍝", 치킨카레: "🍛", 짜장면: "🍜", 봉골레: "🍝", 오리쌀국수: "🍜",
-};
 
 export function SharedWheel({ game, play, archived, menu }: {
   game: SharedWheelGame; play: (action: GameAction) => void; archived?: boolean; menu: () => void;
@@ -32,7 +24,7 @@ export function SharedWheel({ game, play, archived, menu }: {
             style={{ transform: "rotate(" + rotation + "deg)" }}>
             {game.items.map((name, i) => <span key={i} title={name} className={over && i === game.index ? "chosen" : ""}
               style={{ transform: "rotate(" + i * 60 + "deg) translateY(-34cqw) rotate(" + (-i * 60 - rotation) + "deg)" }}>
-                <b aria-hidden="true">{Object.hasOwn(dishes, name) ? dishes[name] : "🍽️"}</b>
+                <img src={lunchArt(asMeal(name).icon)} alt="" draggable={false} />
                 <em>{name}</em>
               </span>)}
           </div>

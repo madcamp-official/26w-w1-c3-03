@@ -20,6 +20,10 @@ for name, weight in [("jua", "400"), ("bagel-fat-one", "400"), ("noto-sans-kr", 
     directory = root / "node_modules" / package / name
     license_text = (directory / "LICENSE").read_text(encoding="utf-8")
     credits.append(license_text.splitlines()[0])
+    # Keep all supported Jua syllables so new menu labels work without regenerating fonts.
+    if name == "jua":
+        (out / "jua.woff2").write_bytes((directory / "files/jua-korean-400-normal.woff2").read_bytes())
+        continue
     letters = {ord(c) for c in display.get(name, copy) if "가" <= c <= "힣" or "ㄱ" <= c <= "ㅣ"}
     font = TTFont(directory / f"files/{name}-korean-{weight}-normal.woff2", recalcTimestamp=False)
     options = subset.Options()

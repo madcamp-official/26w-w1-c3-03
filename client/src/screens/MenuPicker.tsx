@@ -5,7 +5,7 @@ import "./menuPicker.css";
 const meals = menuChoices("전체");
 export function asMeal(name: string): Choice {
   return meals.find(item => item.name === name) ??
-    { name, icon: "bowl", meal: "", place: "", question: "이 메뉴는 어디서 먹을 때 제일 맛있어요?" };
+    { name, icon: "cloche", meal: "", place: "", question: "이 메뉴는 어디서 먹을 때 제일 맛있어요?" };
 }
 
 export function MenuPicker({ selected, change, limit }: {

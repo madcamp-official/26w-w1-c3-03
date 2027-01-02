@@ -7,9 +7,13 @@ import { migrationPlan, snapshot } from "../db/dynamodb/migrate.mjs";
 import { migrationFixture } from "./migration-fixture.mjs";
 
 test("SQLite 일관된 백업과 결정적 이전 계획: Binary·참조·순서·집계·원본 보존",async t=>{
-  const dir=mkdtempSync(join(tmpdir(),"flowcat-migration-"));t.after(()=>rmSync(dir,{recursive:true,force:true}));
+  const dir=mkdtempSync(join(tmpdir(),"flowcat-migration-"));
   const now=Date.now(),source=join(dir,"source.sqlite"),target=join(dir,"backup.sqlite");
-  const fixture=migrationFixture(source,now);t.after(()=>fixture.store.close());
+  const fixture=migrationFixture(source,now);
+  t.after(()=>{
+    fixture.store.close();
+    rmSync(dir,{recursive:true,force:true});
+  });
   await assert.rejects(()=>Promise.resolve().then(()=>migrationPlan(source)),/WAL/);
   const saved=await snapshot(source,target),before=readFileSync(target);
   const plan=migrationPlan(target,{now,preserveSessions:true});
@@ -42,6 +46,16 @@ test("SQLite 일관된 백업과 결정적 이전 계획: Binary·참조·순서
   assert.ok(comments.every(x=>x.pk==="BOARD#POST#"+x.item.parent));
   assert.equal(plan.items.find(x=>x.item.entityType==="BOARD_SEQUENCE").item.next,21);
   assert.equal(posts[0].item.author,fixture.boardAuthor);
+  assert.equal(posts[0].item.reaction_heart,2);assert.equal(posts[0].item.reaction_zzz,1);
+  assert.equal(comments[1].item.reaction_ok,1);
+  const reactions=plan.items.filter(x=>x.item.entityType==="BOARD_REACTION");
+  assert.deepEqual(reactions.map(x=>[x.pk,x.item.entry,x.item.emojis.length]).sort(),
+    [["BOARD#POST#1",1,1],["BOARD#POST#1",1,2],["BOARD#POST#20",21,1]]);
+  assert.equal(plan.items.find(x=>x.pk==="DAILY#WORDS"&&x.sk==="2027-01-10").item.word,"수박");
+  const plays=plan.items.filter(x=>x.item.entityType==="DAILY_PLAY").map(x=>x.item);
+  assert.deepEqual(plays.map(x=>[x.username,x.guesses.length,x.solvedAt,x.version]),[["FixtureA",2,now-100,1],[null,0,null,1]]);
+  const link=plan.items.find(x=>x.item.entityType==="DAILY_ACCOUNT");
+  assert.deepEqual([link.pk,link.sk,link.item.browser],["DAILY#2027-01-10","ACCOUNT#fixturea","1".repeat(64)]);
   await assert.rejects(snapshot(source,target),/new file/);
 });
 
@@ -69,10 +83,12 @@ test("게시판이 없는 과거 16테이블 스냅샷도 지원하되 다른 �
   const now=Date.now(),source=join(dir,"source.sqlite"),target=join(dir,"legacy.sqlite");
   const fixture=migrationFixture(source,now);
   try {
-    fixture.store.database.exec("DELETE FROM board_entries; DROP TABLE board_entries");
+    fixture.store.database.exec("DROP TABLE daily_plays; DROP TABLE daily_words; DROP TABLE board_reactions; DELETE FROM board_entries; DROP TABLE board_entries");
     await snapshot(source,target);
     const plan=migrationPlan(target,{now});
+    assert.equal(plan.sourceCounts.board_reactions,0);
     assert.equal(plan.sourceCounts.board_entries,0);
+    assert.equal(plan.sourceCounts.daily_plays,0);
     assert.equal(plan.items.find(x=>x.item.entityType==="BOARD_SEQUENCE").item.next,0);
     fixture.store.database.exec("CREATE TABLE unknown_data(id INTEGER)");
     const unsupported=join(dir,"unsupported.sqlite");await snapshot(source,unsupported);

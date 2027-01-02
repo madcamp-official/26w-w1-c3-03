@@ -1,0 +1,49 @@
+// 홈에서 혼자 하는 게임의 목록과 최고 기록. 기록은 이 브라우저에만 저장한다.
+export const soloKinds = ["tic", "gomoku", "baseball", "word", "darts", "yacht"] as const;
+export type SoloKind = typeof soloKinds[number];
+
+const units: Record<SoloKind, "판" | "점" | "시간"> = {
+  tic: "판", gomoku: "판", baseball: "시간", word: "시간", darts: "점", yacht: "점",
+};
+export const goals: Record<SoloKind, string> = {
+  tic: "질 때까지 몇 판 이길까?",
+  gomoku: "질 때까지 몇 판 이길까?",
+  baseball: "숫자 3개를 빨리 맞히기",
+  word: "자음·모음으로 빨리 맞히기",
+  darts: "9발 던져 점수 모으기",
+  yacht: "족보 12개로 점수 모으기",
+};
+
+const KEY = "campfire.solo";
+type Records = Partial<Record<SoloKind, number>>;
+let records = load();
+
+function load(): Records {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    return Object.fromEntries(soloKinds.filter(kind => Number.isFinite(saved?.[kind]) && saved[kind] > 0)
+      .map(kind => [kind, saved[kind]]));
+  } catch { return {}; }
+}
+
+export const bestRecord = (kind: SoloKind): number | undefined => records[kind];
+
+// 시간은 짧을수록, 나머지는 높을수록 좋은 기록이다. 새 최고 기록이면 true를 돌려준다.
+export function saveRecord(kind: SoloKind, value: number) {
+  const best = records[kind];
+  const better = best === undefined ? value > 0 : units[kind] === "시간" ? value < best : value > best;
+  if (!better) return false;
+  records = { ...records, [kind]: value };
+  try { localStorage.setItem(KEY, JSON.stringify(records)); } catch { /* 저장할 수 없으면 새로고침 전까지만 쓴다. */ }
+  return true;
+}
+
+export function formatTime(ms: number) {
+  const tenths = Math.floor(ms / 100);
+  const minutes = Math.floor(tenths / 600);
+  return (minutes ? minutes + "분 " : "") + (tenths % 600 / 10).toFixed(1) + "초";
+}
+
+export function formatRecord(kind: SoloKind, value: number) {
+  return units[kind] === "시간" ? formatTime(value) : value + units[kind];
+}

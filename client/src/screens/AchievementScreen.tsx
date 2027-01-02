@@ -1,4 +1,5 @@
-import { memo, useRef, useState } from "react";
+import { closetImage } from "../ClosetArt";
+import { useLayoutEffect, memo, useRef, useState } from "react";
 import titles from "../../../server/titles.json";
 import { goals, secrets, type Secret, type Goal } from "../achievements";
 import type { useAlbum } from "../useAlbum";
@@ -91,9 +92,20 @@ export function AchievementScreen({ album, home, chat = false, openCloset, backL
   useScreenBack(chat ? undefined : home);
   const { counts, error, track, options, equipped, equip, challenges } = album.achievements;
   const [tab, changeTab] = useState<typeof tabs[number]>("기본");
+  const [target, setTarget] = useState<string>();
+  const targetRow = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!target || !targetRow.current) return;
+    const row = targetRow.current;
+    row.scrollIntoView({ block: "center", behavior: "instant" });
+    row.focus({ preventScroll: true });
+    const timer = window.setTimeout(() => setTarget(undefined), 2400);
+    return () => window.clearTimeout(timer);
+  }, [target]);
   const [slide, setSlide] = useState<"forward" | "back">();
   function setTab(next: typeof tab) {
     if (next === tab) return;
+    setTarget(undefined);
     setSlide(tabs.indexOf(next) > tabs.indexOf(tab) ? "forward" : "back");
     changeTab(next);
   }
@@ -112,8 +124,8 @@ export function AchievementScreen({ album, home, chat = false, openCloset, backL
   return <Page className="page achievements" data-slide={slide}>
     <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : backLabel}</button>
       {chat ? <span>대화 시간은 계속 흘러요</span> : <button className="closet-open" onClick={openCloset}>
-        <img src={album.sessionId ? "/closet/master.svg" : "/closet/lock.svg"} alt="" />
-        냥이 옷장 {album.sessionId ? album.closet.earned.length + "/9 ›" : "· 로그인"}</button>}</header>
+        <img data-locked={!album.sessionId} src={closetImage(album.sessionId ? "master" : "lock")} alt="" />
+        냥이 옷장 {album.sessionId ? album.closet.earned.length + "/" + album.closet.rewards.length + " ›" : "· 로그인"}</button>}</header>
     <div className="achievement-heading"><h1>나의 업적</h1>
       <strong>★ 업적 {earned + scores.히든[0] + scores.도전[0]} / {total + discoveries.length + challenges.length}</strong>
     </div>
@@ -184,13 +196,15 @@ export function AchievementScreen({ album, home, chat = false, openCloset, backL
           const secret = id in secrets;
           const locked = secret && !earned;
           const active = equipped === id;
-          return <div key={id} className={"honor-row" + (earned ? " unlocked" : "") + (active ? " equipped" : "")}>
+          return <div key={id} ref={target === id ? targetRow : undefined}
+            tabIndex={target === id ? -1 : undefined} data-highlight={target === id}
+            className={"honor-row" + (earned ? " unlocked" : "") + (active ? " equipped" : "")}>
             <span aria-hidden="true">{earned ? "★" : locked ? "?" : "☆"}</span>
             <div><h2>{locked ? "???" : titles[id]}</h2>
               <p>{locked ? secrets[id as Secret][0] : detail}</p>
             </div>
             {!earned ? <small>잠김</small> : hidden
-              ? <button onClick={() => setTab("칭호")}>칭호 보기</button>
+              ? <button onClick={() => { setTab("칭호"); setTarget(id); }}>칭호 보기</button>
               : <button aria-pressed={active} aria-label={titles[id] + (active ? " 해제" : " 장착")}
                   onClick={() => equip(active ? null : id)}>{active ? "장착 중" : "장착"}</button>}
           </div>;
