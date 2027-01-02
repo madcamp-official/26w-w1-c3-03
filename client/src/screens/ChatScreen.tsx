@@ -549,7 +549,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     </dialog>
     <dialog ref={dialog} aria-labelledby="leave-title" onCancel={cancelSheet}>
       <h2 id="leave-title">대화를 끝낼까요?</h2>
-      <p>대화는 서버에 저장돼요.<br />나가면 두 사람의 대화가 끝나요.</p>
+      <p>나가면 두 사람의 대화가 끝나요.</p>
       <button className="primary" onClick={() => closeSheet(dialog.current)}>계속 대화하기</button>
       <button className="plain" onClick={() => { dialog.current?.close(); onLeave(); }}>나가기</button>
     </dialog>

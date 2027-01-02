@@ -140,7 +140,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     </dialog>
     <small role="status">{notice || accountError || (isAdmin
       ? <a style={{ color: "inherit", fontWeight: 700 }} href="/api/auth/admin">{username}님 · 관리자 페이지 →</a>
-      : username ? "대화는 서버에 저장돼요." : "로그인 없이 시작해요. 대화는 서버에 저장돼요.")}</small>
+      : username ? "" : "로그인 없이 시작해요.")}</small>
     <dialog ref={logoutDialog} aria-labelledby="logout-title" aria-describedby="logout-description"
       onCancel={event => { event.preventDefault(); cancelLogout(); }}
       onClose={() => setConfirmingLogout("")}>

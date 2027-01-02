@@ -23,7 +23,8 @@ async function answerOf(repository, day) {
 }
 
 // 한 사람이 하루에 한 번 하는 단어 맞추기. 맞히기 전에는 정답을 보내지 않는다.
-export async function daily(db, req, res, body, send, fail, username) {
+// 관리자도 할 수 있지만 랭킹과 정답률에는 넣지 않는다.
+export async function daily(db, req, res, body, send, fail, username, admin) {
   const repository = dailyRepository(db);
   const now = Date.now(), day = dayOf(now);
   const writing = req.method === "POST";
@@ -57,23 +58,27 @@ export async function daily(db, req, res, body, send, fail, username) {
       if (play.username && play.username !== username) return fail(403, "이 기록을 시작한 아이디로 로그인해 주세요.");
       if (now - (play.guessedAt ?? 0) < COOLDOWN) return fail(429, "조금만 천천히 입력해 주세요.");
       if (play.guesses.length >= MAX_GUESSES) return fail(400, "오늘의 도전 횟수를 모두 썼어요.");
-      const solved = body.text === toJamo(await answerOf(repository, day));
-      if (!await repository.guess(play, { username, text: body.text, solved, now })) {
-        return fail(409, "다른 화면에서 먼저 입력했어요. 기록을 다시 불러올게요.");
+      // 응답을 못 받아 다시 보낸 답이 도전 횟수에 들어가지 않게, 이미 낸 답은 기록하지 않는다.
+      if (!play.guesses.includes(body.text)) {
+        const solved = body.text === toJamo(await answerOf(repository, day));
+        if (!await repository.guess(play, { username, text: body.text, solved, now })) {
+          return fail(409, "다른 화면에서 먼저 입력했어요. 기록을 다시 불러올게요.");
+        }
+        play = await find();
       }
-      play = await find();
     }
   }
 
-  const [ranking, answer] = await Promise.all([repository.solved(day), play && answerOf(repository, day)]);
-  const entries = ranking.map(({ browser, username, startedAt, solvedAt, tries }, i) =>
+  const [plays, answer] = await Promise.all([repository.plays(day), play && answerOf(repository, day)]);
+  const entries = plays.filter(({ solvedAt }) => solvedAt !== null).map(({ browser, username, startedAt, solvedAt, tries }, i) =>
     ({ rank: i + 1, name: username ?? GUEST, solvedAt, elapsed: solvedAt - startedAt, tries, ...(browser === play?.browser && { mine: true }) }));
   const target = play && toJamo(answer);
   return send(200, {
-    day, username: username ?? null, total: entries.length, ranking: entries.slice(0, TOP),
+    day, username: username ?? null, admin, total: entries.length, started: plays.length, ranking: entries.slice(0, TOP),
     play: play ? {
       guesses: play.guesses.map(text => ({ text, marks: colorMarks(text, target) })),
-      ...(play.solvedAt !== null && { answer, result: entries.find(entry => entry.mine) }),
+      ...(play.solvedAt !== null && { answer, result: { solvedAt: play.solvedAt, elapsed: play.solvedAt - play.startedAt, tries: play.guesses.length,
+        rank: null, ...entries.find(entry => entry.mine) } }),
     } : null,
   });
 }

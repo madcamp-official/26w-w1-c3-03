@@ -10,7 +10,8 @@ import { startServer } from "./helpers.mjs";
 
 const at = Date.parse("2027-01-10T03:00:00Z"); // 한국 시간 정오
 const midnight = Date.parse("2027-01-10T15:00:00Z");
-const miss = answer => toJamo(words.find(word => toJamo(word) !== toJamo(answer)));
+const misses = answer => words.map(toJamo).filter(text => text !== toJamo(answer)).slice(0, 8);
+const miss = answer => misses(answer)[0];
 
 async function setup(t, now = at) {
   t.mock.timers.enable({ apis: ["Date"], now });
@@ -41,7 +42,7 @@ async function setup(t, now = at) {
 test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 맞히면 랭킹에 올린다", async t => {
   const { browser, answer } = await setup(t);
   const one = await browser();
-  assert.deepEqual(one.first.body, { day: "2027-01-10", username: null, total: 0, ranking: [], play: null });
+  assert.deepEqual(one.first.body, { day: "2027-01-10", username: null, admin: false, total: 0, started: 0, ranking: [], play: null });
   assert.match(one.first.headers.get("set-cookie"), /^flow_daily=[a-f0-9]{48}; HttpOnly; Path=\/api\/auth\/daily; SameSite=Lax/);
   const started = await one.start();
   assert.deepEqual(started.body.play, { guesses: [] });
@@ -55,6 +56,7 @@ test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 맞히면 
   assert.equal(body.play.answer, answer());
   assert.deepEqual(body.ranking, [{ rank: 1, name: "몰입냥이", solvedAt: at + 2000, elapsed: 2000, tries: 2, mine: true }]);
   assert.deepEqual(body.play.result, body.ranking[0]);
+  assert.equal(body.started, 1);
   // 하루에 한 번만 할 수 있다.
   await one.start();
   const again = await one.guess(miss(answer()));
@@ -113,6 +115,38 @@ test("손님으로 시작하고 맞히기 전에 로그인하면 아이디로 �
   await one.start();
   await one.login("Late_Cat");
   assert.equal((await one.guess(toJamo(answer()))).body.play.result.name, "Late_Cat");
+});
+
+test("정답률은 시작한 사람 중 맞힌 사람으로 세고 시작하지 않아도 볼 수 있다", async t => {
+  const { browser, answer } = await setup(t);
+  const [one, two] = [await browser(), await browser()];
+  await one.start();
+  await two.start();
+  for (const text of misses(answer())) assert.equal((await one.guess(text)).body.play.answer, undefined);
+  // 이미 낸 답을 다시 보내도 횟수가 늘지 않는다.
+  assert.equal((await one.guess(miss(answer()))).body.play.guesses.length, 8);
+  assert.equal((await two.guess(toJamo(answer()))).body.play.result.rank, 1);
+  const { body } = (await browser()).first;
+  assert.deepEqual([body.total, body.started, body.play], [1, 2, null]);
+  assert.equal((await one.guess(toJamo(answer()))).body.play.result.tries, 9);
+});
+
+test("관리자는 랭킹과 정답률에서 빠지고 다음 사람이 그 등수를 받는다", async t => {
+  const { app, browser, signup, answer } = await setup(t);
+  for (const name of ["Boss_Cat", "Boss_Two"]) { await signup(name); app.store.database.prepare("INSERT INTO administrators VALUES(?)").run(name); }
+  const [boss, second, guest] = [await browser(), await browser(), await browser()];
+  await boss.login("boss_cat");
+  assert.equal((await boss.daily()).body.admin, true);
+  await boss.start();
+  const own = (await boss.guess(toJamo(answer()))).body;
+  assert.deepEqual([own.total, own.started, own.ranking, own.play.answer], [0, 0, [], answer()]);
+  assert.deepEqual([own.play.result.rank, own.play.result.tries], [null, 1]);
+  await second.login("Boss_Two");
+  await second.start();
+  for (const text of misses(answer())) await second.guess(text);
+  await guest.start();
+  const { body } = await guest.guess(toJamo(answer()));
+  assert.deepEqual([body.total, body.started, body.ranking.map(({ rank, name }) => [rank, name])], [1, 1, [[1, "몰입냥이"]]]);
 });
 
 test("로그인해서 시작한 기록은 로그아웃하거나 계정을 바꾸면 이어서 할 수 없다", async t => {
@@ -196,12 +230,13 @@ test("DB에는 쿠키 대신 해시만 남긴다", async t => {
 });
 
 // AWS 없이 오늘의 단어가 쓰는 조건만 흉내 내는 가짜 클라이언트.
-function fakeDynamo() {
-  const items = new Map(), id = key => key.PK + "|" + key.SK;
+function fakeDynamo(_, admin) {
+  const items = new Map([["ACCOUNT#" + admin.toLowerCase() + "|PROFILE", { username: admin, isAdmin: true }]]), id = key => key.PK + "|" + key.SK;
   const allowed = ({ ConditionExpression: condition, ExpressionAttributeValues: values }, old) =>
     condition === "attribute_not_exists(PK)" ? !old : condition === "#v=:v" ? old?.version === values[":v"] : assert.fail(condition);
   const client = { async send({ input }) {
     await new Promise(resolve => setImmediate(resolve));
+    if (input.RequestItems) return { Responses: { "fake-dev": input.RequestItems["fake-dev"].Keys.flatMap(key => items.get(id(key)) ?? []) } };
     if (input.Key) return { Item: structuredClone(items.get(id(input.Key))) };
     if (input.KeyConditionExpression) {
       const { ":pk": pk, ":prefix": prefix, ":low": low, ":high": high } = input.ExpressionAttributeValues;
@@ -219,16 +254,17 @@ function fakeDynamo() {
   return createDaily(createDynamoClient({ tableName: "fake-dev", region: "ap-southeast-2", client, rawClient: { destroy() {} } }));
 }
 
-function sqlite(t) {
+function sqlite(t, admin) {
   const store = createChatStore({ databasePath: ":memory:" });
   t.after(() => store.close());
-  for (const name of ["Cat_A", "Cat_B"]) store.database.prepare("INSERT INTO accounts VALUES(?,?,?)").run(name, Buffer.alloc(16), Buffer.alloc(32));
+  for (const name of ["Cat_A", "Cat_B", admin]) store.database.prepare("INSERT INTO accounts VALUES(?,?,?)").run(name, Buffer.alloc(16), Buffer.alloc(32));
+  store.database.prepare("INSERT INTO administrators VALUES(?)").run(admin);
   return dailyRepository(store.database);
 }
 
 for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo]]) {
   test(driver + " 저장소: 먼저 저장된 정답과 기록만 남고 계정은 하루에 하나만 갖는다", async t => {
-    const repository = create(t), day = "2027-01-10";
+    const repository = create(t, "Admin_Cat"), day = "2027-01-10";
     assert.equal(await repository.word(day), undefined);
     const saved = await Promise.all(["수박", "사과"].map(word => repository.saveWord(day, word)));
     assert.equal(saved[0], saved[1]);
@@ -257,8 +293,13 @@ for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo]]) {
     assert.equal(await guess(guest, "ㄱ", true, 6, "Cat_A"), false);
     assert.ok(await guess(guest, "ㄱ", true, 6, "Cat_B"));
     assert.equal((await repository.play(day, "z", "Cat_B")).browser, "c");
-    assert.deepEqual((await repository.solved(day)).map(({ browser, username, startedAt, solvedAt, tries }) => [browser, username, startedAt, solvedAt, tries]),
-      [["c", "Cat_B", 4, 6, 1], ["a", "Cat_A", 1, 9, 2]]);
-    assert.deepEqual(await repository.solved("2027-01-11"), []);
+    // 못 맞힌 기록은 맞힌 기록 뒤에 오고, 관리자는 빠진다.
+    await repository.start({ day, browser: "d", username: null, now: 5 });
+    await repository.start({ day, browser: "e", username: "Admin_Cat", now: 5 });
+    await guess(await repository.play(day, "e"), "ㄱ", true, 5);
+    for (const text of ["ㄱ", "ㄴ"]) await guess(await repository.play(day, "d"), text, false, 7);
+    assert.deepEqual((await repository.plays(day)).map(({ browser, username, startedAt, solvedAt, tries }) => [browser, username, startedAt, solvedAt, tries]),
+      [["c", "Cat_B", 4, 6, 1], ["a", "Cat_A", 1, 9, 2], ["d", null, 5, null, 2]]);
+    assert.deepEqual(await repository.plays("2027-01-11"), []);
   });
 }
