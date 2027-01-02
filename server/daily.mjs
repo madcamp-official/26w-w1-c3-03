@@ -8,6 +8,7 @@ import { words } from "./games/words.mjs";
 const GUEST = "몰입냥이";
 const REPEAT = 100; // 이만큼 지난 단어만 다시 낸다.
 const COOLDOWN = 700;
+const MAX_GUESSES = 100;
 const TOP = 100;
 const format = new RegExp(rules.word.pattern);
 
@@ -21,7 +22,7 @@ async function answerOf(repository, day) {
   return repository.saveWord(day, pool[randomInt(pool.length)]);
 }
 
-// 한 사람이 하루에 한 번 하는 단어 맞추기. 맞히거나 기회를 다 쓰기 전에는 정답을 보내지 않는다.
+// 한 사람이 하루에 한 번 하는 단어 맞추기. 맞히기 전에는 정답을 보내지 않는다.
 // 관리자도 할 수 있지만 랭킹과 정답률에는 넣지 않는다.
 export async function daily(db, req, res, body, send, fail, username, admin) {
   const repository = dailyRepository(db);
@@ -38,7 +39,6 @@ export async function daily(db, req, res, body, send, fail, username, admin) {
   // 채팅 참여자의 브라우저 해시와 이어지지 않도록 이 쿠키만 쓴다.
   const browser = createHash("sha256").update("daily:" + key).digest("hex");
   const find = () => repository.play(day, browser, username);
-  const ended = play => play.solvedAt !== null || play.guesses.length >= rules.daily.guesses;
   let play = await find();
 
   if (writing && body?.action === "start") {
@@ -53,11 +53,12 @@ export async function daily(db, req, res, body, send, fail, username, admin) {
     }
     if (body.day !== day) return fail(409, "날짜가 바뀌어 새 단어가 나왔어요.");
     if (!play) return fail(409, "오늘의 단어를 먼저 시작해 주세요.");
-    if (!ended(play)) {
+    if (play.solvedAt === null) {
       // 로그아웃했거나 다른 계정으로 바꾼 뒤 맞힌 기록을 시작한 사람의 아이디로 공개하지 않는다.
       if (play.username && play.username !== username) return fail(403, "이 기록을 시작한 아이디로 로그인해 주세요.");
       if (now - (play.guessedAt ?? 0) < COOLDOWN) return fail(429, "조금만 천천히 입력해 주세요.");
-      // 응답을 못 받아 다시 보낸 답으로 기회를 잃지 않게, 이미 낸 답은 기록하지 않는다.
+      if (play.guesses.length >= MAX_GUESSES) return fail(400, "오늘의 도전 횟수를 모두 썼어요.");
+      // 응답을 못 받아 다시 보낸 답이 도전 횟수에 들어가지 않게, 이미 낸 답은 기록하지 않는다.
       if (!play.guesses.includes(body.text)) {
         const solved = body.text === toJamo(await answerOf(repository, day));
         if (!await repository.guess(play, { username, text: body.text, solved, now })) {
@@ -68,16 +69,15 @@ export async function daily(db, req, res, body, send, fail, username, admin) {
     }
   }
 
-  const [finished, answer] = await Promise.all([repository.finished(day, rules.daily.guesses), play && answerOf(repository, day)]);
-  const entries = finished.filter(({ solvedAt }) => solvedAt !== null).map(({ browser, username, startedAt, solvedAt, tries }, i) =>
+  const [plays, answer] = await Promise.all([repository.plays(day), play && answerOf(repository, day)]);
+  const entries = plays.filter(({ solvedAt }) => solvedAt !== null).map(({ browser, username, startedAt, solvedAt, tries }, i) =>
     ({ rank: i + 1, name: username ?? GUEST, solvedAt, elapsed: solvedAt - startedAt, tries, ...(browser === play?.browser && { mine: true }) }));
   const target = play && toJamo(answer);
   return send(200, {
-    day, username: username ?? null, admin, total: entries.length, finished: finished.length, ranking: entries.slice(0, TOP),
+    day, username: username ?? null, admin, total: entries.length, started: plays.length, ranking: entries.slice(0, TOP),
     play: play ? {
       guesses: play.guesses.map(text => ({ text, marks: colorMarks(text, target) })),
-      ...(ended(play) && { answer }),
-      ...(play.solvedAt !== null && { result: { solvedAt: play.solvedAt, elapsed: play.solvedAt - play.startedAt, tries: play.guesses.length,
+      ...(play.solvedAt !== null && { answer, result: { solvedAt: play.solvedAt, elapsed: play.solvedAt - play.startedAt, tries: play.guesses.length,
         rank: null, ...entries.find(entry => entry.mine) } }),
     } : null,
   });

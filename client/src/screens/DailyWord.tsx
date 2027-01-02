@@ -1,18 +1,16 @@
 import { useEffect, useRef, useState } from "react";
-import rules from "../../../server/games/rules.json";
 import { requestJson } from "../request";
 import type { Guess } from "../types";
 import { Answer, Records, useGuess } from "./GuessGame";
 
-const LIMIT = rules.daily.guesses;
 const WAIT = 800; // 서버는 0.7초 안에 다시 보낸 추측을 받지 않는다.
 
 type Result = { solvedAt: number; elapsed: number; tries: number };
 type Entry = Result & { rank: number; name: string; mine?: boolean };
 type Daily = {
   day: string; username: string | null; admin: boolean;
-  total: number; finished: number; ranking: Entry[]; // 맞힌 사람 수, 도전을 마친 사람 수
-  // 기회를 다 쓰면 answer만 온다. 관리자는 맞혀도 등수가 없다.
+  total: number; started: number; ranking: Entry[]; // 맞힌 사람 수, 시작한 사람 수
+  // 관리자는 맞혀도 등수가 없다.
   play: { guesses: Guess[]; answer?: string; result?: Entry | (Result & { rank: null }) } | null;
 };
 
@@ -82,21 +80,20 @@ export function DailyWord() {
 
   return <section className="game-panel daily">
     <div className="game-title"><p className="pen">{title}</p>
-      <h2 role="status">{!play ? "오늘의 단어는?" : !result ? "아쉽게 실패했다냥!" : result.rank ? result.rank + "등으로 맞혔다냥!" : "맞혔다냥!"}</h2></div>
-    {play ? <>
-      <Answer text={play.answer!} />
-      <p>{result ? clock.format(result.solvedAt) + " · " + formatElapsed(result.elapsed) + " · " + result.tries + "번 만에"
-        : LIMIT + "번 안에 맞히지 못했어요."}</p>
+      <h2 role="status">{!result ? "오늘의 단어는?" : result.rank ? result.rank + "등으로 맞혔다냥!" : "맞혔다냥!"}</h2></div>
+    {result ? <>
+      <Answer text={play!.answer!} />
+      <p>{clock.format(result.solvedAt)} · {formatElapsed(result.elapsed)} · {result.tries}번 만에</p>
     </> : <>
-      <p>모두 같은 단어예요. 하루에 한 번, {LIMIT}번 안에 맞혀요.<br />새 단어는 밤 12시에 나와요.</p>
+      <p>모두 같은 단어를 하루에 한 번만 맞혀요.<br />새 단어는 밤 12시에 나와요.</p>
       <p className="daily-name">{admin ? "관리자는 랭킹과 정답률에 들어가지 않아요." : username ? <>랭킹에 내 아이디 <b>{username}</b>가 모두에게 보여요.</>
         : <>로그인하지 않아서 랭킹에는 <b>몰입냥이</b>로 보여요.</>}</p>
       <div className="game-actions"><button disabled={busy} onClick={() => send({ action: "start" })}>시작하기</button></div>
     </>}
     {notice && <p role="alert">{notice}</p>}
-    <Rate solved={daily.total} finished={daily.finished} />
+    <Rate solved={daily.total} started={daily.started} />
     <Ranking daily={daily} mine={result?.rank ? result : undefined} />
-    {play && <p className="daily-next">내일 새로운 단어로 만나요.</p>}
+    {result && <p className="daily-next">내일 새로운 단어로 만나요.</p>}
   </section>;
 }
 
@@ -105,7 +102,7 @@ function DailyGuess({ title, guesses, busy, notice, submit }: {
 }) {
   const guess = useGuess({ kind: "word", guesses, active: true, cooling: busy, onSubmit: submit });
   return <section className="game-panel guess-game word">
-    <div className="game-title"><p className="pen">{title}</p><h2 role="status">기회가 {LIMIT - guesses.length}번 남았다냥!</h2></div>
+    <div className="game-title"><p className="pen">{title}</p><h2 role="status">단어를 맞혀라냥!</h2></div>
     <p role="status">{guess.warning ?? (notice || guess.copy.hint)}</p>
     <Records kind="word" guesses={guesses} title="내 기록" empty={guess.copy.empty} />
     {guess.pad}
@@ -113,9 +110,9 @@ function DailyGuess({ title, guesses, busy, notice, submit }: {
   </section>;
 }
 
-function Rate({ solved, finished }: { solved: number; finished: number }) {
-  return <p className="daily-rate">오늘의 정답률 {finished ? <><b>{Math.round(solved / finished * 100)}%</b><small>{finished}명 중 {solved}명</small></>
-    : <small>아직 도전을 마친 사람이 없어요</small>}</p>;
+function Rate({ solved, started }: { solved: number; started: number }) {
+  return <p className="daily-rate">오늘의 정답률 {started ? <><b>{Math.round(solved / started * 100)}%</b><small>{started}명 중 {solved}명</small></>
+    : <small>아직 도전한 사람이 없어요</small>}</p>;
 }
 
 function Ranking({ daily: { ranking }, mine }: { daily: Daily; mine?: Entry }) {

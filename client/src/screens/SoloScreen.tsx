@@ -31,7 +31,7 @@ export function SoloScreen({ home }: { home: () => void }) {
     <section className="solo-lobby">
       <button className="daily-open" onClick={() => open("daily")}>
         <span className="jamo-row guess-game word" aria-hidden="true">{[..."오늘의단어"].map((letter, i) => <i key={i} data-mark={[2, 1, 2, 0, 2][i]}>{letter}</i>)}</span>
-        <span><b>오늘의 단어</b>하루에 한 번, 5번 안에 맞혀 랭킹에 올라요</span>
+        <span><b>오늘의 단어</b>하루에 한 번, 모두 같은 단어로 랭킹에 도전해요</span>
       </button>
       <div className="solo-choices">
         {soloKinds.map(kind => {

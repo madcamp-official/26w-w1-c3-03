@@ -10,7 +10,7 @@ import { startServer } from "./helpers.mjs";
 
 const at = Date.parse("2027-01-10T03:00:00Z"); // 한국 시간 정오
 const midnight = Date.parse("2027-01-10T15:00:00Z");
-const misses = answer => words.map(toJamo).filter(text => text !== toJamo(answer)).slice(0, 5);
+const misses = answer => words.map(toJamo).filter(text => text !== toJamo(answer)).slice(0, 8);
 const miss = answer => misses(answer)[0];
 
 async function setup(t, now = at) {
@@ -42,7 +42,7 @@ async function setup(t, now = at) {
 test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 맞히면 랭킹에 올린다", async t => {
   const { browser, answer } = await setup(t);
   const one = await browser();
-  assert.deepEqual(one.first.body, { day: "2027-01-10", username: null, admin: false, total: 0, finished: 0, ranking: [], play: null });
+  assert.deepEqual(one.first.body, { day: "2027-01-10", username: null, admin: false, total: 0, started: 0, ranking: [], play: null });
   assert.match(one.first.headers.get("set-cookie"), /^flow_daily=[a-f0-9]{48}; HttpOnly; Path=\/api\/auth\/daily; SameSite=Lax/);
   const started = await one.start();
   assert.deepEqual(started.body.play, { guesses: [] });
@@ -56,7 +56,7 @@ test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 맞히면 
   assert.equal(body.play.answer, answer());
   assert.deepEqual(body.ranking, [{ rank: 1, name: "몰입냥이", solvedAt: at + 2000, elapsed: 2000, tries: 2, mine: true }]);
   assert.deepEqual(body.play.result, body.ranking[0]);
-  assert.equal(body.finished, 1);
+  assert.equal(body.started, 1);
   // 하루에 한 번만 할 수 있다.
   await one.start();
   const again = await one.guess(miss(answer()));
@@ -117,29 +117,18 @@ test("손님으로 시작하고 맞히기 전에 로그인하면 아이디로 �
   assert.equal((await one.guess(toJamo(answer()))).body.play.result.name, "Late_Cat");
 });
 
-test("5번 안에 못 맞히면 실패하고 정답을 알려 주며 정답률에 센다", async t => {
+test("정답률은 시작한 사람 중 맞힌 사람으로 세고 시작하지 않아도 볼 수 있다", async t => {
   const { browser, answer } = await setup(t);
   const [one, two] = [await browser(), await browser()];
   await one.start();
   await two.start();
-  const wrong = misses(answer());
-  for (let i = 0; i < 4; i++) await one.guess(wrong[i]);
-  // 이미 낸 답을 다시 보내도 기회가 줄지 않는다.
-  assert.equal((await one.guess(wrong[3])).status, 200);
-  const before = (await one.daily()).body;
-  assert.deepEqual([before.finished, before.play.answer, before.play.guesses.length], [0, undefined, 4]);
-  const failed = (await one.guess(wrong[4])).body;
-  assert.deepEqual([failed.total, failed.finished, failed.play.answer, failed.play.result], [0, 1, answer(), undefined]);
-  // 실패한 뒤에는 정답을 보내도 바뀌지 않는다.
-  const late = (await one.guess(toJamo(answer()))).body;
-  assert.deepEqual([late.total, late.play.guesses.length], [0, 5]);
-  // 다섯 번째에 맞히면 성공이다.
-  for (let i = 0; i < 4; i++) await two.guess(wrong[i]);
-  const solved = (await two.guess(toJamo(answer()))).body;
-  assert.deepEqual([solved.total, solved.finished, solved.play.result.rank, solved.play.result.tries], [1, 2, 1, 5]);
-  // 시작하지 않은 사람도 정답률을 본다.
+  for (const text of misses(answer())) assert.equal((await one.guess(text)).body.play.answer, undefined);
+  // 이미 낸 답을 다시 보내도 횟수가 늘지 않는다.
+  assert.equal((await one.guess(miss(answer()))).body.play.guesses.length, 8);
+  assert.equal((await two.guess(toJamo(answer()))).body.play.result.rank, 1);
   const { body } = (await browser()).first;
-  assert.deepEqual([body.total, body.finished, body.play], [1, 2, null]);
+  assert.deepEqual([body.total, body.started, body.play], [1, 2, null]);
+  assert.equal((await one.guess(toJamo(answer()))).body.play.result.tries, 9);
 });
 
 test("관리자는 랭킹과 정답률에서 빠지고 다음 사람이 그 등수를 받는다", async t => {
@@ -150,14 +139,14 @@ test("관리자는 랭킹과 정답률에서 빠지고 다음 사람이 그 등�
   assert.equal((await boss.daily()).body.admin, true);
   await boss.start();
   const own = (await boss.guess(toJamo(answer()))).body;
-  assert.deepEqual([own.total, own.finished, own.ranking, own.play.answer], [0, 0, [], answer()]);
+  assert.deepEqual([own.total, own.started, own.ranking, own.play.answer], [0, 0, [], answer()]);
   assert.deepEqual([own.play.result.rank, own.play.result.tries], [null, 1]);
   await second.login("Boss_Two");
   await second.start();
   for (const text of misses(answer())) await second.guess(text);
   await guest.start();
   const { body } = await guest.guess(toJamo(answer()));
-  assert.deepEqual([body.total, body.finished, body.ranking.map(({ rank, name }) => [rank, name])], [1, 1, [[1, "몰입냥이"]]]);
+  assert.deepEqual([body.total, body.started, body.ranking.map(({ rank, name }) => [rank, name])], [1, 1, [[1, "몰입냥이"]]]);
 });
 
 test("로그인해서 시작한 기록은 로그아웃하거나 계정을 바꾸면 이어서 할 수 없다", async t => {
@@ -304,14 +293,13 @@ for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo]]) {
     assert.equal(await guess(guest, "ㄱ", true, 6, "Cat_A"), false);
     assert.ok(await guess(guest, "ㄱ", true, 6, "Cat_B"));
     assert.equal((await repository.play(day, "z", "Cat_B")).browser, "c");
-    // 기회를 다 쓴 기록은 맞힌 기록 뒤에 오고, 관리자는 빠진다.
+    // 못 맞힌 기록은 맞힌 기록 뒤에 오고, 관리자는 빠진다.
     await repository.start({ day, browser: "d", username: null, now: 5 });
     await repository.start({ day, browser: "e", username: "Admin_Cat", now: 5 });
     await guess(await repository.play(day, "e"), "ㄱ", true, 5);
     for (const text of ["ㄱ", "ㄴ"]) await guess(await repository.play(day, "d"), text, false, 7);
-    assert.equal((await repository.finished(day, 3)).length, 2);
-    assert.deepEqual((await repository.finished(day, 2)).map(({ browser, username, startedAt, solvedAt, tries }) => [browser, username, startedAt, solvedAt, tries]),
+    assert.deepEqual((await repository.plays(day)).map(({ browser, username, startedAt, solvedAt, tries }) => [browser, username, startedAt, solvedAt, tries]),
       [["c", "Cat_B", 4, 6, 1], ["a", "Cat_A", 1, 9, 2], ["d", null, 5, null, 2]]);
-    assert.deepEqual(await repository.finished("2027-01-11", 2), []);
+    assert.deepEqual(await repository.plays("2027-01-11"), []);
   });
 }

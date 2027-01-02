@@ -34,9 +34,8 @@ export function createDaily(db) {
       next.Put.ExpressionAttributeValues = { ":v": version };
       return attempt(() => db.transact([next, ...(!play.username && username ? [link(day, username, browser)] : [])]));
     },
-    async finished(day, limit) {
-      const plays = (await db.query(dailyPK(day), dailyPlaySK("")))
-        .filter(play => play.solvedAt !== null || play.guesses.length >= limit);
+    async plays(day) {
+      const plays = await db.query(dailyPK(day), dailyPlaySK(""));
       const profiles = await db.batchGet(plays.filter(play => play.username).map(play => [accountKey(play.username), "PROFILE"]),
         "username, isAdmin");
       const admins = new Set(profiles.filter(profile => profile.isAdmin).map(profile => accountKey(profile.username)));
