@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { clampCat, drawDigits, field, judgeDigits, startFish, stepFish } from "../src/screens/waitingGames.ts";
+import { clampCat, drawDigits, field, fishPace, judgeDigits, startFish, stepFish } from "../src/screens/waitingGames.ts";
 import rules from "../../server/games/rules.json" with { type: "json" };
 
 const falling = (kind, x = 50) => ({ ...startFish(), nextAt: Infinity, items: [{ id: 1, kind, x, y: 0 }] });
@@ -18,6 +18,20 @@ test("생선은 1점, 금색 생선은 5점이고 놓쳐도 기회는 줄지 않
 
 test("느린 휴대폰에서 프레임이 드물어도 입을 지나친 생선을 받는다", () => {
   assert.equal(run(falling("fish"), 50, 5, .05).score, 1);
+});
+
+test("처음 속도에서 시작해 5초마다 상한까지 빨라진다", () => {
+  const speeds = Array.from({ length: 12 }, (_, level) => fishPace(level * 5).speed);
+  assert.equal(speeds[0], 55);
+  assert.equal(speeds.at(-1), 480);
+  speeds.forEach((speed, level) => {
+    assert.equal(fishPace(level * 5 + 4.99).speed, speed);
+    if (level) assert.ok(speed > speeds[level - 1] || speed === 480);
+  });
+});
+
+test("가장 빠를 때 프레임이 드물어도 입을 지나친 생선을 받는다", () => {
+  assert.equal(run({ ...falling("fish"), time: 60 }, 50, 1, .05).score, 1);
 });
 
 test("오이에 세 번 맞으면 끝나고 더 진행되지 않는다", () => {
