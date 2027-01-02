@@ -8,7 +8,8 @@ import { SharedWheel } from "./SharedWheel";
 import { GuessGame } from "./GuessGame";
 import { ProfileGame } from "./ProfileGame";
 import { DartsGame } from "./DartsGame";
-import { Die, YachtGame } from "./YachtGame";
+import { Die } from "./YachtDice";
+import { YachtGame } from "./YachtGame";
 import "./game.css";
 import "./newGames.css";
 

@@ -1,0 +1,200 @@
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
+import { DICE } from "../../../server/games/yachtRules.mjs";
+import { FLIGHT, lift, normals, restYaw, resting, rollPose, turn, type Pose } from "./diceMotion";
+
+const PRELUDE = 350; // 통을 직접 흔들지 않았을 때 대신 흔들어 주는 시간
+const SHOOK = 250; // 이보다 짧게 잡았다 놓으면 흔들지 않은 것으로 본다.
+const TILT = Math.PI / 6; // yacht.css의 dice-scene 기울기와 같다.
+const light = [-.37, -.46, .81];
+
+export const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+export const rollTime = (shaken: boolean) => calm() ? 0 : FLIGHT + (shaken ? 0 : PRELUDE);
+
+// 눈마다 점을 찍는 자리. 왼쪽 위부터 0~8이다.
+const pips = [[], [4], [2, 6], [2, 4, 6], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+const dots = (value: number) => pips[value].map(at =>
+  <circle key={at} cx={12 + at % 3 * 12} cy={12 + Math.floor(at / 3) * 12} r="4.4" />);
+
+// 게임 고르는 화면과 점수판에 쓰는 평평한 주사위
+export function Die({ value }: { value: number }) {
+  return <svg className="die" viewBox="0 0 48 48" aria-hidden="true"><rect x="2" y="2" width="44" height="44" rx="11" />{dots(value)}</svg>;
+}
+
+function Cube() {
+  return <span className="cube" aria-hidden="true">
+    {normals.map((_, i) => <i key={i} data-face={i + 1}><svg viewBox="0 0 48 48">{dots(i + 1)}</svg></i>)}
+  </span>;
+}
+
+function draw(slot: HTMLElement, pose: Pose | null) {
+  slot.toggleAttribute("data-away", !pose);
+  if (!pose) return;
+  const { x, y, z, high, matrix: m } = pose;
+  const cube = slot.querySelector<HTMLElement>(".cube")!;
+  cube.style.transform = `matrix3d(${[m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, x, y, z, 1].map(n => n.toFixed(4)).join()})`;
+  // 면이 빛에서 돌아설수록 어둡게 칠해야 도는 것이 보인다.
+  cube.querySelectorAll<HTMLElement>("[data-face]").forEach((face, i) => {
+    const [nx, ny, nz] = turn(m, normals[i]);
+    const lit = Math.max(0, nx * light[0] + ny * light[1] + nz * light[2]);
+    face.style.setProperty("--shade", (.42 * (1 - Math.min(1, lit / light[2]))).toFixed(3));
+  });
+  const shadow = slot.querySelector<HTMLElement>(".die-shadow")!;
+  shadow.style.transform = `translate3d(${x + high * 5}px, ${y + high * 6}px, 1px) scale(${1 + high * .12})`;
+  shadow.style.opacity = String(.34 / (1 + high * .7));
+}
+
+type Hand = { id: number; startX: number; startY: number; x: number; y: number; since: number };
+
+// 주사위 5개와 통. 통을 잡고 흔들다 놓으면 굴린다. 흔드는 모습은 결과와 상관없고 상대에게 보내지 않는다.
+export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pending, canRoll, canHold, onHold, onRoll }: {
+  dice: number[]; kept: boolean[]; held: boolean[]; move: number; rolled: boolean;
+  // rolling은 결과가 정해져 주사위가 구르는 동안, shaken은 그 전에 직접 흔들었는지, pending은 서버의 결과를 기다리는지다.
+  rolling: boolean; shaken: boolean; pending: boolean; canRoll: boolean; canHold: boolean;
+  onHold: (index: number) => void; onRoll: (shaken: boolean) => void;
+}) {
+  const scene = useRef<HTMLDivElement>(null);
+  const cup = useRef<HTMLDivElement>(null);
+  const hand = useRef<Hand | null>(null);
+  const pose = useRef({ x: 0, y: 0, angle: 0, energy: 0 });
+  const [grabbed, grab] = useState(false);
+  const gathered = grabbed || pending;
+  const drop = () => { hand.current = null; grab(false); };
+  // 잡고 있는 동안 차례가 끝나면 손에서 놓는다.
+  useEffect(() => { if (!canRoll) drop(); }, [canRoll]);
+
+  const slots = () => [...scene.current!.querySelectorAll<HTMLElement>(".die-slot")];
+  function rest(slot: HTMLElement, i: number) {
+    const value = dice[i];
+    if (!value) return draw(slot, null);
+    const matrix = resting(value, restYaw(i, value));
+    draw(slot, { x: 0, y: 0, z: lift(matrix, slot.offsetWidth / 2), high: 0, matrix });
+  }
+  function holdCup(x: number, y: number, angle: number, energy: number, time: number) {
+    pose.current = { x, y, angle, energy };
+    cup.current!.style.transform = `translate(${x}px, ${y}px) rotate(${angle}deg)`;
+    cup.current!.querySelectorAll<SVGElement>(".cup-die").forEach((die, i) => {
+      const beat = time / 42 + i * 2.1;
+      die.style.transform = `translate(${Math.sin(beat * .9) * 5 * energy}px, ${-Math.abs(Math.sin(beat)) * 15 * energy}px) rotate(${i * 24 - 20 + Math.sin(beat * .7) * 40 * energy}deg)`;
+    });
+  }
+
+  // 굴리지 않을 때의 자리. 화면 크기가 바뀌면 주사위 크기도 바뀌므로 다시 그린다.
+  useLayoutEffect(() => {
+    if (rolling) return;
+    const place = () => slots().forEach(rest);
+    place();
+    const watch = new ResizeObserver(place);
+    watch.observe(scene.current!);
+    return () => watch.disconnect();
+  }, [rolling, move, dice]);
+
+  // 손에 쥔 통. 손가락을 따라가고, 빠르게 움직일수록 안의 주사위가 크게 튄다.
+  useEffect(() => {
+    if (rolling) return;
+    if (pending) return; // 놓은 자리에서 그대로 쏟는다.
+    if (!grabbed) { holdCup(0, 0, 0, 0, 0); return; }
+    let frame = requestAnimationFrame(function tick(time) {
+      const at = hand.current, old = pose.current;
+      if (!at) return;
+      const limit = scene.current!.clientWidth * .3;
+      const reach = Math.hypot(at.x - at.startX, at.y - at.startY) || 1;
+      const scale = Math.min(1, limit / reach);
+      const x = old.x + ((at.x - at.startX) * scale - old.x) * .5, y = old.y + ((at.y - at.startY) * scale - old.y) * .5;
+      const speed = Math.hypot(x - old.x, y - old.y);
+      const energy = Math.min(1, old.energy * .9 + speed / 45);
+      const lean = Math.max(-28, Math.min(28, (x - old.x) * 2.2));
+      if (!calm()) holdCup(x, y, old.angle + (lean - old.angle) * .35, energy, time);
+      frame = requestAnimationFrame(tick);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [grabbed, pending, rolling]);
+
+  // 통을 기울여 쏟는다. 남긴 주사위는 제자리에 둔다.
+  useLayoutEffect(() => {
+    if (!rolling || calm()) return;
+    const all = slots();
+    const box = cup.current!;
+    const tray = scene.current!;
+    const wide = tray.clientWidth > tray.clientHeight;
+    const prelude = shaken ? 0 : PRELUDE;
+    const begin = { ...pose.current };
+    // 통이 쏟으러 가는 자리. 가로면 왼쪽으로, 세로면 위쪽으로 기울인다.
+    const pour = wide ? { x: -box.offsetWidth * .45, y: -box.offsetHeight * .12, angle: -112 }
+      : { x: box.offsetWidth * .12, y: -box.offsetHeight * .25, angle: -75 };
+    const mouth = { x: box.offsetLeft + box.offsetWidth * (wide ? -.2 : .3), y: box.offsetTop + box.offsetHeight * (wide ? .45 : -.1) };
+    const from = all.map(slot => ({
+      x: mouth.x - slot.offsetLeft - slot.offsetWidth / 2,
+      y: (mouth.y - slot.offsetTop - slot.offsetHeight / 2) / Math.cos(TILT),
+    }));
+    const order = all.map((_, i) => kept[i] ? -1 : i).filter(i => i >= 0);
+    let start: number | undefined;
+    const smooth = (n: number) => n * n * (3 - 2 * n);
+    function show(now: number) {
+      start ??= now;
+      const time = now - start - prelude;
+      all.forEach((slot, i) => {
+        if (kept[i]) return rest(slot, i);
+        draw(slot, time < 0 ? null : rollPose({
+          value: dice[i], seed: move + i * 13, index: i, order: order.indexOf(i), time, half: slot.offsetWidth / 2, from: from[i],
+        }));
+      });
+      if (time < 0) {
+        const beat = (now - start) / 28;
+        holdCup(Math.sin(beat) * 9, -Math.abs(Math.cos(beat)) * 10, Math.sin(beat) * 11, .8, now);
+      } else {
+        const out = smooth(Math.min(1, time / 170)), back = smooth(Math.max(0, Math.min(1, (time - 480) / 320)));
+        const mix = (a: number, b: number) => (a + (b - a) * out) * (1 - back);
+        holdCup(mix(begin.x, pour.x), mix(begin.y, pour.y), mix(begin.angle, pour.angle), 0, now);
+      }
+      cup.current!.toggleAttribute("data-full", time < 60);
+      return time < FLIGHT;
+    }
+    show(performance.now());
+    let frame = requestAnimationFrame(function tick(now) {
+      if (show(now)) frame = requestAnimationFrame(tick);
+    });
+    return () => { cancelAnimationFrame(frame); cup.current?.removeAttribute("data-full"); };
+  }, [rolling, move]);
+
+  const followed = (event: PointerEvent) => hand.current?.id === event.pointerId ? hand.current : null;
+  return <div className="yacht-tray">
+    <span className="keep-label" aria-hidden="true">남길 주사위</span>
+    <div className="dice-scene" ref={scene} role="group" aria-label="주사위">
+      <span className="keep-lane" aria-hidden="true" />
+      {Array.from({ length: DICE }, (_, i) => {
+        const value = dice[i] ?? 0;
+        const keep = rolled && !!held[i];
+        return <button key={i} className="die-slot" disabled={!canHold} aria-pressed={keep} data-old={!rolled || undefined}
+          data-in-cup={gathered && !keep || undefined}
+          aria-label={value && !rolling ? "주사위 " + value : "굴리기 전 주사위"} onClick={() => onHold(i)}>
+          <span className="die-shadow" /><Cube />
+        </button>;
+      })}
+    </div>
+    <div className="yacht-cup" ref={cup} aria-hidden="true" data-ready={canRoll || undefined} data-held={grabbed || undefined}
+      data-loaded={gathered || (!rolled && !dice.length) || undefined}
+      onPointerDown={event => {
+        if (!canRoll || hand.current || event.button) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        hand.current = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, since: event.timeStamp };
+        grab(true);
+      }}
+      onPointerMove={event => { const at = followed(event); if (at) { at.x = event.clientX; at.y = event.clientY; } }}
+      onPointerUp={event => {
+        const at = followed(event);
+        if (!at) return;
+        drop();
+        onRoll(event.timeStamp - at.since >= SHOOK);
+      }}
+      onPointerCancel={event => { if (followed(event)) drop(); }}>
+      <svg viewBox="0 0 100 124">
+        <ellipse className="cup-inside" cx="50" cy="28" rx="40" ry="14" />
+        <g className="cup-dice">{[30, 52, 70].map(x => <g key={x} transform={`translate(${x} 28)`}>
+          <g className="cup-die"><rect x="-11" y="-11" width="22" height="22" rx="5" /><circle r="2.6" /><circle cx="-5" cy="-5" r="2.2" /><circle cx="5" cy="5" r="2.2" /></g>
+        </g>)}</g>
+        <path className="cup-body" d="M10 28 C12 47 88 47 90 28 L82 108 C80 124 20 124 18 108 Z" />
+        <path className="cup-band" d="M12.5 53 C18 70 82 70 87.5 53 L86 69 C80 85 20 85 14 69 Z" />
+      </svg>
+    </div>
+  </div>;
+}

@@ -167,66 +167,6 @@
   }
 }
 
-/* 요트 다이스 */
-.yacht-game .players div { justify-content: space-between; padding-inline: 12px; }
-.yacht-game .players span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.yacht-game .players b { flex: none; font-size: clamp(19px,2.6cqh,23px); white-space: nowrap; }
-.die { display: block; width: 100%; fill: var(--ink); }
-.die rect { fill: white; stroke: var(--ink); stroke-width: 2.5; }
-.yacht-dice { display: flex; justify-content: center; gap: clamp(6px,2.4cqw,12px); width: 100%; }
-.yacht-dice button { width: clamp(40px,7cqh,58px); padding: 0; border-radius: 14px; background: none; opacity: 1; touch-action: manipulation; }
-.yacht-dice [aria-pressed="true"] rect { fill: var(--green); }
-.yacht-dice [aria-pressed="true"] { transform: translateY(-3px); box-shadow: 0 4px 0 -1px var(--ink); }
-.yacht-dice [data-old] { opacity: .35; }
-.yacht-dice [data-rolling] .die { animation: yacht-roll .45s ease-out; }
-@keyframes yacht-roll { from { transform: rotate(-300deg) scale(.6); } 70% { transform: rotate(12deg) scale(1.08); } }
-@media (prefers-reduced-motion: reduce) { .yacht-dice [data-rolling] .die { animation: none; } }
-/* 왼쪽 줄이 에이스~식스, 오른쪽 줄이 나머지 여섯 개다. */
-.yacht-card {
-  width: 100%; display: grid; grid-auto-flow: column; gap: 4px 8px;
-  grid-template: repeat(6, auto) / repeat(2, minmax(0, 1fr));
-}
-.yacht-card button {
-  display: flex; align-items: center; gap: 4px; min-height: clamp(30px,5.2cqh,44px); padding: 1px 8px;
-  border: 1.5px solid var(--ink); border-radius: 11px; background: white; color: var(--ink);
-  font: 15px/1.2 var(--ui); text-align: left; touch-action: manipulation; opacity: 1;
-}
-.yacht-card span { flex: 1; min-width: 0; white-space: nowrap; letter-spacing: -.02em; }
-.yacht-card small { display: block; font: 10.5px/1.25 var(--text); letter-spacing: -.03em; }
-.yacht-card :is(b, i) { flex: none; min-width: 20px; font: 18px/1 var(--ui); text-align: center; }
-.yacht-card i { padding-left: 5px; border-left: 1px solid #dedccd; color: #a34219; font-size: 15px; }
-.yacht-card button:not([data-filled]) b { color: #77796c; }
-.yacht-card button:disabled { border-color: #cfcec6; }
-.yacht-card [data-filled] { background: #f2f5df; }
-.yacht-card [aria-pressed="true"] { background: var(--green); box-shadow: 0 0 0 1.5px var(--ink); }
-.yacht-card [data-new] { border-radius: 7px; background: #ffd95e; }
-.yacht-game > .yacht-bonus { margin: 0; font: 14px var(--ui); color: var(--muted); }
-.yacht-bonus b { margin-left: 8px; color: var(--ink); font-weight: 400; }
-.yacht-game > .yacht-hint { margin: 0; font: 16px var(--ui); word-break: keep-all; }
-.yacht-game .move-controls { font-size: 15px; word-break: keep-all; }
-.yacht-game:has(.guess-resume + .game-actions) > .yacht-bonus + .game-actions, .yacht-game.over > .yacht-bonus + .game-actions { display: none; }
-/* 채팅을 함께 보여 주는 동안에는 족보 설명을 접는다. 고른 족보의 설명은 점수표 아래에 나온다. */
-@container (height < 940px) {
-  .gaming .yacht-card small { display: none; }
-  .gaming .yacht-card button { min-height: clamp(25px,3.5cqh,32px); }
-  .gaming .yacht-dice button { width: clamp(36px,5.6cqh,50px); }
-}
-@container (height < 720px) {
-  .gaming .yacht-game .game-actions button { height: 38px; }
-  .gaming .yacht-game .move-controls button { height: 32px; }
-  .gaming .yacht-game.over > :is(.yacht-dice, .yacht-bonus) { display: none; }
-}
-@container (height < 620px) {
-  .yacht-card small { display: none; }
-  .gaming .yacht-game > :is(.yacht-bonus, .game-title) { display: none; }
-}
-@container (height < 550px) {
-  .gaming:has(textarea:focus) .yacht-game > :is(.yacht-dice, .yacht-card, .game-actions, .move-controls) { display: none; }
-  .gaming:has(textarea:focus) .yacht-game .guess-resume {
-    display: block; width: 100%; height: 40px; background: var(--ink); color: var(--paper); font-size: 14px;
-  }
-}
-
 /* 게임이 다섯 개부터는 두 줄로 놓는다. */
 .game-preview.baseball { display: grid; grid-template: none; background: white; }
 .game-preview.word { display: grid; grid-template: repeat(2, 1fr) / repeat(2, 1fr); gap: 3px; padding: 5px; background: white; }
