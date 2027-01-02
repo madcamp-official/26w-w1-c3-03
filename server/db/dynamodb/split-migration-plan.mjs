@@ -72,6 +72,10 @@ const selection = {
   SEQUENCE: "PK SK entityType next",
 };
 const knownType = value => Object.hasOwn(selection, value);
+export function selectedFields(type) {
+  requireData(knownType(type), "entity type");
+  return selection[type].split(" ");
+}
 export function sourceProjection(emojis) {
   const names = [...new Set([...Object.values(selection).flatMap(value => value.split(" ")),
     ...Array.from({ length: 24 }, (_, h) => "h" + h),

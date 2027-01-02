@@ -1,7 +1,7 @@
 import { dayMs, dayOf, shard } from "./model.mjs";
 
 const korea = 9 * 3600000;
-const metricPrefix = "METRIC#MESSAGES#";
+export const metricPrefix = "METRIC#MESSAGES#";
 
 export const dailyMessageKey = (time, roomId) => metricPrefix + dayOf(time) + "#" + shard(roomId);
 
