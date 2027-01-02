@@ -17,6 +17,8 @@
 
 처음 21개를 만든 뒤 게임 랭킹용 `flowcat-game-scores-prod`와 그 권한을 추가했다.
 
+전환 후 같은 날 18:13에 미니게임 통계용 `flowcat-game-plays-prod`를 만들고 EC2 정책에 추가했다. 지금은 23개다. 서버는 시작할 때 모든 테이블을 검사하므로, 앞으로도 새 테이블은 코드를 main에 병합하기 전에 `apply`로 만들고 `policy`의 출력으로 정책을 갱신한다.
+
 ## 테이블
 
 이름은 `flowcat-<이름>-prod`이고 키는 [개발 테이블](./SPLIT-TABLE-KEYS.md)과 같다.
@@ -36,7 +38,7 @@
 역할 `flowcat-firecamp-dynamodb-dev`에 인라인 정책 `FlowcatDynamoDBSplitProdAccess`를 추가했다. 기존 정책 2개와 역할 연결은 바꾸지 않았다.
 
 - 작업은 분리 저장소 코드가 사용하는 9개로 제한한다. 기존 정책보다 `Scan`이 많다. 목록·통계·관리자 조회에 필요하다.
-- 리소스는 22개 테이블의 ARN을 하나씩 적는다. `flowcat-*-prod`로 적으면 `flowcat-chat-prod`의 `Scan`까지 허용된다.
+- 리소스는 23개 테이블의 ARN을 하나씩 적는다. `flowcat-*-prod`로 적으면 `flowcat-chat-prod`의 `Scan`까지 허용된다.
 - HTTPS 요청만 허용한다. 테이블 생성·삭제·설정 변경은 허용하지 않는다.
 
 ## 도구

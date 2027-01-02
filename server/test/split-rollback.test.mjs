@@ -60,6 +60,7 @@ test("rollback keeps data created, changed and deleted after the cutover without
   assert.ok(!result.some(row => row.PK === "BOARD#POST#1"));
   assert.ok(!result.some(row => row.PK.startsWith("BOARD#FEED#") && row.id === 1));
   assert.equal(get("RANKING#darts", "SCORE#account:newcomer").score, 180);
+  assert.deepEqual([get("PLAYS#2027-01-10", "duel#yacht").plays, get("PLAYS#2027-01-10", "solo#yacht").plays, get("PLAYS#2027-01-11", "solo#word").plays], [5, 5, 1]);
   assert.ok(result.some(row => row.SK === "EVENT#" + String(later).padStart(16, "0") + "#" + ids.event));
   assert.deepEqual([back(split, result, later).puts.length, back(split, result, later).deletes.length], [0, 0]);
 });

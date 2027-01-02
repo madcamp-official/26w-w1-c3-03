@@ -1,6 +1,6 @@
 # 개발 DynamoDB 테이블 키와 조회 설계
 
-분리 DynamoDB 스키마는 **22개 테이블**이다. 최초 SQLite 기준 17개에서 채팅 본문용 `messages`를 제외해 16개를 유지하고, 게시판 3개, 오늘의 단어 2개와 게임 랭킹 1개를 추가했다. 기존 `board_entries`를 포함하면 게시판 테이블은 총 4개다.
+분리 DynamoDB 스키마는 **23개 테이블**이다. 최초 SQLite 기준 17개에서 채팅 본문용 `messages`를 제외해 16개를 유지하고, 게시판 3개, 오늘의 단어 2개, 게임 랭킹 1개와 게임 통계 1개를 추가했다. 기존 `board_entries`를 포함하면 게시판 테이블은 총 4개다.
 
 | 영역 | 테이블 수 |
 |---|---:|
@@ -10,8 +10,9 @@
 | 게시판 | 4 |
 | 오늘의 단어 | 2 |
 | 게임 랭킹 | 1 |
+| 게임 통계 | 1 |
 | 감사·오류 | 4 |
-| **합계** | **22** |
+| **합계** | **23** |
 
 채팅 본문은 새 저장소에 쓰지 않는다. `rooms`에는 방 ID, 시작·종료 시각, 상태와 방별 메시지 수를 보존한다. 같은 테이블에 한국 시간 기준 일별 메시지 집계 항목도 둔다. `participants`에는 참여자 ID, 방 ID, 브라우저 ID 해시와 닉네임을 보존한다. 게시판 본문은 `board_entries`에 저장한다.
 
@@ -37,6 +38,7 @@
 | daily_words | day (S) | - | 한국 시간 날짜별 오늘의 단어 |
 | daily_plays | day (S) | browser (S) | 시작·추측·정답 시각, 추측 목록, 손님이 등록한 이름, 계정별 참여 연결 |
 | game_scores | game (S) | owner (S) | 다트·요트 다이스·숫자야구·단어 맞추기 랭킹. 게임별 Query, 소유자마다 최고 기록 하나 |
+| game_plays | day (S) | mode_game (S) | 한국 시간 날짜별 미니게임 시작 판 수. `mode_game`은 `duel#yacht` 형식이고 mode와 game도 따로 저장 |
 | admin_events | id (S) | - | 관리자 작업 기록 |
 | client_errors | id (S) | - | 브라우저 오류 기록 |
 | album_error_details | error_id (S) | - | 브라우저 오류 ID로 도감 오류 상세 조회 |
@@ -85,7 +87,7 @@
 
 ## 범위와 검증 상태
 
-개발 서버는 `DB_DRIVER=dynamodb-split`로 분리 저장소를 선택한다. 서버 시작 시 시드니 개발 테이블 22개의 상태와 기본 키를 검증한다. 설정이나 연결이 잘못되면 시작을 중단한다. 기존 `sqlite`와 `dynamodb` 설정은 각각 SQLite와 단일 DynamoDB를 선택한다.
+개발 서버는 `DB_DRIVER=dynamodb-split`로 분리 저장소를 선택한다. 서버 시작 시 시드니 개발 테이블 23개의 상태와 기본 키를 검증한다. 설정이나 연결이 잘못되면 시작을 중단한다. 기존 `sqlite`와 `dynamodb` 설정은 각각 SQLite와 단일 DynamoDB를 선택한다.
 
 프로젝트 루트에서 PowerShell로 개발 서버를 실행한다. `flowcat`은 로컬 AWS 프로필이다.
 

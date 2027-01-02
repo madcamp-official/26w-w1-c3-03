@@ -6,6 +6,7 @@ import { sharedGames } from "../game.mjs";
 import { createConversation, names as NICKNAMES } from "../conversation.mjs";
 import { createChatClock } from "../chatClock.mjs";
 import { activeOutfitSession } from "../outfit.mjs";
+import { dayOf } from "../db/dynamodb/model.mjs";
 
 export function createRoom(firstSocket, secondSocket, context, againId) {
   const { state, store } = context;
@@ -42,7 +43,10 @@ export function createRoom(firstSocket, secondSocket, context, againId) {
     room.participants.forEach(({ socketId }, index) => {
       context.io.to(socketId).emit("game_state", view(index), remainingMs);
     });
-  }, games);
+  }, games, game => {
+    const counted = store.countGame({ day: dayOf(Date.now()), mode: "duel", game });
+    if (store.driver === "dynamodb") store.track(counted);
+  });
   state.rooms.set(room.id, room);
   for (const [index, socket] of sockets.entries()) {
     const user = state.users.get(socket.id);

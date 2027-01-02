@@ -5,7 +5,7 @@ import { splitProductionTables, sqliteTables } from "../db/dynamodb/sqlite-table
 import { planSplitMigration } from "../db/dynamodb/split-migration-plan.mjs";
 import { rules, splitMigrationFixture, privateChat } from "./split-migration-fixture.mjs";
 
-test("the split plan preserves all 22 tables, credentials, board links, and counts with neither chat payload nor message rows", async () => {
+test("the split plan preserves all 23 tables, credentials, board links, and counts with neither chat payload nor message rows", async () => {
   const fixture = splitMigrationFixture(), { rows, now } = fixture;
   let scans = 0;
   const client = { async send({ input }) {
@@ -22,7 +22,7 @@ test("the split plan preserves all 22 tables, credentials, board links, and coun
   } };
   const plan = await readSplitPlan(client, "flowcat-chat-dev", now);
   assert.equal(scans, 4);
-  assert.equal(Object.keys(plan.tables).length, 22);
+  assert.equal(Object.keys(plan.tables).length, 23);
   assert.equal(plan.omittedMessageRows, 2);
   assert.equal(plan.preservedMessageCount, 2);
   const get = (table, ...key) => plan.tables[table].get(JSON.stringify(key));
@@ -42,6 +42,10 @@ test("the split plan preserves all 22 tables, credentials, board links, and coun
   assert.deepEqual([...plan.tables.game_scores.values()].sort((a, b) => a.score - b.score), [
     { game: "darts", owner: guest, name: "치즈", member: false, score: 120, createdAt: now - 80 },
     { game: "yacht", owner: "account:fixturea", name: "FixtureA", member: true, score: 210, createdAt: now - 90 },
+  ]);
+  assert.deepEqual([...plan.tables.game_plays.values()].map(({ plays, ...row }) => [row, plays]).sort((a, b) => a[1] - b[1]), [
+    [{ day: "2027-01-10", mode_game: "duel#yacht", mode: "duel", game: "yacht" }, 3],
+    [{ day: "2027-01-10", mode_game: "solo#yacht", mode: "solo", game: "yacht" }, 5],
   ]);
   assert.equal(get("album_error_details", "SLOT#0001").status, 503);
   for (const table of Object.values(plan.tables)) for (const item of table.values()) {
@@ -92,6 +96,14 @@ test("plan rejects a game score with an unknown game, a wrong owner, a missing a
   assert.throws(withScore(true, { name: "Nobody", SK: "SCORE#account:nobody" }), /account relationship/);
   assert.throws(withScore(false, { name: "고등어" }), /game score owner/);
   assert.throws(withScore(false, { SK: "SCORE#browser:short:치즈" }), /game score owner/);
+});
+
+test("plan rejects a game play with an unknown game or mode, a wrong key or an invalid count", () => {
+  const { rows, now } = splitMigrationFixture();
+  for (const changes of [{ game: "chess" }, { mode: "team" }, { SK: "solo#darts" }, { PK: "PLAYS#today" }, { plays: 0 }, { plays: 1.5 }]) {
+    assert.throws(() => planSplitMigration(rows.map(row => row.entityType === "GAME_PLAY" && row.mode === "solo" ? { ...row, ...changes } : row),
+      { source: "flowcat-chat-prod", now, ...rules }), /Invalid source game play/);
+  }
 });
 
 test("plan rejects an unknown entity, missing room message metadata, or inconsistent derived data", () => {

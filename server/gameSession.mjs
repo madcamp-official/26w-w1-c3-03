@@ -7,8 +7,8 @@ const AUTO_NEXT = 3000;
 const prepared = ["tic", "gomoku", "baseball", "word"];
 
 // 실서버와 모의 서버에서 같은 시간 규칙을 사용한다. 타이머는 방을 닫을 때 해제한다.
-// games는 두 사람의 화면이 모두 지원하는 새 게임 목록이다.
-export function createGameSession(clock, emit, games) {
+// games는 두 사람의 화면이 모두 지원하는 새 게임 목록이다. onStart(kind)는 초대를 수락해 한 판이 시작될 때마다 부른다.
+export function createGameSession(clock, emit, games, onStart = () => {}) {
   const game = createGame(games);
   let timer;
   let inviteUntil = 0;
@@ -127,6 +127,7 @@ export function createGameSession(clock, emit, games) {
       timer = setTimeout(resumeInvite, inviteBudget);
     }
     publish(now);
+    if (request.action === "accept") onStart(state.kind);
     return true;
   }
 

@@ -9,6 +9,7 @@ import { accountRepository } from "./db/accounts.mjs";
 import { community } from "./community.mjs";
 import { daily } from "./daily.mjs";
 import { ranking } from "./ranking.mjs";
+import { createSoloPlays } from "./gamePlays.mjs";
 import { words } from "./games/words.mjs";
 
 const derive = promisify(scrypt);
@@ -45,6 +46,7 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
   health.attach(db);
   const collect = createErrorCollector(db, health.record);
   const attempts = new Map();
+  const countSoloPlay = createSoloPlays(db);
   let resetAt = 0;
   let active = 0;
 
@@ -83,6 +85,15 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
         return await (action === "daily" ? daily : ranking)(db, req, res, body, send, fail, session?.username ?? null, !!session?.is_admin);
       } catch (error) {
         health.record("db", action, error);
+        return fail(503, "잠시 후 다시 시도해 주세요.");
+      }
+    }
+    if (action === "plays") {
+      if (req.method !== "POST") return fail(405, "잘못된 요청 방식이에요.");
+      if (!/^application\/json(?:;|$)/i.test(req.headers["content-type"] ?? "")) return fail(415, "JSON 요청이 필요해요.");
+      try { return await countSoloPlay(clientAddress(req).ip, await readCredentials(req), send, fail); }
+      catch (error) {
+        health.record("db", "plays", error);
         return fail(503, "잠시 후 다시 시도해 주세요.");
       }
     }

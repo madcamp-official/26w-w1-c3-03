@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { boardCount, boardCounts, boardFeed, boardFeedItem, boardId, boardPK, boardReactionSK } from "./board-model.mjs";
-import { accountKey, dailyAccountSK, dailyPK, dailyPlay, dailyPlaySK, dailyWords, dayMs, dayOf, directoryItem, gameScore,
+import { accountKey, dailyAccountSK, dailyPK, dailyPlay, dailyPlaySK, dailyWords, dayMs, dayOf, directoryItem, gamePlay, gamePlaysPK, gameScore,
   rankingPK, rankingSK, sessionKey, shard, ttl } from "./model.mjs";
 import { metricPrefix } from "./split-admin-report.mjs";
 import { canonical, equivalent, keyId, planSplitMigration, selectedFields } from "./split-migration-plan.mjs";
@@ -22,7 +22,7 @@ export function liveSplitTables(input, now) {
     live[table].set(key, item);
   }
   for (const table of ["accounts", "administrators", "account_activity", "album_imports", "achievement_counts", "achievement_secrets",
-    "participants", "daily_words", "daily_plays", "game_scores", "server_events"]) for (const item of source(table)) put(table, item);
+    "participants", "daily_words", "daily_plays", "game_scores", "game_plays", "server_events"]) for (const item of source(table)) put(table, item);
 
   const versions = new Map(source("accounts").map(item => [item.username, item.authVersion]));
   for (const item of source("sessions")) {
@@ -209,6 +209,7 @@ function toSingleItems(live, { existing, legacyMessages }) {
     else put(dailyPK(item.day), dailyPlaySK(item.browser), dailyPlay(item));
   }
   for (const item of all("game_scores")) put(rankingPK(item.game), rankingSK(item.owner), gameScore(item));
+  for (const item of all("game_plays")) put(gamePlaysPK(item.day), item.mode_game, gamePlay(item));
   for (const { id, ...event } of all("admin_events")) put("LOG#ADMIN", id, { entityType: "ADMIN_EVENT", ...event });
   const details = new Map(all("album_error_details").map(item => [item.error_id, item]));
   for (const [kind, table] of [["CLIENT", "client_errors"], ["SERVER", "server_events"]]) {

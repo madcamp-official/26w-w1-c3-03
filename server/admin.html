@@ -143,7 +143,7 @@ td,th{padding:10px}
     <div class="split">
       <section>
         <div class="flex"><h2>일별 이용 추이</h2><div class="tools">
-          <select id="metric" aria-label="조회 지표"><option value="rooms">채팅방</option><option value="messages">메시지</option><option value="participants">참여자</option><option value="signups">신규 가입</option></select>
+          <select id="metric" aria-label="조회 지표"><option value="rooms">채팅방</option><option value="messages">메시지</option><option value="participants">참여자</option><option value="signups">신규 가입</option><option value="duel">대전 게임</option><option value="solo">솔로 게임</option></select>
           <select id="days" aria-label="조회 기간"><option value="7">최근 7일</option><option value="14">최근 14일</option><option value="30">최근 30일</option></select>
         </div></div>
         <div class="summary">
@@ -179,8 +179,13 @@ td,th{padding:10px}
       <p class="detail" id="hourDetail"></p>
     </section>
     <section>
+      <div class="flex"><h2>미니게임 플레이</h2><p id="playTotal"></p></div>
+      <div class="tablebox"><table><thead><tr><th>게임</th><th>대전</th><th>솔로</th><th>합계</th></tr></thead><tbody id="playRows"></tbody></table></div>
+      <p style="margin-top:14px">위에서 고른 기간에 시작한 판 수입니다. 도중에 그만둔 판도 포함합니다. 솔로는 화면이 알려 준 횟수이고, 오늘의 단어와 대기 화면의 게임은 세지 않습니다.</p>
+    </section>
+    <section>
       <div class="flex"><h2>일별 상세 <small id="period"></small></h2><button id="export" disabled>↓ 통계 CSV 저장</button></div>
-      <div class="tablebox"><table><thead><tr><th>날짜</th><th>채팅방</th><th>참여자</th><th>메시지</th><th>평균 대화 시간</th><th>신규 가입</th></tr></thead><tbody id="history"></tbody></table></div>
+      <div class="tablebox"><table><thead><tr><th>날짜</th><th>채팅방</th><th>참여자</th><th>메시지</th><th>평균 대화 시간</th><th>신규 가입</th><th>대전 게임</th><th>솔로 게임</th></tr></thead><tbody id="history"></tbody></table></div>
       <p style="margin-top:14px">한국 시간 기준 · 참여자는 매칭된 브라우저를 하루에 한 번 셉니다. 평균 시간은 해당 날짜에 시작해 종료된 방의 게임 시간을 포함합니다. 신규 가입은 기록 기능 적용 이후부터 집계합니다.</p>
     </section>
   </div>

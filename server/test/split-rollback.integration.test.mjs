@@ -72,7 +72,7 @@ test("live rollback resumes after a failure and the previous driver serves data 
     const storeRaw = open();
     store = await createDynamoStore({ tableName: source, region: "ap-southeast-2", namespace, rawClient: storeRaw,
       client: DynamoDBDocumentClient.from(storeRaw, { marshallOptions: { removeUndefinedValues: true } }) });
-    const { accounts, board, daily, ranking, syncAlbum, syncAchievements, adminMembers, adminEvents } = store.database;
+    const { accounts, board, daily, ranking, gamePlays, syncAlbum, syncAchievements, adminMembers, adminEvents } = store.database;
     const session = await accounts.session(ids.session, Date.now());
     assert.equal(session.username, "NewComer");
     assert.equal(await accounts.session(fixture.hash, Date.now()), null);
@@ -82,6 +82,9 @@ test("live rollback resumes after a failure and the previous driver serves data 
     assert.ok((await adminMembers(Date.now())).some(member => member.username === "NewComer" && member.sessions === 1));
     assert.ok((await adminEvents()).some(event => event.target === "FixtureB"));
     assert.equal((await ranking.list("darts"))[0].name, "NewComer");
+    await gamePlays.count({ day: "2027-01-10", mode: "duel", game: "yacht" });
+    assert.deepEqual((await gamePlays.list(["2027-01-10", "2027-01-11"])).map(row => [row.day, row.mode, row.game, row.plays]).sort(),
+      [["2027-01-10", "duel", "yacht", 6], ["2027-01-10", "solo", "yacht", 5], ["2027-01-11", "solo", "word", 1]]);
     assert.ok((await daily.plays("2027-01-10")).length);
     assert.equal(await board.post(1), undefined);
     const post = await board.post(ids.post);

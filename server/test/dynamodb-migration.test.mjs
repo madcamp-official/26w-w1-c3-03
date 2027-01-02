@@ -59,6 +59,8 @@ test("SQLite 일관된 백업과 결정적 이전 계획: Binary·참조·순서
   assert.deepEqual([link.pk,link.sk,link.item.browser],["DAILY#2027-01-10","ACCOUNT#fixturea","1".repeat(64)]);
   const scores=plan.items.filter(x=>x.item.entityType==="GAME_SCORE").map(x=>[x.pk,x.sk,x.item.name,x.item.member,x.item.score,x.item.createdAt]);
   assert.deepEqual(scores.sort(),[["RANKING#darts","SCORE#browser:"+"3".repeat(64)+":치즈","치즈",false,120,now-80],["RANKING#yacht","SCORE#account:fixturea","FixtureA",true,210,now-90]]);
+  assert.deepEqual(plan.items.filter(x=>x.item.entityType==="GAME_PLAY").map(x=>[x.pk,x.sk,x.item.mode,x.item.game,x.item.plays]).sort(),
+    [["PLAYS#2027-01-10","duel#yacht","duel","yacht",3],["PLAYS#2027-01-10","solo#yacht","solo","yacht",5]]);
   await assert.rejects(snapshot(source,target),/new file/);
 });
 
@@ -86,7 +88,7 @@ test("게시판이 없는 과거 16테이블 스냅샷도 지원하되 다른 �
   const now=Date.now(),source=join(dir,"source.sqlite"),target=join(dir,"legacy.sqlite");
   const fixture=migrationFixture(source,now);
   try {
-    fixture.store.database.exec("DROP TABLE daily_names; DROP TABLE game_scores; DROP TABLE daily_plays; DROP TABLE daily_words; DROP TABLE board_reactions; DELETE FROM board_entries; DROP TABLE board_entries");
+    fixture.store.database.exec("DROP TABLE daily_names; DROP TABLE game_scores; DROP TABLE game_plays; DROP TABLE daily_plays; DROP TABLE daily_words; DROP TABLE board_reactions; DELETE FROM board_entries; DROP TABLE board_entries");
     await snapshot(source,target);
     const plan=migrationPlan(target,{now});
     assert.equal(plan.sourceCounts.board_reactions,0);
