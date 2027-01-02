@@ -4,7 +4,7 @@
 
 ## 목표
 
-기존 17개 테이블 중 메시지 본문을 제외한 16개 업무 영역을 기본으로 한다. 최신 main에는 게시판 반응·사진·답글 대상과 오늘의 단어 관련 영구 테이블 5개가 추가됐다. 이 영역의 새 저장 구조는 [키와 조회 설계](./SPLIT-TABLE-KEYS.md)에서 별도로 확정한다. 방별 메시지 수는 rooms에 둔다.
+최신 단일 DynamoDB의 데이터를 [21개 분리 테이블](./SPLIT-TABLE-KEYS.md)로 옮긴다. 채팅 메시지는 본문 없이 방별 건수와 일별 집계만 보존한다.
 
 | SQLite 테이블 | 현 운영 DynamoDB의 주요 원본 |
 |---|---|
@@ -24,15 +24,20 @@
 | client_errors | LOG#CLIENT / SLOT# |
 | album_error_details | client 오류 항목의 상세 정보 |
 | server_events | LOG#SERVER / SLOT# |
+| board_reactions | BOARD#POST# / REACTION#의 작성자별 이모지. 공개 집계와 대조한 후 이모지별 항목으로 분리 |
+| board_photos | BOARD#POST# / PHOTO |
+| board_reply_targets | BOARD_COMMENT의 replyTo. 원래 댓글이 이미 삭제됐어도 보존 |
+| daily_words | DAILY#WORDS / 날짜 |
+| daily_plays | DAILY#날짜 / PLAY# 및 ACCOUNT# 연결 항목 |
 
 ## 별도 보존·재구성해야 할 정보
 
 - PROFILE의 authVersion, passwordVersion, sessionSetVersion은 현재 로그인 취소와 동시성 검증에 사용한다. 기존 컬럼만 복원하며 버리면 세션 무효화가 달라질 수 있다.
-- MEMBERS#, METRIC#, VISITOR#, 게시판 FEED·SEQUENCE·RATE, 업적 TOTALS, 로그 SEQUENCE와 SYSTEM 항목은 조회·통계·중복 방지·이전 검증에 쓰인다. 적절한 테이블과 키로 옮기거나 원본에서 정확하게 재구성해야 한다. 각 항목의 보존 방법은 구현과 테스트로 확정한다.
-- 기존 SQLite의 정수 방·참여자·메시지 ID와 전환 이후 생성된 UUID를 모두 지원해야 한다. 이미 변환된 운영 ID를 현재 SQLite 백업으로 덮어쓰지 않는다.
+- 회원 목록과 게시판 목록은 원본 레코드에서 다시 계산한다. 업적은 출처별 합계와 기존 TOTALS, 게시판은 FEED와 반응 집계를 대조한다. 게시판 글 번호와 유효한 작성 제한 상태, 클라이언트·서버 오류 로그 번호는 이전한다.
+- 이미 변환된 방·참여자의 legacy 키와 이후에 생성된 UUID를 그대로 쓴다. 이전 시점에 활성으로 남아 있는 방은 연결을 복구할 수 없으므로 `INTERRUPTED`로 기록한다. 시작·종료 시각은 원본 값을 보존한다.
 - 만료된 세션과 TTL 항목은 물리적으로 삭제됐을 수 있다. 현재 유효한 상태를 기준으로 이전하고 없는 값을 만들어 내지 않는다.
 - DynamoDB는 SQLite의 외래 키·트리거를 그대로 실행하지 않는다. 방 참여자·메시지·게시글의 참조 조건과 가입·로그인 활동 기록은 애플리케이션 검증과 조건부 트랜잭션으로 유지한다.
-- 방·메시지 및 게시판 데이터는 종료 후에도 보존한다. 채팅 데이터와 회원 정보를 새로 연결하지 않는다.
+- 채팅 본문은 이전 대상에서 제외한다. 채팅 데이터와 회원 정보를 새로 연결하지 않는다.
 
 ## 저장 경로 변경 시 확인할 조회
 
@@ -47,14 +52,40 @@ SQLite의 보조 인덱스를 DynamoDB에서 이름만 복제할 수는 없다. 
 | 게시판 | 분류별·전체 글 목록은 ID 내림차순, 댓글은 부모별 ID 오름차순을 유지한다. 새 글·댓글 번호와 작성 횟수 제한은 동시 요청에도 원자적으로 관리한다. |
 | 관리자 | 회원 목록과 활성 세션 수, 날짜별 통계, 최근 감사·오류 기록의 조회와 현재 API 결과를 유지한다. |
 
-초기 키 정의는 sqlite-table-schema.mjs에 있다. 이 정의만으로 위 조회를 지원한다고 간주하지 않는다. 보조 인덱스·조회 전용 항목의 정합성, 트랜잭션 경계, 타입 변환과 실제 저장 어댑터가 검증된 뒤 테이블을 생성한다.
+## 읽기 전용 계획
 
-## 구현과 전환 순서
+프로젝트 루트에서 PowerShell로 실행한다. 결과에는 항목 유형별 수, 대상 테이블별 수, 메시지 건수와 계획 digest만 출력된다. 계정 해시·토큰·본문을 파일이나 콘솔에 기록하지 않는다.
 
-1. 각 원본 항목의 변환 규칙과 필수 필드, 키·인덱스, 조회용 항목을 코드 기준으로 확정한다. 운영 데이터에서 사용할 수 없는 값은 임의로 복원하지 않는다.
-2. 개발용 16개 테이블과 권한, 저장 어댑터 및 기존 API의 트랜잭션을 구현한다. 각 환경의 테이블 이름을 설정으로 분리한다.
-3. 현 DynamoDB에서 대상 테이블로 복사하는 도구를 작성한다. DynamoDB 원본의 페이지 전체를 확인하고 각 항목을 조건부로 기록하며, 재시도와 중단 후 재개 및 전체 필드 대조를 검증한다.
-4. 개발 테이블의 가상 데이터로 기존·전환 후 ID, 비밀번호, 유효 세션, 동시 요청, 채팅, 게시판, 관리자 통계·오류 기록과 장애 복구를 시험한다.
-5. 운영 전환 전 신규 쓰기를 중단하고 최신 원본을 백업한다. 복사·전체 대조에 성공한 경우에만 새 설정으로 서비스한다. 새 테이블에서 쓰기를 받은 뒤에는 원본 테이블만 다시 켜지 않고 변경분을 먼저 보존한다.
+```powershell
+$env:AWS_PROFILE = "flowcat"
+$env:AWS_REGION = "ap-southeast-2"
+$ref = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-prod --reference-time $ref
+```
 
-운영 리소스 생성·IAM 정책·쓰기 중단과 배포는 실제 설정과 명령을 확정한 후 진행한다. 이 문서는 매핑 초안이며 이전이나 배포 완료 기록이 아니다.
+도구는 모든 Scan 페이지를 읽되, 채팅 메시지에는 키·참여자 ID·전송 시각만 사용한다. 방별 레코드 개수와 이미 저장된 카운터를 일별 합계와 대조한다. 카운터와 레코드를 더할 때 또는 카운터에 레코드가 이미 포함된 것으로 해석할 때의 합계가 일별 집계와 일치해야 한다. 일별 집계에는 기존 값을 한 번만 복사한다.
+
+## 개발 환경 이전과 검증
+
+5단계 CLI의 쓰기 범위는 `flowcat-chat-dev`에서 개발용 분리 테이블로 한정된다. 테스트는 기존 데이터를 건드리지 않도록 임시 키 공간을 사용하며 종료 시 해당 키를 정리한다.
+
+```powershell
+$env:SPLIT_MIGRATION_INTEGRATION = "1"
+node --test server/test/split-migration.integration.test.mjs
+```
+
+개발 데이터 자체를 옮길 때는 해당 원본과 대상의 쓰기를 중단하고 대상이 비어 있는지 확인한다. 위의 계획 명령에 `--source flowcat-chat-dev`를 사용해 기준 시각과 digest를 얻는다. 확인한 AWS 프로젝트 번호를 `$project`에, 계획의 digest를 `$digest`에 넣어 실행한다.
+
+```powershell
+node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-dev --reference-time $ref --action apply --expected-project $project --confirm-plan $digest --quiesced
+node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-dev --reference-time $ref --action verify --expected-project $project
+```
+
+복사 도중 실패하면 쓰기를 재개하기 전에 같은 원본·기준 시각·digest로 다시 실행한다. 정확히 일치하는 항목은 재사용하고, 누락된 항목만 쓴다. 같은 키의 값이 다르거나 예상 외 항목이 있으면 중단한다. 완료 처리는 21개 테이블의 전체 필드와 초과·누락 항목을 대조하고 원본 계획을 다시 읽어 일치한 뒤에 한다. 원본 변경이나 TTL 정리로 계획이 달라졌다면 기존 진행 기록을 덮어쓰지 말고 고정된 원본과 새 대상을 준비한다.
+
+## 운영 전환 전 확인
+
+1. 운영용 테이블과 EC2 접근 권한, 검증 완료 표시를 서버 시작에 연결하는 설정을 준비한다.
+2. 운영에서 신규 채팅 본문 저장을 중단하고 실제로 새 본문 항목이 생기지 않는지 확인한다. 전환 시 전체 쓰기를 멈추고 최종 이전에 사용할 원본을 고정한다. 강한 읽기를 사용한 Scan도 전체 스냅샷을 보장하지 않는다.
+3. 최종 계획에서 채팅 본문 제외 건수, 방별 합계, 일별 합계와 비밀번호·세션·게시판 관계를 확인한다. 복사와 전수 대조가 끝난 뒤에만 서버를 전환한다. 새 테이블에 쓰기가 발생한 경우에는 이전 테이블로 되돌리기 전에 변경분을 보존할 절차가 필요하다.
+4. 기존 운영 메시지 본문과 DynamoDB·EC2 SQLite 백업은 별도 범위로 확인한다. 이전 결과가 메시지나 백업의 삭제를 의미하지는 않는다.
