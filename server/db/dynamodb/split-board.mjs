@@ -1,4 +1,5 @@
 import { GetCommand, ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { createBoardDeletion } from "./split-board-delete.mjs";
 import { retry } from "./client.mjs";
 
 // Reserve non-numeric keys for coordination records in the entries table.
@@ -10,6 +11,18 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
   const get = async id => (await client.send(new GetCommand({
     TableName: entriesTable, Key: { id }, ConsistentRead: true,
   }))).Item;
+  const tables = { entriesTable, reactionsTable, photosTable, replyTargetsTable };
+  const remove = createBoardDeletion(client, tables, get);
+  const live = "attribute_exists(id) AND attribute_not_exists(deleting)";
+  function postCheck(id, category) {
+    const check = { TableName: entriesTable, Key: { id: postKey(id) }, ConditionExpression: live };
+    if (category !== undefined) Object.assign(check, {
+      ConditionExpression: live + " AND #category = :previous",
+      ExpressionAttributeNames: { "#category": "category" },
+      ExpressionAttributeValues: { ":previous": category },
+    });
+    return { ConditionCheck: check };
+  }
   const publicRecord = item => item && { ...item, id: item.entry_id,
     reactions: Object.fromEntries(Object.entries(item).filter(([key]) => key.startsWith("reaction_"))
       .map(([key, count]) => [key.slice("reaction_".length), count])) };
@@ -25,11 +38,13 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
       if (items.length > 20000) throw new Error("Board scan budget exceeded");
       cursor = page.LastEvaluatedKey;
     } while (cursor);
-    return items.filter(item => item.kind === "post" || item.kind === "comment");
+    return items.filter(item => !item.deleting && (item.kind === "post" || item.kind === "comment"));
   }
 
   async function post(id) {
-    const record = publicRecord(await get(postKey(id)));
+    const item = await get(postKey(id));
+    if (item?.deleting) return undefined;
+    const record = publicRecord(item);
     if (!record || !record.hasPhoto) return record;
     if (!photosTable) throw new Error("Photos table is required");
     const photo = (await client.send(new GetCommand({
@@ -39,7 +54,9 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
   }
 
   async function comments(id) {
-    return (await allEntries()).filter(item => item.kind === "comment" && item.parent === id)
+    const entries = await allEntries();
+    if (!entries.some(item => item.id === postKey(id))) return [];
+    return entries.filter(item => item.kind === "comment" && item.parent === id)
       .sort((a, b) => a.entry_id - b.entry_id).map(publicRecord);
   }
 
@@ -74,8 +91,10 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
     return retry(async () => {
       const targetKey = entry === postId ? postKey(entry) : commentKey(entry);
       const markerKey = "REACTION#" + entry + "#" + author;
-      const [target, marker] = await Promise.all([get(targetKey), get(markerKey)]);
-      if (!target || (entry !== postId && target.parent !== postId)) return { status: 404 };
+      const [target, marker, parent] = await Promise.all([
+        get(targetKey), get(markerKey), entry === postId ? null : get(postKey(postId)),
+      ]);
+      if (!target || target.deleting || (entry !== postId && (!parent || parent.deleting || target.parent !== postId))) return { status: 404 };
       const mine = marker?.emojis ?? [];
       const reactions = publicRecord(target).reactions;
       if (mine.includes(emoji) === on) return { reactions, mine };
@@ -95,14 +114,56 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
           ...(marker ? { ExpressionAttributeNames: { "#version": "version" },
             ExpressionAttributeValues: { ":version": version } } : {}) } },
         { Update: { TableName: entriesTable, Key: { id: targetKey },
-          UpdateExpression: "ADD #count :change", ConditionExpression: "attribute_exists(id)",
+          UpdateExpression: "ADD #count :change", ConditionExpression: live,
           ExpressionAttributeNames: { "#count": "reaction_" + emoji },
           ExpressionAttributeValues: { ":change": on ? 1 : -1 } } },
         reaction,
+        ...(entry === postId ? [] : [postCheck(postId)]),
       ] }));
       return { reactions: { ...reactions, [emoji]: count }, mine: next };
     });
   }
+
+  async function edit({ id, commentId, owner, title, body, category, photo }) {
+    return retry(async () => {
+      const post = await get(postKey(id));
+      if (!post || post.deleting) return { status: 404 };
+      const key = commentId ? commentKey(commentId) : postKey(id);
+      const target = commentId ? await get(key) : post;
+      if (!target || target.deleting || (commentId && target.parent !== id)) return { status: 404 };
+      if (target.author !== owner) return { status: 403 };
+      const names = { "#author": "author", "#body": "body" };
+      const values = { ":owner": owner, ":body": body };
+      let condition = live + " AND #author = :owner";
+      let expression = "SET #body = :body";
+      if (!commentId) {
+        condition += " AND #category = :previous";
+        values[":previous"] = post.category;
+        names["#title"] = "title";
+        names["#category"] = "category";
+        values[":title"] = title;
+        values[":category"] = category;
+        expression += ", #title = :title, #category = :category";
+        if (photo !== undefined) {
+          if (!photosTable) throw new Error("Photos table is required");
+          names["#hasPhoto"] = "hasPhoto";
+          values[":hasPhoto"] = !!photo;
+          expression += ", #hasPhoto = :hasPhoto";
+        }
+      }
+      const items = [{ Update: { TableName: entriesTable, Key: { id: key },
+        UpdateExpression: expression, ConditionExpression: condition,
+        ExpressionAttributeNames: names, ExpressionAttributeValues: values } }];
+      if (commentId) items.push(postCheck(id, post.category));
+      if (!commentId && photo !== undefined) {
+        if (photo === null) items.push({ Delete: { TableName: photosTable, Key: { id: String(id) } } });
+        else items.push({ Put: { TableName: photosTable, Item: { id: String(id), photo } } });
+      }
+      await client.send(new TransactWriteCommand({ TransactItems: items }));
+      return { category: post.category };
+    });
+  }
+
 
   async function create({ photo, ...entry }) {
     return retry(async () => {
@@ -112,7 +173,7 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
       ]);
       const recent = (rate?.recent ?? []).filter(time => time > entry.created - 60000);
       if (recent.length >= 20) return { status: 429 };
-      if (entry.parent && !parent) return { status: 404 };
+      if (entry.parent && (!parent || parent.deleting)) return { status: 404 };
       const old = sequence?.next ?? 0;
       if (!Number.isSafeInteger(old) || old >= Number.MAX_SAFE_INTEGER) throw new Error("Board sequence exhausted");
       const id = old + 1;
@@ -133,15 +194,16 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
         if (entry.replyTo) {
           if (!replyTargetsTable) throw new Error("Reply targets table is required");
           const target = await get(commentKey(entry.replyTo));
-          if (!target || target.parent !== entry.parent || target.replyTo) return { status: 404 };
+          if (!target || target.deleting || target.parent !== entry.parent || target.replyTo) return { status: 404 };
           items.push({ ConditionCheck: { TableName: entriesTable, Key: { id: commentKey(entry.replyTo) },
-            ConditionExpression: "attribute_exists(id) AND parent = :parent AND attribute_not_exists(replyTo)",
+            ConditionExpression: live + " AND #parent = :parent AND attribute_not_exists(replyTo)",
+            ExpressionAttributeNames: { "#parent": "parent" },
             ExpressionAttributeValues: { ":parent": entry.parent } } });
           items.push({ Put: { TableName: replyTargetsTable, Item: { id: String(id), reply_to: entry.replyTo },
             ConditionExpression: "attribute_not_exists(id)" } });
         }
         items.push({ Update: { TableName: entriesTable, Key: { id: postKey(entry.parent) },
-          UpdateExpression: "ADD replies :one", ConditionExpression: "attribute_exists(id) AND kind = :post",
+          UpdateExpression: "ADD replies :one", ConditionExpression: live + " AND kind = :post",
           ExpressionAttributeValues: { ":one": 1, ":post": "post" } } });
       } else if (photo) {
         if (!photosTable) throw new Error("Photos table is required");
@@ -154,5 +216,11 @@ export function createSplitBoard(client, { entriesTable, reactionsTable, photosT
     });
   }
 
-  return { post, comments, list, create, reacted, react };
+  function change(request) {
+    if (request.action === "edit") return edit(request);
+    if (request.action === "delete") return remove(request);
+    throw new Error("Unsupported board change");
+  }
+
+  return { post, comments, list, create, reacted, react, edit, change };
 }
