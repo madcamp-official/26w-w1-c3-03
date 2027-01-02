@@ -7,6 +7,7 @@ import { cats } from "../../../server/catalog.json";
 import "./board.css";
 
 const categories = ["전체", "같이해요", "질문", "잡담"];
+const authorName = "몰입냥이";
 type Entry = { id: number; cat: number; mine: number; writer?: number; created: number; body: string };
 type Post = Entry & { category: string; title: string; replies: number; comments: Entry[] };
 type Feed = { cat: number; posts: Post[]; more: boolean };
@@ -38,7 +39,7 @@ export function BoardCat({ index }: { index: number }) {
 
 function Author({ item }: { item: Entry }) {
   return <span className="post-author"><BoardCat index={item.cat} />
-    {cats[item.cat][0]}{item.mine ? " (나)" : ""}{item.writer ? " · 글쓴이" : ""} · {age(item.created)}
+    {authorName}{item.mine ? " (나)" : ""}{item.writer ? " · 글쓴이" : ""} · {age(item.created)}
   </span>;
 }
 
@@ -254,7 +255,7 @@ export function BoardScreen({ home }: { home: () => void }) {
         <span>내용 <small>{body.length} / 1000</small></span>
         <textarea disabled={saving} aria-label="내용" maxLength={1000} placeholder="몰캠 친구들에게 하고 싶은 이야기를 적어 주세요." value={body} onChange={e => setBody(e.target.value)} />
       </label>
-      <p>{alias !== undefined && <BoardCat index={alias} />}<span>공개 별명 · {alias !== undefined ? cats[alias][0] : "익명 고양이"}<br />개인정보는 적지 말아 주세요.</span></p>
+      <p>{alias !== undefined && <BoardCat index={alias} />}<span>공개 별명 · {authorName}<br />개인정보는 적지 말아 주세요.</span></p>
     </section> : view !== null && (post ? <>
       <div className="board-scroll thread" ref={thread}>
         <Author item={post} /><h2>{post.title}</h2><p>{post.body}</p>
