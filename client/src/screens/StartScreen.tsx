@@ -116,20 +116,20 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       </>}
     </button>
     <nav className="home-shortcuts" aria-label="홈 바로가기">
-      <button className="board-main" disabled={joining || busy} onClick={() => setScreen("board")}>
+      <button disabled={joining || busy} onClick={() => setScreen("board")}>
         <svg viewBox="0 0 40 36" aria-hidden="true" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round" strokeLinecap="round">
           <rect x="6" y="5" width="28" height="28" rx="5" fill="#fffef5"/>
           <path d="M12 15h16m-16 6h12m-12 6h7" />
-          <rect x="13" y="2" width="14" height="7" rx="3" fill="#fe936e" />
-          <path fill="#ffda64" d="m24 25 10-10q2-2 4 0t0 4L28 29l-6 2Z"/>
+          <rect x="13" y="2" width="14" height="7" rx="3" fill="#ffb49b" />
+          <path fill="#ffcf77" d="m24 25 10-10q2-2 4 0t0 4L28 29l-6 2Z"/>
           <path d="m24 25 4 4m3-11 4 4"/>
         </svg>
         몰캠 게시판
       </button>
       <button onPointerEnter={preloadLunch} onFocus={preloadLunch} disabled={joining || busy} onClick={() => setScreen("lunch")}>
         <svg viewBox="0 0 40 36" aria-hidden="true" stroke="currentColor" strokeWidth="1.9" strokeLinejoin="round">
-          <circle cx="20" cy="19" r="15" fill="#ffda70"/>
-          <path d="M20 19 7 11.5a15 15 0 0 1 13-7.5Zm0 0 13-7.5a15 15 0 0 1 0 15Zm0 0V34a15 15 0 0 1-13-7.5Z" fill="#8adac5"/>
+          <circle cx="20" cy="19" r="15" fill="#ffcf77"/>
+          <path d="M20 19 7 11.5a15 15 0 0 1 13-7.5Zm0 0 13-7.5a15 15 0 0 1 0 15Zm0 0V34a15 15 0 0 1-13-7.5Z" fill="#fffef5"/>
           <circle cx="20" cy="19" r="4" fill="#fffef5"/>
           <path d="M15 2h10l-5 9Z" fill="#ff8878"/>
         </svg>

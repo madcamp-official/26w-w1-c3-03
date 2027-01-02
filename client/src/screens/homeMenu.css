@@ -12,25 +12,35 @@
   width: 100%;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: clamp(7px, 2.6cqw, 14px);
   margin-top: clamp(12px, 2cqh, 18px);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  border-radius: 32px;
+  padding: 4px;
 }
 .home-shortcuts button {
-  display: grid;
-  justify-items: center;
-  align-content: center;
-  gap: 5px;
-  height: clamp(66px, 10cqh, 94px);
-  font-size: clamp(15px, 4.3cqw, 18px);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: clamp(56px, 8cqh, 68px);
+  font-size: clamp(15px, 4.3cqw, 17px);
   line-height: 1.2;
-  background: var(--paper);
-  border: 1.5px solid var(--ink);
-  border-radius: 20px;
-  box-shadow: 0 2px var(--ink);
+  border-radius: 12px;
 }
-.home-shortcuts .board-main { background: #ffc98b; }
-.home-shortcuts svg { height: clamp(26px, 4cqh, 38px); }
-.home-shortcuts button:enabled:active { translate: 0 2px; box-shadow: none; }
+.home-shortcuts button:first-child { border-radius: 28px 12px 12px 28px; }
+.home-shortcuts button:last-child { border-radius: 12px 28px 28px 12px; }
+.home-shortcuts button + button::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  height: 48%;
+  border-left: 1px solid #191b1533;
+}
+.home-shortcuts svg { height: 1.55em; flex: none; }
+.home-shortcuts button:enabled:active { background: #e7f3c5; transform: none; }
 .home-new {
   display: inline-block;
   position: absolute;
@@ -48,19 +58,17 @@
   .page.home > nav.home-shortcuts {
     grid-area: 6 / 1;
     margin: 0;
-    gap: clamp(9px, 1.3cqw, 16px);
   }
-  .home-shortcuts button {
-    height: clamp(68px, 11.5cqh, 100px);
-    font-size: clamp(16px, 1.8cqw, 20px);
-    gap: clamp(4px, .85cqh, 8px);
-  }
-  .home-shortcuts svg { height: clamp(28px, 4.8cqh, 42px); }
+  .home-shortcuts button { font-size: 17px; }
   .page.home > small[role] { grid-area: 7 / 1; }
 }
+@media (min-width: 1040px) {
+  .home-shortcuts button { flex-direction: row; gap: 7px; min-height: 48px; font-size: 18px; }
+  .home-shortcuts svg { height: 1.4em; }
+}
 @media (min-width: 800px) and (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .home-shortcuts button, .home > .primary svg { transition: translate .16s ease; }
-  .home-shortcuts button:enabled:hover:not(:active) { translate: 0 -3px; }
+  .home-shortcuts svg, .home > .primary svg { transition: translate .16s ease; }
+  .home-shortcuts button:enabled:hover:not(:active) svg { translate: 0 -2px; }
   .home > .primary:enabled:hover svg { translate: 4px 0; }
 }
 @media (max-width: 799px) {
@@ -120,7 +128,7 @@ dialog.home-menu {
 .home-options button small { margin-left: auto; background: var(--green); padding: 3px 8px; border-radius: 20px; }
 .home-options button:has(small)::after { margin-left: 0; }
 @media (hover: hover) {
-  .home-shortcuts button:enabled:hover { filter: brightness(.96); }
+  .home-shortcuts button:enabled:hover { background: #edf6d5; }
   .home-options button:hover, .home-menu header button:hover { background-color: #191b150a; }
 }
 .home .profile-open {
