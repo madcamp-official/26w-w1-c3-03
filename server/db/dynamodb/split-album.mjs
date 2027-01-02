@@ -1,0 +1,93 @@
+import { GetCommand, QueryCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function createSplitAlbum(client, { albumsTable, encountersTable, accountsTable, sessionsTable, size }) {
+  if (![albumsTable, encountersTable, accountsTable, sessionsTable].every(Boolean) ||
+      new Set([albumsTable, encountersTable, accountsTable, sessionsTable]).size !== 4 ||
+      !Number.isSafeInteger(size) || size < 1) throw new Error("Invalid album configuration");
+
+  async function load(username) {
+    const rows = [];
+    let cursor;
+    do {
+      const result = await client.send(new QueryCommand({
+        TableName: albumsTable, KeyConditionExpression: "username = :username",
+        ExpressionAttributeValues: { ":username": username.toLowerCase() },
+        ConsistentRead: true, ExclusiveStartKey: cursor,
+      }));
+      rows.push(...(result.Items ?? []));
+      cursor = result.LastEvaluatedKey;
+    } while (cursor);
+    const entries = Array(size).fill(null);
+    for (const row of rows) {
+      if (!Number.isInteger(row.cat) || row.cat < 0 || row.cat >= size) throw new Error("Invalid stored cat");
+      entries[row.cat] = { first: row.first_met, count: row.encounters, unread: !!row.unread };
+    }
+    return entries;
+  }
+
+  async function meet(username, cat, requestId, session, now = Date.now()) {
+    if (!Number.isInteger(cat) || cat < 0 || cat >= size ||
+        (requestId !== undefined && !/^[a-f0-9]{32}$/.test(requestId))) throw new Error("Invalid encounter");
+    if (!session || session.username.toLowerCase() !== username.toLowerCase()) throw new Error("Invalid session");
+    const key = { username: username.toLowerCase(), cat };
+    const current = (await client.send(new GetCommand({
+      TableName: albumsTable, Key: key, ConsistentRead: true,
+    }))).Item;
+    if (current && (!Number.isSafeInteger(current.encounters) || current.encounters >= 2147483647)) {
+      throw new Error("Encounter count exceeded");
+    }
+    const version = current?.version ?? 0;
+    const item = { ...key, first_met: current?.first_met ?? now, encounters: (current?.encounters ?? 0) + 1,
+      unread: current?.unread ?? 1, version: version + 1 };
+    const writes = [
+      { ConditionCheck: {
+        TableName: accountsTable, Key: { username: key.username },
+        ConditionExpression: "authVersion = :version",
+        ExpressionAttributeValues: { ":version": session.authVersion },
+      } },
+      { ConditionCheck: {
+        TableName: sessionsTable, Key: { token_hash: session.tokenHash },
+        ConditionExpression: "username = :username AND authVersion = :version AND expires_at > :now",
+        ExpressionAttributeValues: { ":username": key.username, ":version": session.authVersion, ":now": now },
+      } },
+      { Put: {
+        TableName: albumsTable, Item: item,
+        ConditionExpression: current ? "#version = :version" : "attribute_not_exists(username)",
+        ...(current ? { ExpressionAttributeNames: { "#version": "version" },
+          ExpressionAttributeValues: { ":version": version } } : {}),
+      } },
+    ];
+    if (requestId !== undefined) {
+      writes.push({ Put: {
+        TableName: encountersTable,
+        Item: { username: key.username, request_id: requestId, created_at: now,
+          expires_at: now + WEEK_MS, ttlExpiresAt: Math.ceil((now + WEEK_MS) / 1000) },
+        ConditionExpression: "attribute_not_exists(username) OR expires_at <= :now",
+        ExpressionAttributeValues: { ":now": now },
+      } });
+    }
+    try {
+      await client.send(new TransactWriteCommand({ TransactItems: writes }));
+    } catch (error) {
+      if (error.name !== "TransactionCanceledException" || requestId === undefined) throw error;
+      const marker = (await client.send(new GetCommand({
+        TableName: encountersTable, Key: { username: key.username, request_id: requestId }, ConsistentRead: true,
+      }))).Item;
+      if (!marker || marker.expires_at <= now) throw error;
+      // A duplicate only succeeds if the session is still valid.
+      const token = (await client.send(new GetCommand({
+        TableName: sessionsTable, Key: { token_hash: session.tokenHash }, ConsistentRead: true,
+      }))).Item;
+      const account = (await client.send(new GetCommand({
+        TableName: accountsTable, Key: { username: key.username }, ConsistentRead: true,
+      }))).Item;
+      if (!token || token.username !== key.username || token.expires_at <= Date.now() ||
+          token.authVersion !== session.authVersion || account?.authVersion !== session.authVersion) throw error;
+    }
+    return load(username);
+  }
+
+  return { load, meet };
+}
