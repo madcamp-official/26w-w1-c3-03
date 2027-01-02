@@ -56,6 +56,8 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
       {partnerTitle && <strong className="partner-title" aria-live="polite">{partnerTitle}</strong>}
       <span><img src="/cats/dot.svg" alt="" />연결됨</span>
     </div>
+    {gaming && game.phase === "play" && game.kind === "yacht" &&
+      <span className="duo-badge"><GameSticker kind="yacht" />요트 다이스</span>}
     <div className="chat-timer" data-phase={phase}>
       <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3">
         <circle cx="16" cy="16" r="13" opacity=".16" />
