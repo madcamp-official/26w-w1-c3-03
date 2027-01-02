@@ -28,7 +28,7 @@ function typedDigit({ key, code }: KeyboardEvent) {
 }
 
 // 화면 자판을 키보드로도 누르게 한다. 돌려준 ref를 자판에 붙인다.
-export function useKeypad({ kind, active, append, erase, submit }: {
+function useKeypad({ kind, active, append, erase, submit }: {
   kind: GuessKind; active: boolean; append: (key: string) => void; erase: () => void; submit: () => void;
 }) {
   const keypad = useRef<HTMLDivElement>(null);
@@ -106,39 +106,28 @@ export function Records({ guesses, title, kind, empty }: { guesses: Guess[]; tit
   </div>;
 }
 
-export function GuessGame({ name, game, play, partnerNickname, archived, menu }: {
-  name: string; game: GuessGameState & { mine: 1 | 2 }; play: (action: GameAction) => void;
-  partnerNickname: string; archived?: boolean; menu: () => void;
+// 추측을 입력하는 칸과 자판. 상대가 있는 게임, 1인용 게임, 오늘의 단어가 함께 쓴다.
+export function useGuess({ kind, guesses, active, cooling, onSubmit }: {
+  kind: GuessKind; guesses: Guess[]; active: boolean; cooling?: boolean; onSubmit: (text: string) => void;
 }) {
   const [entry, setEntry] = useState("");
-  const [cooling, setCooling] = useState(false);
-  const [resigning, resign] = useState(false);
-  const { kind, guesses, partnerCount } = game;
   const word = kind === "word";
   const { length } = rules[kind];
   const copy = labels[kind];
   const last = guesses.at(-1)?.text;
 
-  // 서버가 받은 추측만 지운다. 전송이 늦어 거부되면 입력이 남아 다시 보낼 수 있다.
+  // 받아들여진 추측만 지운다. 전송이 늦어 거부되면 입력이 남아 다시 보낼 수 있다.
   useEffect(() => {
     setEntry(current => current === last ? "" : current);
   }, [guesses.length, last]);
-  useEffect(() => {
-    if (!cooling) return;
-    const timer = window.setTimeout(() => setCooling(false), COOLDOWN);
-    return () => window.clearTimeout(timer);
-  }, [cooling]);
 
   const full = entry.length === length;
   const invalid = full && !formats[kind].test(entry);
   const repeated = full && guesses.some(({ text }) => text === entry);
-  const ready = full && !invalid && !repeated && !cooling;
+  const ready = active && full && !invalid && !repeated && !cooling;
   function submit() {
-    if (!ready) return;
-    setCooling(true);
-    play({ action: "guess", text: entry });
+    if (ready) onSubmit(entry);
   }
-
   function blocked(key: string, value = entry) {
     return value.length + key.length > length || (!word && value.includes(key));
   }
@@ -148,8 +137,61 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
   function erase() {
     setEntry(current => current.slice(0, -1));
   }
+  const keypad = useKeypad({ kind, active, append, erase, submit });
+  const known = word ? knownMarks(guesses) : undefined;
 
-  const keypad = useKeypad({ kind, active: game.phase === "play" && !resigning, append, erase, submit });
+  return {
+    full, ready, submit, copy,
+    warning: invalid ? copy.invalid : repeated ? copy.repeated : undefined,
+    pad: <>
+      <div className="guess-entry" role="img" aria-label={copy.entry + (entry || "없음")}>
+        {Array.from({ length }, (_, i) => <span key={i} className={entry[i] ? "filled" : ""}>{entry[i]}</span>)}
+      </div>
+      <div ref={keypad} className="guess-keys" role="group" aria-label={word ? "자모 자판" : "숫자 자판"}>
+        {[...copy.keys].map(key => {
+          const mark = known?.get(key);
+          return <button key={key} disabled={blocked(key)} data-mark={mark}
+            aria-label={mark === undefined ? undefined : key + " " + colors[mark]}
+            onClick={() => append(key)}>{key}</button>;
+        })}
+        <button aria-label="지우기" disabled={!entry} onClick={erase}>⌫</button>
+      </div>
+    </>,
+  };
+}
+
+// 숫자야구를 처음 하는 사람을 위한 설명
+export function BaseballRules() {
+  return <div className="baseball-rules">
+    <div><b>S (스트라이크)</b> 숫자와 자리가 모두 맞아요.</div>
+    <div><b>B (볼)</b> 숫자는 맞고 자리가 달라요.</div>
+    <div><b>아웃</b> 맞힌 숫자가 하나도 없어요.</div>
+  </div>;
+}
+
+export function Answer({ text }: { text: string }) {
+  return <div className="guess-entry" role="img" aria-label={"정답 " + text}>
+    {[...text].map((letter, i) => <span key={i} className="filled">{letter}</span>)}
+  </div>;
+}
+
+export function GuessGame({ name, game, play, partnerNickname, archived, menu }: {
+  name: string; game: GuessGameState & { mine: 1 | 2 }; play: (action: GameAction) => void;
+  partnerNickname: string; archived?: boolean; menu: () => void;
+}) {
+  const [cooling, setCooling] = useState(false);
+  const [resigning, resign] = useState(false);
+  const { kind, guesses, partnerCount } = game;
+  useEffect(() => {
+    if (!cooling) return;
+    const timer = window.setTimeout(() => setCooling(false), COOLDOWN);
+    return () => window.clearTimeout(timer);
+  }, [cooling]);
+
+  const guess = useGuess({ kind, guesses, cooling, active: game.phase === "play" && !resigning, onSubmit(text) {
+    setCooling(true);
+    play({ action: "guess", text });
+  } });
 
   if (game.phase === "over") {
     const won = game.winner === game.mine;
@@ -162,9 +204,7 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
       <p>{game.reason === "timeout" ? "시간 안에 아무도 못 맞혔어요."
         : game.reason === "resign" ? (won ? "상대가 기권했어요." : "기권으로 끝났어요.")
         : (won ? "내가" : "상대가") + " 먼저 맞혔어요!"}</p>
-      <div className="guess-entry" role="img" aria-label={"정답 " + game.answer}>
-        {[...game.answer ?? ""].map((letter, i) => <span key={i} className="filled">{letter}</span>)}
-      </div>
+      <Answer text={game.answer ?? ""} />
       <div className="guess-both">
         <Records kind={kind} guesses={guesses} title="나" empty="아직 기록이 없어요." />
         <Records kind={kind} guesses={game.partnerGuesses ?? []} title={partnerNickname} empty="아직 기록이 없어요." />
@@ -177,33 +217,15 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
   }
 
   const hint = resigning ? "기권하면 이번 판은 패배로 끝나요."
-    : invalid ? copy.invalid
-    : repeated ? copy.repeated
-    : partnerCount ? partnerNickname + "님은 " + partnerCount + copy.count
-    : copy.hint;
-  const known = word ? knownMarks(guesses) : undefined;
+    : guess.warning ?? (partnerCount ? partnerNickname + "님은 " + partnerCount + guess.copy.count
+    : guess.copy.hint);
 
   return <section className={"game-panel guess-game " + kind}>
     <div className="game-title"><p className="pen">{name}</p><h2>먼저 맞혀라냥!</h2></div>
     <p role="status">{hint}</p>
-    {!word && <div className="baseball-rules">
-      <div><b>S (스트라이크)</b> 숫자와 자리가 모두 맞아요.</div>
-      <div><b>B (볼)</b> 숫자는 맞고 자리가 달라요.</div>
-      <div><b>아웃</b> 맞힌 숫자가 하나도 없어요.</div>
-    </div>}
-    <Records kind={kind} guesses={guesses} title="내 기록" empty={copy.empty} />
-    <div className="guess-entry" role="img" aria-label={copy.entry + (entry || "없음")}>
-      {Array.from({ length }, (_, i) => <span key={i} className={entry[i] ? "filled" : ""}>{entry[i]}</span>)}
-    </div>
-    <div ref={keypad} className="guess-keys" role="group" aria-label={word ? "자모 자판" : "숫자 자판"}>
-      {[...copy.keys].map(key => {
-        const mark = known?.get(key);
-        return <button key={key} disabled={blocked(key)} data-mark={mark}
-          aria-label={mark === undefined ? undefined : key + " " + colors[mark]}
-          onClick={() => append(key)}>{key}</button>;
-      })}
-      <button aria-label="지우기" disabled={!entry} onClick={erase}>⌫</button>
-    </div>
+    {kind === "baseball" && <BaseballRules />}
+    <Records kind={kind} guesses={guesses} title="내 기록" empty={guess.copy.empty} />
+    {guess.pad}
     <button className="guess-resume" onPointerDown={event => event.preventDefault()}
       onClick={event => event.currentTarget.closest("main")?.querySelector("textarea")?.blur()}>게임 계속하기</button>
     <div className="game-actions">
@@ -212,7 +234,7 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
         <button onClick={() => play({ action: "resign" })}>기권하기</button>
       </> : <>
         <button onClick={() => resign(true)}>기권</button>
-        <button disabled={!ready} onClick={submit}>{full || !cooling ? copy.submit : "잠시만요"}</button>
+        <button disabled={!guess.ready} onClick={guess.submit}>{guess.full || !cooling ? guess.copy.submit : "잠시만요"}</button>
       </>}
     </div>
   </section>;

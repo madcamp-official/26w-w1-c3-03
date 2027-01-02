@@ -20,3 +20,12 @@ export function directoryItem(profile) {
   return { entityType: "MEMBER", username: profile.username, accountKey: accountKey(profile.username),
     isAdmin: profile.isAdmin, registeredAt: profile.registeredAt, lastLoginAt: profile.lastLoginAt, authVersion: profile.authVersion };
 }
+
+// 오늘의 단어
+export const dailyWords = "DAILY#WORDS";
+export const dailyPK = day => "DAILY#" + day;
+export const dailyPlaySK = browser => "PLAY#" + browser;
+export const dailyAccountSK = username => accountKey(username);
+export const dailyPlay = ({ day, browser, username, startedAt, guessedAt, solvedAt, guesses, version }) => ({
+  entityType: "DAILY_PLAY", day, browser, username: username ?? null, startedAt, guessedAt: guessedAt ?? null,
+  solvedAt: solvedAt ?? null, guesses: guesses ?? [], version: version ?? 1 });

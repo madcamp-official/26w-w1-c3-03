@@ -6,6 +6,7 @@ import { useScreenBack } from "../useScreenBack";
 import { closeSheet, go } from "../motion";
 import { preloadLunch } from "../preload";
 import { LunchScreen } from "./LunchScreen";
+import { SoloScreen } from "./SoloScreen";
 import { AccountScreen } from "./AccountScreen";
 import { AchievementButton } from "./AchievementScreen";
 import { BoardCat, BoardScreen } from "./BoardScreen";
@@ -30,7 +31,7 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board" | "records" | "closet">("home");
+  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board" | "records" | "closet" | "solo">("home");
   const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
@@ -70,6 +71,7 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
       onStart={onStart} onHome={() => go("back", () => setDismissed(true))} joining={joining} />;
   }
   if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
+  if (screen === "solo") return <SoloScreen home={() => setScreen("home")} />;
   if (screen === "board") return <BoardScreen home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
   if (screen === "album" || screen === "records" || screen === "closet") return <AlbumScreen
@@ -105,6 +107,9 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
           <BoardCat index={0} />몰캠 게시판<span aria-hidden="true">›</span>
         </button>
       </div>
+      <button className="solo-open" disabled={joining || busy} onClick={() => setScreen("solo")}>
+        혼자 하는 미니게임<span aria-hidden="true">›</span>
+      </button>
     </div>
     <button className="primary" onClick={onStart} disabled={joining || busy}>
       {joining ? <>연결 중<InlineDots /></> : "랜덤으로 연결하기　→"}

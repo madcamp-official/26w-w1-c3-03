@@ -1,0 +1,68 @@
+/* 홈에서 혼자 하는 게임과 오늘의 단어. 꾸미기 전의 기본 모양이다. */
+.solo > header p { font-size: 20px; }
+.solo-open {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px;
+  padding: 4px 14px; border: 1.5px solid; background: #c9def5; font-size: clamp(14px,4cqw,17px);
+}
+.solo-open span { font-size: 20px; }
+
+.waiting-game > .solo-lobby {
+  display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 14px 16px max(14px, env(safe-area-inset-bottom)); text-align: center;
+}
+.solo-lobby small { color: var(--muted); font-size: 13px; }
+.solo-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.solo-choices button {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px;
+  border: 2px solid; border-radius: 22px; background: var(--green); font: 500 12px/1.4 var(--text); word-break: keep-all;
+}
+.solo-choices button:nth-child(4n + 2), .solo-choices button:nth-child(4n + 3) { background: #ffe0cc; }
+.solo-choices .game-preview { --orange: #ffc37b; --wood: #ffda97; --grid: #926636; width: 56px; font-size: 20px; }
+.solo-choices .game-preview:is(.baseball, .profile) { padding: 0; font-size: 15px; }
+.solo-choices b { display: block; font: 20px/1.3 var(--ui); }
+.solo-choices span small { display: block; margin-top: 2px; color: inherit; font: 14px var(--ui); }
+
+.solo-status {
+  flex: none; display: flex; justify-content: space-between; width: 100%; max-width: 560px; padding: 10px 20px 0; font: 18px var(--ui);
+}
+.solo-status [role="timer"] { font-variant-numeric: tabular-nums; }
+.solo-result { width: 100%; max-width: 560px; flex: none; display: grid; gap: 8px; text-align: center; }
+.waiting-game > .solo-result { padding: 0 min(5.6cqw,22px) max(14px, env(safe-area-inset-bottom)); }
+.solo-result p { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 12px; font: 18px var(--ui); }
+.solo-result p b { font-size: 24px; }
+.solo-result p span { color: var(--muted); font-size: 16px; }
+.solo-result em { padding: 2px 10px; border-radius: 12px; background: #ffd95e; font-style: normal; font-size: 16px; }
+
+/* 홈의 버튼이 한 줄 늘어난 만큼 고양이를 줄여 시작 버튼과 붙지 않게 한다. */
+@media (width < 800px) {
+  .home .home-actions:has(.solo-open) { padding-bottom: clamp(7px,1.4cqh,14px); }
+  .home:has(.solo-open) .pair { max-width: min(92cqw, 38cqh); }
+  @container (height < 715px) { .home:has(.solo-open) .pair { max-width: 28cqh; } }
+  @container (height < 620px) { .home:has(.solo-open) .pair { max-width: 23cqh; } }
+}
+
+/* 오늘의 단어 */
+.daily-open {
+  flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px;
+  border: 2px solid; border-radius: 22px; background: #c9def5; font: 500 13px/1.4 var(--text); word-break: keep-all;
+}
+.daily-open b { display: block; font: 24px/1.3 var(--ui); }
+.daily-open .jamo-row i { width: 32px; height: 32px; font-style: normal; font-size: 19px; }
+.daily > p { margin: 0; font: 17px/1.4 var(--ui); word-break: keep-all; }
+.daily > .daily-name { padding: 7px 14px; border-radius: 14px; background: #f2f5df; font-size: 15px; overflow-wrap: anywhere; }
+.daily-name b { padding: 0 3px; color: #a34219; }
+.daily > .daily-next { color: var(--muted); font-size: 15px; }
+.daily > .daily-ranking {
+  flex: 1 1 0; min-height: 150px; width: 100%; display: flex; flex-direction: column; gap: 4px;
+  padding: 10px 12px; border: 1.5px solid; border-radius: 18px; background: white;
+}
+.daily-ranking > b { flex: none; display: flex; align-items: baseline; justify-content: space-between; font: 18px var(--ui); }
+.daily-ranking > p { margin: auto; color: var(--muted); font: 16px var(--ui); }
+.daily-ranking ol { flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; }
+.daily-ranking li { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid #dedccd; font: 16px/1.25 var(--ui); text-align: left; }
+.daily-ranking li[data-mine] { border-radius: 10px; background: var(--green); }
+.daily-ranking li strong { flex: none; min-width: 44px; }
+.daily-ranking li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.daily-ranking li span small { margin-left: 5px; padding: 0 6px; border-radius: 8px; background: var(--ink); color: var(--paper); font-size: 12px; }
+.daily-ranking li > div { flex: none; text-align: right; font-size: 14px; }
+.daily-ranking li div small { display: block; font-size: 12px; }

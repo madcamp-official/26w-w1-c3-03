@@ -103,6 +103,7 @@
 | 단어 맞추기 | 자음과 모음으로 나누면 5칸이 되는 단어 하나를 두 사람이 동시에 맞힌다. "수박"은 `ㅅㅜㅂㅏㄱ`으로 입력하고, ㄲ은 `ㄱㄱ`, ㅐ는 `ㅏㅣ`처럼 나눈다. 자리까지 맞으면 초록, 자리가 다르면 노랑, 정답에 없으면 회색이다. 승패, 제한 시간, 공개 규칙은 숫자야구와 같다. |
 | 상대 맞추기 | 각자 자기 성별, 분반, MBTI, 이름을 먼저 입력하고, 대화로 상대의 정답을 알아낸다. 둘 다 동의하고 준비해야 시작하며 항목마다 한 번씩 번갈아 답한다. 답하면 맞았는지 바로 보이고, 많이 맞힌 사람이 이긴다. 입력은 2분, 답하기는 차례마다 1분이다. 입력한 정답은 저장하지 않고 틀려도 알려 주지 않는다. |
 | 다트 | 다트를 잡고 위로 쓸어 던진다. 쓸어 올린 방향이 좌우를, 빠르기가 높낮이를 정한다. 점수는 가운데부터 50, 30, 20, 10, 5점이고 판을 벗어나면 0점이다. 번갈아 세 발씩 던져 합계가 높은 사람이 이긴다. 한 발에 15초이며, 시간 안에 던지지 못하면 패배한다. |
+| 요트 다이스 | 주사위 5개를 한 차례에 세 번까지 굴려 족보 12개를 하나씩 채운다. 굴릴 때마다 남길 주사위를 고른다. 번갈아 채워 합계가 높은 사람이 이긴다. 굴리거나 기록할 때마다 30초이며, 시간을 넘기면 패배한다. |
 
 - 틱택토와 오목은 초대한 사람이 X 또는 흑돌로 먼저 둔다. 두 게임 모두 한 수에 5초가 주어진다. 채팅방을 열어도 시간은 계속 흐르며, 시간 안에 두지 못하면 패배한다.
 - 게임이 진행되는 동안 채팅 시간이 멈추고, 게임이 끝나면 남은 시간부터 다시 흐른다. 초대 대기 중에는 최대 10초간 시간이 멈춘다. 이후에는 초대가 유지되며 시간이 흐른다. 최종 결과를 보는 동안에도 시간이 흐른다.
@@ -110,6 +111,8 @@
 - 게임판을 연 채 게임 중이거나 결과를 볼 때 입력창 옆 **고양이 버튼**을 누르면 이모지나 "👏 나이스" 같은 짧은 반응 12종을 바로 보낼 수 있다. 내 반응과 상대 반응 모두 대화창에 말풍선으로 남고, DB에는 저장하지 않는다.
 - 게임 결과는 대화창에 카드로 남아 대화 중에 다시 볼 수 있고, DB에는 저장하지 않는다.
 - 상대를 기다리는 동안 대기 화면에서 **생선 받기**와 **숫자야구**를 혼자 할 수 있다. 브라우저에서만 진행하고 기록은 남기지 않는다. 매칭되면 바로 끝나고 채팅으로 넘어간다.
+- 홈의 **혼자 하는 미니게임**에서는 상대가 있어야 하는 게임(텔레파시, 상대 맞추기, 메뉴 룰렛)을 뺀 나머지를 혼자 한다. 틱택토와 오목은 컴퓨터를 상대로 이긴 판 수, 숫자야구와 단어 맞추기는 맞히는 데 걸린 시간, 다트와 요트 다이스는 점수를 겨룬다. 최고 기록은 브라우저에만 저장하고 업적의 승리에는 넣지 않는다.
+- **오늘의 단어**는 모두 같은 단어를 하루에 한 번 맞히는 단어 맞추기다. 한국 시간 밤 12시에 단어가 바뀐다. 중간에 나가도 그날 안에는 이어서 할 수 있다. 맞히면 먼저 맞힌 순서로 랭킹에 오르고, 로그인했으면 아이디, 아니면 "몰입냥이"와 함께 맞힌 시각, 걸린 시간, 도전 횟수가 모두에게 보인다.
 
 ### 부가 기능
 
@@ -217,6 +220,8 @@ erDiagram
     accounts ||--o{ album_encounters : "만남 요청"
     accounts ||--o{ achievement_counts : "업적 횟수"
     accounts ||--o{ achievement_secrets : "히든 업적"
+    accounts |o--o{ daily_plays : "오늘의 단어"
+    daily_words ||--o{ daily_plays : "하루의 정답"
     client_errors ||--o| album_error_details : "도감 오류"
 
     rooms {
@@ -477,7 +482,7 @@ erDiagram
 
 | 이벤트 | 데이터 | 설명 |
 |---|---|---|
-| `join_queue` | `{ cat, title?, sessionId?, games? }` (선택) | 대기열에 들어간다. `cat`은 화면에 보이던 고양이 번호(0~11), `title`은 장착한 칭호의 ID, `sessionId`는 `/api/auth/me`에서 받은 값, `games`는 화면이 지원하는 새 게임 목록(`baseball`, `word`, `profile`, `darts`)이다. |
+| `join_queue` | `{ cat, title?, sessionId?, games? }` (선택) | 대기열에 들어간다. `cat`은 화면에 보이던 고양이 번호(0~11), `title`은 장착한 칭호의 ID, `sessionId`는 `/api/auth/me`에서 받은 값, `games`는 화면이 지원하는 새 게임 목록(`baseball`, `word`, `profile`, `darts`, `yacht`)이다. |
 | `leave_queue` | 없음 | 대기를 취소한다. |
 | `send_message` | `{ text }` | 메시지를 보낸다. |
 | `typing` | boolean | 입력 중인지 알린다. |
@@ -510,7 +515,7 @@ erDiagram
 
 | `action` | 설명 |
 |---|---|
-| `invite` | `kind`(`tic`, `gomoku`, `balance`, `wheel`, `baseball`, `word`, `profile`, `darts`)로 게임을 골라 초대한다. `balance`는 텔레파시 게임, `wheel`은 공동 룰렛, `baseball`은 숫자야구, `word`는 단어 맞추기, `profile`은 상대 맞추기, `darts`는 다트다. 뒤의 네 게임은 `matched`의 `games`에 있을 때만 받는다. |
+| `invite` | `kind`(`tic`, `gomoku`, `balance`, `wheel`, `baseball`, `word`, `profile`, `darts`, `yacht`)로 게임을 골라 초대한다. `balance`는 텔레파시 게임, `wheel`은 공동 룰렛, `baseball`은 숫자야구, `word`는 단어 맞추기, `profile`은 상대 맞추기, `darts`는 다트, `yacht`는 요트 다이스다. 뒤의 다섯 게임은 `matched`의 `games`에 있을 때만 받는다. |
 | `accept` | 초대를 수락한다. |
 | `cancel` | 초대를 취소하거나 거절한다. |
 | `move` | 틱택토와 오목에서 `at` 위치에 둔다. 왼쪽 위부터 0으로 센다. |
@@ -518,6 +523,8 @@ erDiagram
 | `guess` | 숫자야구(`"427"`)와 단어 맞추기(`"ㅅㅜㅂㅏㄱ"`)에서 `text`로 추측한다. 0.7초 안에 다시 보내면 무시한다. 상대 맞추기에서는 내 차례에 지금 항목의 답을 보낸다. |
 | `answers` | 상대 맞추기에서 내 정답 `answers`(`{ gender, class, mbti, name }`)를 입력하고 시작에 동의한다. |
 | `throw` | 다트에서 내 차례에 던진다. `vx`, `vy`는 1초에 던지는 영역 너비의 몇 배를 쓸었는지이며 오른쪽과 위쪽이 양수다. |
+| `roll` | 요트 다이스에서 주사위를 굴린다. `keep`은 남길 주사위를 참으로 표시한 5칸 배열이다. |
+| `score` | 요트 다이스에서 `category`(0~11) 족보에 기록하고 차례를 넘긴다. |
 | `resign` | 기권한다. 텔레파시 게임은 승패 없이 끝난다. |
 
 `game_state`의 자세한 형식은 [server/API.md](server/API.md#채팅방-미니게임)에 있다.
@@ -534,6 +541,9 @@ POST 요청은 `Content-Type: application/json`으로 보낸다.
 | POST | `/api/auth/logout` | 로그아웃 | 없음 | 200 `{ username: null }` | 선택 |
 | POST | `/api/auth/album` | 도감을 불러오거나 기록한다. | `{ owner, action, guest?, cat?, requestId? }` | 200 `{ entries }` | 회원 |
 | POST | `/api/auth/album` | 업적 진행도를 저장하고 합계를 받는다. | `{ owner, action: "achievements", progress }` | 200 `{ clicks, wins, spins, secrets? }` | 회원 |
+| GET | `/api/auth/word` | 혼자 하는 단어 맞추기의 단어 하나를 받는다. | 없음 | 200 `{ word }` | 없음 |
+| GET | `/api/auth/daily` | 오늘의 단어의 내 기록과 랭킹을 본다. | 없음 | 200 `{ day, username, play, total, ranking }` | 선택 |
+| POST | `/api/auth/daily` | 오늘의 단어를 시작하거나 추측한다. | `{ action: "start" }` 또는 `{ action: "guess", day, text }` | 200, GET과 같은 형식 | 선택 |
 | GET | `/api/auth/admin` | 관리자 페이지 | 없음 | 200 HTML | 관리자 |
 | GET | `/api/auth/admin/dashboard` | 현황과 통계, 회원, 작업 기록, 오류 조회 | `?view=overview`, `members`, `security`, `health`, `errors` | 200 공통 현황 + `view`별 데이터 | 관리자 |
 | GET | `/api/auth/admin/stats` | 접속 현황과 회원 목록 요약 | `?page=1&q=검색어` | 200 `{ online, waiting, rooms, total, count, page, pages, members }` | 관리자 |
@@ -614,12 +624,14 @@ DB를 DynamoDB로 옮기는 방안은 설계 단계이며 아직 연동하지 �
 │  ├─ games/word.mjs       단어 맞추기 (words.mjs 단어 목록, jamo.mjs 자모 분해와 색 판정)
 │  ├─ games/profile.mjs    상대 맞추기
 │  ├─ games/darts.mjs      다트 (착지점과 점수 계산)
+│  ├─ games/yacht.mjs      요트 다이스 (yachtRules.mjs 족보와 점수)
 │  ├─ games/rules.json     화면과 함께 쓰는 칸 수와 입력 형식
 │  ├─ game.mjs             게임 초대, 기권, 진행 관리
 │  ├─ gameSession.mjs      초대와 게임 중 채팅 시간 관리
 │  ├─ renju.mjs            오목 승리와 금수 판정
 │  ├─ balance.mjs          텔레파시 게임
 │  ├─ auth.mjs             회원가입과 로그인
+│  ├─ daily.mjs            오늘의 단어와 랭킹
 │  ├─ album.mjs            계정별 도감 저장
 │  ├─ achievements.mjs     계정별 업적 저장
 │  ├─ admin.mjs            관리자 통계와 회원 관리
