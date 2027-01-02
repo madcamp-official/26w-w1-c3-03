@@ -4,6 +4,7 @@ import { categories, DICE, ROLLS, totals, UPPER_BONUS, UPPER_GOAL } from "../../
 import type { GameAction, YachtGame as YachtGameState, YachtScores } from "../types";
 import { Die, rollTime, YachtDice } from "./YachtDice";
 import "./yacht.css";
+import { DuoScores, DuoTurn, useWideYacht, type Duo } from "./DuoYacht";
 
 const SETTLE = 450; // 기록한 직후 잠시 막아 두 번 눌러도 한 번만 처리한다.
 const RETRY = 1500;
@@ -40,8 +41,9 @@ function Mark({ category }: { category: number }) {
 
 // 주사위와 점수판. 둘이 하는 게임과 1인용 게임이 함께 쓴다. 다음 행동을 정하면 onRoll과 onScore로 알린다.
 // scores는 1P, 2P 순서이고 혼자 하면 하나뿐이다. mine과 turn은 그 안에서의 자리다.
-export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last, ready, over, hidden, onRoll, onScore }: {
+export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, last, ready, over, hidden, onRoll, onScore }: {
   dice: number[]; kept: boolean[]; rolls: number; scores: YachtScores[]; mine: number; turn?: number; names?: string[];
+  duo?: Duo;
   last?: YachtGameState["last"]; ready: boolean; over: boolean; hidden?: boolean;
   onRoll: (keep: boolean[]) => void; onScore: (category: number) => void;
 }) {
@@ -62,9 +64,11 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
   const rolled = rolls > 0;
   const canRoll = active && rolls < ROLLS && !(rolled && held.every(Boolean));
   const canPick = active && rolled;
+  // 족보는 굴림이나 차례가 바뀌어도 사용자가 선택한 상태를 유지한다.
+  const [expanded, setExpanded] = useState(false);
   const sums = scores.map(totals);
   const round = Math.min(COUNT, Math.min(...counts) + 1);
-  const columns = scores.map((_, seat) => seat);
+  const columns = duo ? [mine, 1 - mine] : scores.map((_, seat) => seat);
   const now = over ? undefined : turn;
 
   function roll(shook: boolean) {
@@ -93,7 +97,7 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
     </button>;
   }
 
-  return <div className={"yacht-table" + (over ? " over" : "")}><div className="yacht-layout">
+  return <div className={"yacht-table" + (over ? " over" : "")}><div className="yacht-layout" data-expanded={expanded}>
     {!over && <>
       {/* 차례가 바뀐 직후에는 방금 기록한 주사위를 흐리게 보여 준다. */}
       <YachtDice dice={rolled ? dice : last?.dice ?? dice} kept={kept} held={held} move={move} rolled={rolled}
@@ -104,11 +108,24 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
       <div className="game-actions">
         <button disabled={!canRoll} onClick={() => roll(false)}>
           {!rolled ? "주사위 굴리기" : rolls === ROLLS ? "다 굴렸어요" : <>다시 굴리기 <small>{ROLLS - rolls}번 남음</small></>}</button>
+        <button className="yacht-toggle" aria-expanded={expanded} disabled={settling}
+          onClick={() => setExpanded(open => !open)}>
+          {expanded ? "족보 접기" : "족보 보기"} <span aria-hidden="true">{expanded ? "⌄" : "⌃"}</span>
+        </button>
         <button disabled={!canPick || category === undefined} onClick={() => category !== undefined && onScore(category)}>
           {canPick && category !== undefined ? categories[category].points(dice) + "점 기록" : "기록하기"}</button>
       </div>
     </>}
-    <div className="yacht-card" role="group" aria-label="점수판" data-seats={scores.length}>
+    {duo ? <>
+      <DuoTurn duo={duo} selected={canPick ? category : undefined} round={round} />
+      <DuoScores duo={duo} row={row} />
+    </> : <div className="yacht-card" role="group" aria-label="점수판" data-seats={scores.length}>
+      {names && !over && <div className="yacht-duo-score">
+        <span>{round}/{COUNT}턴</span>
+        {sums.map(({ total }, seat) => <div key={seat} data-now={seat === now || undefined}>
+          <small>{names[seat]}</small><strong>{total}점</strong>
+        </div>)}
+      </div>}
       <div className="yacht-head">
         <span><small>턴</small><strong>{round}/{COUNT}</strong></span>
         {columns.map(seat => <div key={seat} data-now={seat === now || undefined} data-seat={seat + 1}>
@@ -128,7 +145,7 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
       <div className="yacht-block">{categories.slice(CHOICE + 1).map((_, i) => row(CHOICE + 1 + i))}</div>
       <div className="yacht-total"><span>합계</span>
         {sums.map(({ total }, seat) => <b key={seat} data-now={seat === now || undefined}>{total}</b>)}</div>
-    </div>
+    </div>}
   </div></div>;
 }
 
@@ -171,21 +188,24 @@ export function YachtGame({ name, game, play, partnerNickname, archived, hidden,
     : partnerNickname + (rolls ? "의 " + rolls + "번째 굴림이에요." : "의 차례를 기다려요.");
   const act = (action: GameAction) => { send(true); play(action); };
 
-  return <section className={"game-panel yacht-game" + (over ? " over" : "")}>
-    <div className="game-title">{over && <span className="result-face"><CatArt expression={won ? 3 : game.winner ? 5 : 2} /></span>}
-      <p className="pen">{name}{over && "　/　결과"}</p><h2 role="status">{title}</h2></div>
-    <YachtTable dice={game.dice} kept={game.kept} rolls={rolls} scores={scores} mine={mine - 1}
+  const desktop = useWideYacht() && !archived && !over;
+  const duo = desktop ? { game, partner: partnerNickname, resigning, resign, confirm: () => act({ action: "resign" }) } : undefined;
+  return <section className={"game-panel yacht-game" + (over ? " over" : desktop ? " duo-yacht" : "")}
+    data-my-turn={desktop ? myTurn : undefined} data-confirming={desktop && resigning || undefined}>
+    {!desktop && <div className="game-title">{over && <span className="result-face"><CatArt expression={won ? 3 : game.winner ? 5 : 2} /></span>}
+      <p className="pen">{name}{over && "　/　결과"}</p><h2 role="status">{title}</h2></div>}
+    <YachtTable duo={duo} dice={game.dice} kept={game.kept} rolls={rolls} scores={scores} mine={mine - 1}
       turn={game.turn && game.turn - 1} names={names} last={last} over={over}
       ready={myTurn && !sent && !resigning && !hidden} hidden={hidden}
       onRoll={keep => act({ action: "roll", keep })} onScore={category => act({ action: "score", category })} />
-    {over || resigning ? <p className="yacht-hint" role="status">{hint}</p> : <div className="move-controls">
+    {desktop ? null : over || resigning ? <p className="yacht-hint" role="status">{hint}</p> : <div className="move-controls">
       <span role="status">{hint}</span>
       <button onClick={() => resign(true)}>기권</button>
     </div>}
     {!over && <button className="guess-resume" onPointerDown={event => event.preventDefault()}
       onClick={event => event.currentTarget.closest("main")?.querySelector("textarea")?.blur()}>
       {myTurn ? "주사위 굴리기" : "게임 계속하기"}</button>}
-    {!archived && (over ? <div className="game-actions">
+    {!desktop && !archived && (over ? <div className="game-actions">
       <button onClick={menu}>게임 선택</button>
       <button onClick={() => play({ action: "invite", kind: "yacht" })}>한 판 더</button>
     </div> : resigning && <div className="game-actions">

@@ -1,4 +1,4 @@
-/* Only the seven games opened from the solo lobby use these controls. */
+/* 혼자 하는 게임과 매칭 대기 게임의 공통 스타일 */
 .solo-play {
   --accent: #cde8ff;
   color: var(--ink);

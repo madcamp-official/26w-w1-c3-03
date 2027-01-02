@@ -1,5 +1,6 @@
 import { createContext, useRef, useLayoutEffect, useSyncExternalStore, type ReactNode } from "react";
 import type { Guess, GuessKind } from "../types";
+import { Countdown } from "./Countdown";
 import type { useGuess } from "./GuessGame";
 import { bestRecord, formatRecord, subscribeRecords, type SoloKind } from "./soloRecords";
 
@@ -28,9 +29,9 @@ const legends = {
   baseball: [["S", "숫자와 자리가 모두 맞아요"], ["B", "숫자만 맞아요"], ["아웃", "맞는 숫자가 없어요"]],
 };
 
-export function DesktopGuess({ kind, guesses, guess, clock, notice, reveal, busy, children }: {
+export function DesktopGuess({ kind, guesses, guess, clock, notice, reveal, busy, countdown = 0, children }: {
   kind: GuessKind; guesses: Guess[]; guess: ReturnType<typeof useGuess>; clock?: ReactNode;
-  notice?: string; reveal?: () => void; busy?: boolean; children?: ReactNode;
+  notice?: string; reveal?: () => void; busy?: boolean; countdown?: number; children?: ReactNode;
 }) {
   const word = kind === "word";
   const history = useRef<HTMLOListElement>(null);
@@ -40,7 +41,8 @@ export function DesktopGuess({ kind, guesses, guess, clock, notice, reveal, busy
   return <section className={"pc-guess " + kind}>
     <div className="pc-pad">
       {clock && <span className="pc-clock" role="timer">{clock}</span>}
-      <h2>{word ? "단어를 맞혀라냥!" : "숫자 3개를 맞혀라냥!"}</h2>
+      <h2 role="status">{countdown ? "곧 시작해요!" : word ? "단어를 맞혀라냥!" : "숫자 3개를 맞혀라냥!"}</h2>
+      <Countdown seconds={countdown}>시작하면 <b>시간을</b> 재요</Countdown>
       {children || <>
         <p role="status">{guess.warning || notice || (word ? "자음과 모음을 나눠 다섯 칸에 입력해요." : "1부터 9까지 서로 다른 숫자를 골라요.")}</p>
         {guess.pad}

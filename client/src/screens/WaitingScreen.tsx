@@ -3,7 +3,7 @@ import { Cat } from "../Cats";
 import { useEffect, useState } from "react";
 import { Masthead, Result } from "./StartScreen";
 import { go } from "../motion";
-import { ItemArt, soloGames, WaitingGame, type SoloGame } from "./WaitingGame";
+import { WaitingSticker, soloGames, WaitingGame, type SoloGame } from "./WaitingGame";
 
 const moods = [
   ["몰입 냥이…?", 0], ["누가 받고 있으려나?", 6], ["다들 코딩 중인가…", 7],
@@ -45,8 +45,8 @@ export function WaitingScreen({ onCancel }: { onCancel: () => void }) {
       <p className="pen waiting-line" key={line}>{line}</p>
       <small>연결되면 채팅방이 열려요.</small>
       <div className="solo-games" role="group" aria-label="기다리는 동안 게임하기">
-        {(Object.keys(soloGames) as SoloGame[]).map(kind => <button key={kind} onClick={() => go("forward", () => setGame(kind))}>
-          {kind === "fish" ? <svg viewBox="0 0 40 40" aria-hidden="true"><ItemArt kind="fish" /></svg> : <b aria-hidden="true">123</b>}
+        {(Object.keys(soloGames) as SoloGame[]).map(kind => <button key={kind} data-game={kind} onClick={() => go("forward", () => setGame(kind))}>
+          <WaitingSticker kind={kind} />
           {soloGames[kind]}</button>)}
       </div></section>
     <button className="outline" onClick={onCancel}>연결 취소</button>
