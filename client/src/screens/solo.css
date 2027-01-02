@@ -1,5 +1,25 @@
 /* 홈에서 혼자 하는 게임과 오늘의 단어. */
 .solo > header p { font-size: 20px; }
+.solo > .solo-heading {
+  max-width: 560px; padding: calc(env(safe-area-inset-top) + 14px) 16px 2px;
+  background: var(--paper); border: 0; color: #392e29; gap: 6px;
+}
+.solo-heading h1 {
+  display: flex; align-items: center; gap: clamp(4px, 2cqw, 10px);
+  font: clamp(18px, 6.3cqw, 29px)/1.25 var(--ui); white-space: nowrap;
+}
+.solo-heading h1 svg { width: clamp(34px, 11cqw, 52px); transform: rotate(-9deg); }
+.solo-heading h1 span {
+  background: linear-gradient(transparent 62%, var(--green) 62% 94%, transparent 94%);
+}
+.solo > .solo-heading button {
+  display: flex; align-items: center; gap: 5px; padding: 0 clamp(9px, 3cqw, 16px);
+  border: 2px solid; background: #fff; box-shadow: 0 2px #392e29;
+  font: clamp(14px, 4cqw, 17px)/1 var(--ui);
+}
+.solo-heading button svg { width: 18px; }
+.solo-heading button:hover { background: #fff3ce; }
+.solo-heading button:enabled:active { transform: translateY(2px); box-shadow: none; }
 .solo-open {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px;
   padding: 4px 14px; border: 1.5px solid; background: #c9def5; font-size: clamp(14px,4cqw,17px);
