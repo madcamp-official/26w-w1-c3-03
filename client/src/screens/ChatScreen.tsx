@@ -1,3 +1,4 @@
+import { turnLimit } from "./Countdown";
 import { useSecondsLeft } from "./useSecondsLeft";
 import { useScreenBack } from "../useScreenBack";
 import { cancelSheet, closeSheet, fadeIn, go } from "../motion";
@@ -26,14 +27,14 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
 }) {
   const timed = game.phase === "play" && "turnRemainingMs" in game ? game : undefined;
   const board = timed && "board" in timed ? timed : undefined;
-  const quiz = timed?.kind === "profile" ? timed : undefined;
   const turnOf = timed && "turn" in timed ? timed : undefined; // 상대 맞추기는 퀴즈 중에만 차례가 있다.
   const turnEnd = timed?.turnEndsAt;
   const paused = !timer.runningSince && !turnEnd;
 
   const remaining = useSecondsLeft(paused ? undefined : turnEnd ?? timer.runningSince + timer.remainingMs, timer.remainingMs);
-  const limit = timed && turnEnd ? catalog.turnSeconds[quiz?.stage === "setup" ? "profileSetup" : timed.kind] : CHAT_SECONDS;
-  const preparing = !!board && !!turnEnd && remaining > limit;
+  const limit = timed && turnEnd ? turnLimit(timed) : CHAT_SECONDS;
+  // 첫 차례의 마감에는 시작하기 전에 세는 3초가 더해져 있다.
+  const preparing = !!timed && (!!board || "guesses" in timed) && !!turnEnd && remaining > limit;
   const seconds = preparing ? remaining - limit : remaining;
 
   const clock = [Math.floor(seconds / 60), seconds % 60]
@@ -66,7 +67,7 @@ function ChatHeader({ timer, game, partnerNickname, partnerTitle, onExit, gaming
         <path d={paused ? "M13 12v8m6-8v8" : "M16 9v7l5 3"} strokeWidth="2.5" strokeLinecap="round" />
       </svg>
       <small role="status" className={alert ? "time-warning" : undefined}>{label}</small>
-      <strong role="timer" aria-label={turnEnd ? label + " 남은 시간" : "남은 시간"}>{board && turnEnd ? seconds + "초" : clock}</strong>
+      <strong role="timer" aria-label={turnEnd ? label + " 남은 시간" : "남은 시간"}>{preparing || (board && turnEnd) ? seconds + "초" : clock}</strong>
     </div>
     {!gaming && <button className="exit" onClick={onExit}>나가기</button>}
   </header>;
@@ -305,7 +306,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
           <span>{latest ? "결과 보기" : "›"}</span>
         </button>
         {latest && <button className="rematch" onClick={() => {
-          play({ action: "invite", kind: r.kind });
+          play({ action: "invite", kind: r.kind, turnSeconds: "turnSeconds" in r.game ? r.game.turnSeconds : undefined });
           go("panel", () => setGaming(true));
         }}>한 판 더</button>}
       </article>);
@@ -493,7 +494,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
       </button>
     </>}
     {gameNotice && (incoming ? <div className="game-notice incoming">
-      <strong role="status">{names[game.kind]} 초대<InviteTime game={game} /></strong>
+      <strong role="status">{names[game.kind]}{game.turnSeconds && ` ${game.turnSeconds}초`} 초대<InviteTime game={game} /></strong>
       <button onClick={() => play({ action: "cancel" })}>다음에</button>
       <button onClick={() => { play({ action: "accept" }); go("panel", () => setGaming(true)); }}>같이 하기</button>
     </div> : <button className="game-notice" onClick={openGame}>

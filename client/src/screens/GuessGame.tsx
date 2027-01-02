@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CatArt } from "../Cats";
 import rules from "../../../server/games/rules.json";
+import { Countdown, turnLimit, useCountdown } from "./Countdown";
 import type { GameAction, Guess, GuessGame as GuessGameState, GuessKind } from "../types";
 
 // 서버는 0.7초 안에 다시 보낸 추측을 무시한다.
@@ -107,8 +108,9 @@ export function Records({ guesses, title, kind, empty }: { guesses: Guess[]; tit
 }
 
 // 추측을 입력하는 칸과 자판. 상대가 있는 게임, 1인용 게임, 오늘의 단어가 함께 쓴다.
-export function useGuess({ kind, guesses, active, cooling, onSubmit }: {
-  kind: GuessKind; guesses: Guess[]; active: boolean; cooling?: boolean; onSubmit: (text: string) => void;
+// locked면 시작하기 전이라 자판도 누를 수 없다.
+export function useGuess({ kind, guesses, active, locked, cooling, onSubmit }: {
+  kind: GuessKind; guesses: Guess[]; active: boolean; locked?: boolean; cooling?: boolean; onSubmit: (text: string) => void;
 }) {
   const [entry, setEntry] = useState("");
   const word = kind === "word";
@@ -124,7 +126,7 @@ export function useGuess({ kind, guesses, active, cooling, onSubmit }: {
   const full = entry.length === length;
   const invalid = full && !formats[kind].test(entry);
   const repeated = full && guesses.some(({ text }) => text === entry);
-  const ready = active && full && !invalid && !repeated && !cooling;
+  const ready = active && !locked && full && !invalid && !repeated && !cooling;
   function submit() {
     if (ready) onSubmit(entry);
   }
@@ -137,7 +139,7 @@ export function useGuess({ kind, guesses, active, cooling, onSubmit }: {
   function erase() {
     setEntry(current => current.slice(0, -1));
   }
-  const keypad = useKeypad({ kind, active, append, erase, submit });
+  const keypad = useKeypad({ kind, active: active && !locked, append, erase, submit });
   const known = word ? knownMarks(guesses) : undefined;
 
   return {
@@ -150,11 +152,11 @@ export function useGuess({ kind, guesses, active, cooling, onSubmit }: {
       <div ref={keypad} className="guess-keys" role="group" aria-label={word ? "자모 자판" : "숫자 자판"}>
         {[...copy.keys].map(key => {
           const mark = known?.get(key);
-          return <button key={key} disabled={blocked(key)} data-picked={(!word && entry.includes(key)) || undefined} data-mark={mark}
+          return <button key={key} disabled={locked || blocked(key)} data-picked={(!word && entry.includes(key)) || undefined} data-mark={mark}
             aria-label={mark === undefined ? undefined : key + " " + colors[mark]}
             onClick={() => append(key)}>{key}</button>;
         })}
-        <button aria-label="지우기" disabled={!entry} onClick={erase}>⌫</button>
+        <button aria-label="지우기" disabled={locked || !entry} onClick={erase}>⌫</button>
       </div>
     </>,
   };
@@ -188,7 +190,8 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
     return () => window.clearTimeout(timer);
   }, [cooling]);
 
-  const guess = useGuess({ kind, guesses, cooling, active: game.phase === "play" && !resigning, onSubmit(text) {
+  const countdown = useCountdown(game.phase === "play" ? game : undefined);
+  const guess = useGuess({ kind, guesses, cooling, locked: countdown > 0, active: game.phase === "play" && !resigning, onSubmit(text) {
     setCooling(true);
     play({ action: "guess", text });
   } });
@@ -221,7 +224,8 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
     : guess.copy.hint);
 
   return <section className={"game-panel guess-game " + kind}>
-    <div className="game-title"><p className="pen">{name}</p><h2>먼저 맞혀라냥!</h2></div>
+    <div className="game-title"><p className="pen">{name}</p><h2 role="status">{countdown ? "곧 시작해요!" : "먼저 맞혀라냥!"}</h2></div>
+    <Countdown seconds={countdown}>제한 시간 <b>{turnLimit(game) / 60}분</b></Countdown>
     <p role="status">{hint}</p>
     {kind === "baseball" && <BaseballRules />}
     <Records kind={kind} guesses={guesses} title="내 기록" empty={guess.copy.empty} />

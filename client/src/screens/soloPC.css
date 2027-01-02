@@ -57,6 +57,10 @@
     border-radius: 20px; font: 600 17px/1.4 var(--text); text-align: left;
   }
 
+  & .turn-choices { max-width: 660px; gap: 18px; }
+  & .turn-choices button { height: 138px; border-radius: 26px; font-size: 20px; }
+  & .turn-choices b { font-size: 38px; }
+
   /* Tic-tac-toe and gomoku */
   & .match-board { display: block; padding-left: 686px; text-align: left; }
   & .match-board .game-title { display: block; text-align: left; }
