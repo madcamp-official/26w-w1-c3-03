@@ -24,15 +24,17 @@ export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = conso
     database = new DatabaseSync(location);
     database.exec("PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 250; PRAGMA journal_mode = WAL;");
     database.exec(schema);
+    const columns = database.prepare("PRAGMA table_info(rooms)").all();
+    if (!columns.some(column => column.name === "message_count")) {
+      database.exec("ALTER TABLE rooms ADD COLUMN message_count INTEGER NOT NULL DEFAULT 0");
+    }
     statements = {
       room: database.prepare("INSERT INTO rooms (started_at) VALUES (?)"),
       participant: database.prepare(
         "INSERT INTO participants (room_id, client_id_hash, nickname) VALUES (?, ?, ?)",
       ),
-      message: database.prepare(
-        "INSERT INTO messages (room_id, participant_id, text, sent_at) VALUES (?, ?, ?, ?)",
-      ),
       endRoom: database.prepare("UPDATE rooms SET ended_at = ? WHERE id = ? AND ended_at IS NULL"),
+      countMessage: database.prepare("UPDATE rooms SET message_count = message_count + 1 WHERE id = ? AND ended_at IS NULL"),
     };
   } catch (error) {
     database?.close();
@@ -78,14 +80,9 @@ export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = conso
       });
     },
 
-    saveMessage(room, socketId, text, sentAt) {
+    countMessage(room) {
       if (!room.databaseRecord) return null;
-      return attempt("save_message", () => statements.message.run(
-        room.databaseRecord.roomId,
-        room.databaseRecord.participantIds.get(socketId),
-        text,
-        sentAt,
-      ));
+      return attempt("count_message", () => statements.countMessage.run(room.databaseRecord.roomId));
     },
 
     endRoom(room, endedAt) {

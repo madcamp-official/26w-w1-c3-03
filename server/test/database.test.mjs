@@ -54,23 +54,16 @@ test("방과 두 참여자를 저장하고 브라우저 ID는 해시로만 남�
   assert.equal(db.prepare("PRAGMA foreign_keys").get().foreign_keys, 1);
 });
 
-test("유효한 메시지는 발신 참여자와 같은 sentAt으로 한 번 저장하며 SQL 입력은 데이터로 취급한다", options, async (t) => {
+test("유효한 메시지는 전달하고 DB에 저장하지 않는다", options, async (t) => {
   const { app, clients: [first, second], db } = await setup(t);
   await matchPair(app, first, second);
   const received = once(second, "new_message");
   const text = "안녕'); DROP TABLE messages; --";
   await dispatch(app, first, "send_message", { text: `  ${text}  ` });
   const [message] = await received;
-  const rows = db.prepare(`
-    SELECT messages.*, participants.nickname
-    FROM messages JOIN participants ON messages.participant_id = participants.id
-  `).all();
-
-  assert.equal(rows.length, 1);
-  assert.equal(rows[0].text, text);
-  assert.equal(rows[0].sent_at, message.sentAt);
-  const room = app.state.rooms.get(app.state.users.get(first.id).roomId);
-  assert.equal(rows[0].nickname, room.participants[0].nickname);
+  assert.equal(message.text, text);
+  assert.equal(db.prepare("SELECT count(*) AS count FROM messages").get().count, 0);
+  assert.equal(db.prepare("SELECT message_count FROM rooms").get().message_count, 1);
 });
 
 test("방 밖의 전송과 잘못된 메시지는 DB에도 저장하지 않는다", options, async (t) => {
@@ -99,7 +92,7 @@ test("퇴장과 연결 해제 후 기록을 보존하고 같은 브라우저는 
   const rooms = db.prepare("SELECT * FROM rooms ORDER BY id").all();
   assert.equal(rooms.length, 2);
   assert.ok(rooms.every((room) => room.ended_at >= room.started_at));
-  assert.equal(db.prepare("SELECT count(*) AS count FROM messages").get().count, 1);
+  assert.equal(db.prepare("SELECT count(*) AS count FROM messages").get().count, 0);
   const hash = createHash("sha256").update(clientIds[0]).digest("hex");
   assert.equal(db.prepare("SELECT count(*) AS count FROM participants WHERE client_id_hash = ?").get(hash).count, 2);
 });
@@ -116,7 +109,7 @@ test("정상 종료 후 실제 SQLite 파일을 다시 열어도 기록이 남�
   const reopened = createChatStore({ databasePath });
   try {
     assert.ok(reopened.database);
-    assert.equal(reopened.database.prepare("SELECT text FROM messages").get().text, "파일에 보존");
+    assert.equal(reopened.database.prepare("SELECT count(*) AS count FROM messages").get().count, 0);
     const room = reopened.database.prepare("SELECT * FROM rooms").get();
     assert.ok(room.ended_at >= room.started_at);
     assert.equal(reopened.database.prepare("SELECT count(*) AS count FROM participants").get().count, 2);
@@ -143,7 +136,7 @@ test("DB는 다른 방의 발신자, 세 번째 참여자와 종료된 방의 �
   assert.equal(db.prepare("SELECT count(*) AS count FROM messages").get().count, 0);
 });
 
-test("메시지 저장 실패에도 채팅은 계속되며 오류 로그에 본문과 ID를 남기지 않는다", options, async (t) => {
+test("메시지 저장을 시도하지 않고 채팅하며 로그에 본문과 ID를 남기지 않는다", options, async (t) => {
   const { app, clients: [first, second], clientIds, db, errors } = await setup(t);
   await matchPair(app, first, second);
   db.exec(`CREATE TRIGGER fail_message BEFORE INSERT ON messages
@@ -154,7 +147,7 @@ test("메시지 저장 실패에도 채팅은 계속되며 오류 로그에 본�
 
   assert.equal(messages.length, 1);
   assert.equal(db.prepare("SELECT count(*) AS count FROM messages").get().count, 0);
-  assert.match(errors.join("\n"), /save_message failed/);
+  assert.equal(errors.length, 0);
   for (const value of ["PRIVATE_MESSAGE", ...clientIds]) assert.equal(errors.join("\n").includes(value), false);
   assert.equal(app.state.users.get(first.id).status, USER_STATUS.CHATTING);
 });

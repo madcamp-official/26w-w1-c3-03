@@ -1,0 +1,39 @@
+// Logical table names and keys follow server/db/schema.sql.
+// Identifier keys use strings so both historical numeric IDs and UUIDs fit.
+export const sqliteTables = Object.freeze({
+  accounts: ["username"],
+  administrators: ["username"],
+  account_activity: ["username"],
+  sessions: ["token_hash"],
+  cat_album: ["username", "cat"],
+  album_imports: ["digest"],
+  album_encounters: ["username", "request_id"],
+  achievement_counts: ["username", "source"],
+  achievement_secrets: ["username", "secret"],
+  rooms: ["id"],
+  participants: ["id"],
+  board_entries: ["id"],
+  admin_events: ["id"],
+  client_errors: ["id"],
+  album_error_details: ["error_id"],
+  server_events: ["id"],
+});
+
+// SQLite's numeric cat column remains numeric. Other key values are strings.
+export function createTableDefinition(name, tableName) {
+  const keys = sqliteTables[name];
+  if (!keys || !tableName) throw new Error("Unknown table or missing table name");
+  return {
+    TableName: tableName,
+    AttributeDefinitions: keys.map(key => ({
+      AttributeName: key,
+      AttributeType: key === "cat" ? "N" : "S",
+    })),
+    KeySchema: keys.map((key, index) => ({
+      AttributeName: key,
+      KeyType: index === 0 ? "HASH" : "RANGE",
+    })),
+    BillingMode: "PAY_PER_REQUEST",
+    DeletionProtectionEnabled: true,
+  };
+}

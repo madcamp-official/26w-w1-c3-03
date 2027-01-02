@@ -65,16 +65,13 @@ export async function createDynamoStore({ logger = console, onFailure = () => {}
         return {roomId:room.id,participantIds};
       }));
     },
-    saveMessage(room,socketId,text,sentAt,record={}) {
+    countMessage(room, sentAt) {
       if (!room.databaseRecord) return null;
-      if(typeof text!=="string"||!text.trim()||text.length>500||!Number.isSafeInteger(sentAt)||sentAt<0)return null;
-      const id=record.id??randomUUID(), seq=record.seq??1, participantId=room.databaseRecord.participantIds.get(socketId);
-      if (!participantId) return null;
-      return attempt("save_message",()=>db.transact([
-        {ConditionCheck:{TableName:db.tableName,Key:db.key("ROOM#"+room.id,"META"),ConditionExpression:"#s=:active",ExpressionAttributeNames:{"#s":"status"},ExpressionAttributeValues:{":active":"ACTIVE"}}},
-        {ConditionCheck:{TableName:db.tableName,Key:db.key("ROOM#"+room.id,"PARTICIPANT#"+participantId),ConditionExpression:"attribute_exists(PK)"}},
-        db.put("ROOM#"+room.id,"MESSAGE#"+String(seq).padStart(12,"0")+"#"+id,{entityType:"MESSAGE",messageId:id,participantId,text,sentAt}),
-        ...counters(db,[{day:dayOf(sentAt),bucket:shard(room.id),fields:{messages:1}}])],id));
+      return attempt("count_message", () => db.transact([
+        db.update("ROOM#"+room.id,"META","ADD messageCount :one",
+          {":one":1,":active":"ACTIVE"},"#s=:active",{"#s":"status"}),
+        ...counters(db,[{day:dayOf(sentAt),bucket:shard(room.id),fields:{messages:1}}]),
+      ]));
     },
     endRoom(room,endedAt,status="CLOSED") {
       if (!room.databaseRecord) return null;
