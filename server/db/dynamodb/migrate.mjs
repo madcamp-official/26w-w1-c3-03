@@ -51,10 +51,15 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
     if(names.some(x=>!sourceTables.includes(x))||sourceTables.filter(x=>!optionalTables.includes(x)).some(x=>!names.includes(x)))throw new Error("Source schema differs from supported schema");
     for(const table of names){
       const actual=sql.prepare('PRAGMA table_info("'+table+'")').all().map(x=>x.name).sort();
-      if(!isDeepStrictEqual(actual,columns[table].split(" ").sort()))throw new Error("Source columns differ from supported schema");
+      const expected=columns[table].split(" ");
+      if(table==="rooms"&&actual.includes("message_count"))expected.push("message_count");
+      if(!isDeepStrictEqual(actual,expected.sort()))throw new Error("Source columns differ from supported schema");
     }
     sql.exec("BEGIN");
     for(const table of sourceTables)rows[table]=names.includes(table)?sql.prepare('SELECT * FROM "'+table+'"').all():[];
+    if(rows.rooms.some(room => (room.message_count ?? 0) > 0)) {
+      throw new Error("SQLite room message counts need a separate migration");
+    }
     sql.exec("COMMIT");
   }finally{sql.close();}
   const integer=n=>Number.isSafeInteger(n)&&n>=0;
@@ -169,9 +174,14 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
   const rooms=new Map(rows.rooms.map(r=>[r.id,r])), participants=new Map(rows.participants.map(p=>[p.id,p]));
   const legacy=value=>"legacy#"+id+"#"+value;
   const visitors=new Set();
+  const messageCounts=new Map();
+  for(const message of rows.messages){
+    if(!rooms.has(message.room_id)||participants.get(message.participant_id)?.room_id!==message.room_id)throw new Error("Message relationship mismatch");
+    messageCounts.set(message.room_id,(messageCounts.get(message.room_id)??0)+1);
+  }
   for(const room of rows.rooms){
     const rid=legacy(room.id),date=dayOf(room.started_at);
-    put("ROOM#"+rid,"META",{entityType:"ROOM",roomId:rid,startedAt:room.started_at,endedAt:room.ended_at,status:room.ended_at===null?"INTERRUPTED":"CLOSED",legacyId:room.id});
+    put("ROOM#"+rid,"META",{entityType:"ROOM",roomId:rid,startedAt:room.started_at,endedAt:room.ended_at,status:room.ended_at===null?"INTERRUPTED":"CLOSED",legacyId:room.id,messageCount:messageCounts.get(room.id)??0});
     metric(date,shard(rid),{rooms:1,["h"+new Date(room.started_at+9*3600000).getUTCHours()]:1,
       ...(room.ended_at!==null?{completed:1,durationMs:room.ended_at-room.started_at}:{})});
     for(const p of rows.participants.filter(p=>p.room_id===room.id)){
@@ -182,12 +192,8 @@ export function migrationPlan(source,{now=Date.now(),preserveSessions=false}={})
       }
     }
   }
-  const sequences=new Map();
   for(const message of rows.messages.sort((a,b)=>a.id-b.id)){
-    if(!rooms.has(message.room_id)||participants.get(message.participant_id)?.room_id!==message.room_id)throw new Error("Message relationship mismatch");
-    const rid=legacy(message.room_id),seq=(sequences.get(rid)??0)+1;sequences.set(rid,seq);
-    put("ROOM#"+rid,"MESSAGE#"+String(seq).padStart(12,"0")+"#"+legacy(message.id),{
-      entityType:"MESSAGE",messageId:legacy(message.id),participantId:legacy(message.participant_id),text:message.text,sentAt:message.sent_at,legacyId:message.id});
+    const rid=legacy(message.room_id);
     metric(dayOf(message.sent_at),shard(rid),{messages:1});
   }
   for(const row of rows.admin_events)put("LOG#ADMIN","EVENT#"+String(row.created_at).padStart(16,"0")+"#"+String(row.id).padStart(16,"0"),

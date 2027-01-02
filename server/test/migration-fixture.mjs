@@ -19,8 +19,8 @@ export function migrationFixture(path, now) {
   db.prepare("INSERT INTO achievement_counts VALUES(?,?,?,?,?)").run("FixtureA","c".repeat(32),4,2,1);
   db.prepare("INSERT INTO achievement_counts VALUES(?,?,?,?,?)").run("FixtureA","d".repeat(32),3,1,2);
   db.prepare("INSERT INTO achievement_secrets VALUES(?,?)").run("FixtureA","buffet");
-  db.prepare("INSERT INTO rooms VALUES(?,?,NULL)").run(1,now-5000);
-  db.prepare("INSERT INTO rooms VALUES(?,?,NULL)").run(2,now-1000);
+  db.prepare("INSERT INTO rooms(id,started_at,ended_at) VALUES(?,?,NULL)").run(1,now-5000);
+  db.prepare("INSERT INTO rooms(id,started_at,ended_at) VALUES(?,?,NULL)").run(2,now-1000);
   for(const [id,room,hash,name]of [[1,1,"1".repeat(64),"첫 고양이"],[2,1,"2".repeat(64),"둘째 고양이"],[3,2,"1".repeat(64),"첫 고양이"]])
     db.prepare("INSERT INTO participants VALUES(?,?,?,?)").run(id,room,hash,name);
   db.prepare("INSERT INTO messages VALUES(?,?,?,?,?)").run(1,1,1,"이전 검증용 가상 대화",now-4000);

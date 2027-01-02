@@ -1,6 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { accountKey, dayOf, dayMs, parallel, ttl } from "./model.mjs";
 
+export function memberPage(directory, params) {
+  const q = (params.get("q") ?? "").trim().toLowerCase();
+  const page = Number(params.get("page") ?? 1), filter = params.get("filter") ?? "all", sort = params.get("sort") ?? "name";
+  if (!Number.isSafeInteger(page) || page < 1 || q.length > 20 || !["all","admin","member","active"].includes(filter) ||
+    !["name","recent","joined","sessions"].includes(sort)) return null;
+  const compareName = (a,b) => a.username.toLowerCase() < b.username.toLowerCase() ? -1 : a.username.toLowerCase() > b.username.toLowerCase() ? 1 : 0;
+  const rows = directory.filter(x => x.username.toLowerCase().includes(q) &&
+    (filter === "all" || filter === "admin" && x.admin || filter === "member" && !x.admin || filter === "active" && x.sessions > 0));
+  const field = { recent: "last_login", joined: "registered_at", sessions: "sessions" }[sort];
+  rows.sort((a,b) => (field ? (b[field] ?? -1) - (a[field] ?? -1) : 0) || compareName(a,b));
+  const count = rows.length, pages = Math.max(1, Math.ceil(count / 20)), current = Math.min(page, pages);
+  return { count, pages, page: current, members: rows.slice((current-1)*20,current*20) };
+}
+
 export function createAdmin(db) {
   async function appendLog(kind, event) {
     const op = db.update("LOG#" + kind, "SEQUENCE", "ADD #next :one", { ":one": 1 }, "", { "#next": "next" });
@@ -33,19 +47,6 @@ export function createAdmin(db) {
       return { username: member.username, admin: Number(member.isAdmin), registered_at: member.registeredAt,
         last_login: member.lastLoginAt, sessions: refs.filter(x => x.authVersion === member.authVersion && x.expiresAt > now).length };
     });
-  }
-  function memberPage(directory, params) {
-    const q = (params.get("q") ?? "").trim().toLowerCase();
-    const page = Number(params.get("page") ?? 1), filter = params.get("filter") ?? "all", sort = params.get("sort") ?? "name";
-    if (!Number.isSafeInteger(page) || page < 1 || q.length > 20 || !["all","admin","member","active"].includes(filter) ||
-      !["name","recent","joined","sessions"].includes(sort)) return null;
-    const compareName = (a,b) => a.username.toLowerCase() < b.username.toLowerCase() ? -1 : a.username.toLowerCase() > b.username.toLowerCase() ? 1 : 0;
-    const rows = directory.filter(x => x.username.toLowerCase().includes(q) &&
-      (filter === "all" || filter === "admin" && x.admin || filter === "member" && !x.admin || filter === "active" && x.sessions > 0));
-    const field = { recent: "last_login", joined: "registered_at", sessions: "sessions" }[sort];
-    rows.sort((a,b) => (field ? (b[field] ?? -1) - (a[field] ?? -1) : 0) || compareName(a,b));
-    const count = rows.length, pages = Math.max(1, Math.ceil(count / 20)), current = Math.min(page, pages);
-    return { count, pages, page: current, members: rows.slice((current-1)*20,current*20) };
   }
   const cache = new Map();
   async function report(now, days) {

@@ -1,14 +1,16 @@
 # EC2의 SQLite를 DynamoDB로 전환하는 설계와 구현
 
-이 문서는 회원·세션, 채팅, 도감·업적, 관리자·운영 데이터를 DynamoDB로 이전하기 위한 설계와 구현 기록이다. 구현에는 main `858dd46`의 게임·재대화·업적 변경까지 반영했다. 운영 EC2의 실제 실행 커밋·DB 규모·프로세스 관리는 운영 전환 전에 별도로 조사한다.
+**새 정책:** 실시간 메시지 본문은 저장하지 않는다. 방과 참여자 기록, 방별 메시지 수 및 일별 메시지 수는 유지한다. 아래의 메시지 저장·이전 내용은 기존 설계와 기존 데이터에 대한 기록이다.
 
-**운영 서버는 아직 SQLite를 사용한다.** 개발용 DynamoDB 테이블·EC2 역할 연결·EC2 내부 원격 점검은 완료했고, 저장 어댑터·이전 도구도 구현했다. 기본 DB_DRIVER는 sqlite다. 마지막 단계의 운영 데이터 적재·설정 변경·재시작은 [운영 전환 절차](./ops/CUTOVER.md)에 따라 진행한다.
+회원·세션, 채팅, 게시판, 도감·업적과 운영 기록의 저장 구조 및 이전 과정을 설명한다.
+
+**운영 저장소는 시드니의 `flowcat-chat-prod`다.** EC2는 인스턴스 역할로 접근한다. 로컬 기본 드라이버는 SQLite다. [운영 전환 결과](./ops/CUTOVER.md)
 
 설계의 기준은 [SQL 스키마](./db/schema.sql), [인증 구현](./auth.mjs), [API 명세](./API.md), [채팅 저장 구현](./db/store.mjs)와 해당 테스트다. 예전 초안의 `id/pwd`, 숫자 회원 ID, `users/auth_sessions` 모델은 현재 인증 모델에 적용하지 않는다. API 문서와 코드가 다르면 코드·테스트를 확인하고 계약을 맞춘다.
 
 ## 1. 목적과 범위
 
-게시판 보완: 현재 구현은 [게시판 저장·이전 문서](./ops/BOARD-DYNAMODB.md)에 따라 board_entries도 보존한다. 기존 16개 테이블만 있는 과거 백업과 게시판이 추가된 17개 테이블 백업을 지원하며 다른 미등록 테이블은 거절한다. 운영 전환은 아직 실행하지 않았다.
+게시판 보완: 현재 구현은 [게시판 저장·이전 문서](./ops/BOARD-DYNAMODB.md)에 따라 board_entries도 보존한다. 기존 16개 테이블만 있는 과거 백업과 게시판이 추가된 17개 테이블 백업을 지원하며 다른 미등록 테이블은 거절한다.
 
 EC2의 Node.js 서버가 AWS SDK v3로 DynamoDB를 읽고 쓴다. 프론트는 기존 HTTP·Socket.IO 서버를 이용한다.
 
@@ -306,7 +308,7 @@ health.mjs의 SQLite PRAGMA·db 핸들은 교체 대상이다. TableSizeBytes는
 - SDK 클라이언트는 재사용하고 연결·요청 타임아웃, 제한된 재시도, 전체 작업 시간 상한을 설정한다.
 - EC2의 HTTPS 경로를 확인한다. private subnet은 NAT 또는 같은 리전 DynamoDB gateway endpoint·라우팅·endpoint policy를 점검한다. 브라우저에 DB 권한을 배포하지 않는다.
 
-다음은 **후속 어댑터의 설정안**이다. DB_DRIVER는 아직 구현되지 않았으므로 현재 서버에 값만 추가해도 전환되지 않는다.
+개발 환경과 운영 EC2는 아래 설정으로 저장소를 선택한다.
 
 ~~~dotenv
 # 전환 후 로컬 개발 예시
@@ -355,7 +357,7 @@ DYNAMODB_TABLE_NAME=flowcat-chat-prod
 
 [table.cloudformation.json](./db/dynamodb/table.cloudformation.json)은 이름·PK/SK·온디맨드·TTL 속성·삭제 보호·Retain만 정의한다. 조회용 항목·중복 방지·조건부 쓰기는 애플리케이션 구현 사항이다.
 
-**2027-01-01 개발 테이블 생성 결과:** 시드니에 flowcat-chat-dev를 DynamoDB API로 직접 생성했다. DescribeTable로 ACTIVE, PK/SK 문자열, PAY_PER_REQUEST, 삭제 보호 활성화를 확인했고, DescribeTimeToLive로 ttlExpiresAt의 ENABLED 상태를 확인했다. EC2 IAM 역할과 실제 연결 검증은 10.4~10.5절에 기록했다. 운영 애플리케이션의 저장소 전환·데이터 이전은 아직 수행하지 않았다.
+**2027-01-01 개발 테이블 생성 결과:** 시드니에 flowcat-chat-dev를 DynamoDB API로 직접 생성했다. DescribeTable로 ACTIVE, PK/SK 문자열, PAY_PER_REQUEST, 삭제 보호 활성화를 확인했고, DescribeTimeToLive로 ttlExpiresAt의 ENABLED 상태를 확인했다. EC2 IAM 역할과 실제 연결 검증은 10.4~10.5절에 기록했다. 이 단계에서는 개발 테이블을 준비했다.
 
 이 개발 테이블은 CloudFormation 스택에 등록되지 않았다. 아래 deploy 명령을 같은 이름으로 그대로 실행하면 기존 테이블과 충돌할 수 있다. 향후 CloudFormation 관리가 필요하면 리소스 가져오기와 소유권·설정 검증을 먼저 진행한다. 템플릿의 Retain은 스택 관리 정책이며, 직접 생성한 테이블에 해당 정책이 적용됐다고 간주하지 않는다.
 
@@ -598,7 +600,7 @@ AWS_PROFILE=flowcat DYNAMODB_INTEGRATION=1 \
 - 실제 AWS 이전 리허설 1개 통과: 가상 SQLite의 모든 대상 항목 대조, 같은 입력 재실행 시 추가 적재 0건, 다른 이전 거절, 대상 불일치 탐지, 기존 Binary 비밀번호·세션 로그인, 도감·통계, 스냅샷 바이트 보존.
 - 개발용 flowcat-chat-dev의 TEST#UUID# 키만 사용하고 테스트가 기록한 키를 종료 시 삭제했다. 실제 운영 데이터는 사용하지 않았다.
 
-이 결과가 운영 전환 완료를 뜻하지 않는다. 운영 DB의 스키마·규모, 최종 백업·권한·prod 적재·실제 배포는 [CUTOVER.md](./ops/CUTOVER.md)의 남은 절차다.
+운영 전수 대조 결과는 [전환 기록](./ops/CUTOVER.md)에 정리했다.
 
 ## 참고 자료
 

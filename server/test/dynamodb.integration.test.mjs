@@ -100,29 +100,18 @@ test("DynamoDB 실제 저장소: 인증·도감·업적·관리자·채팅·지�
   await dispatch(app,a,"send_message",{text:"DynamoDB 통합 검증"});
   assert.equal((await delivered)[0].text,"DynamoDB 통합 검증");await app.store.drain();
   const messages=await app.store.db.query("ROOM#"+room.id,"MESSAGE#");
-  assert.equal(messages.length,1);assert.equal(messages[0].text,"DynamoDB 통합 검증");assert.equal(unrelated.length,0);
+  assert.equal(messages.length,0);assert.equal(unrelated.length,0);
+  assert.equal((await app.store.db.get("ROOM#"+room.id,"META")).messageCount,1);
   const participants=await app.store.db.query("ROOM#"+room.id,"PARTICIPANT#");
   assert.ok(participants.every(p=>!p.username&&!p.accountKey));
 
-  // 실제 AWS 응답을 지연시킨 동안 퇴장시켜 늦은 전달을 차단한다.
-  const originalSend=app.store.db.doc.send.bind(app.store.db.doc);
-  let release, entered;
-  const held=new Promise(resolve=>{release=resolve;}), started=new Promise(resolve=>{entered=resolve;});
-  app.store.db.doc.send=async(command,...args)=>{
-    if(command.input.TransactItems?.some(op=>op.Put?.Item?.entityType==="MESSAGE")){entered();await held;}
-    return originalSend(command,...args);
-  };
-  const late=recordEvents(b,"new_message");
-  await dispatch(app,a,"send_message",{text:"종료 중 지연된 저장"});await started;
-  await dispatch(app,a,"leave_room");release();await app.store.drain();
-  app.store.db.doc.send=originalSend;await flushClients(app,b);
-  assert.equal(late.length,0);
+  await dispatch(app,a,"leave_room");await app.store.drain();
   assert.equal((await app.store.db.get("ROOM#"+room.id,"META")).status,"CLOSED");
 
   const stats=await request("admin/dashboard?view=overview&days=7",null,admin.cookie,"GET");
   assert.equal(stats.status,200);assert.equal(stats.body.total,2);
   assert.equal(stats.body.series.reduce((n,x)=>n+x.rooms,0),3);
-  assert.equal(stats.body.series.reduce((n,x)=>n+x.messages,0),2);
+  assert.equal(stats.body.series.reduce((n,x)=>n+x.messages,0),1);
   const members=await request("admin/dashboard?view=members&filter=active",null,admin.cookie,"GET");
   assert.equal(members.status,200);assert.equal(members.body.members.length,1);
   assert.equal((await fetch(app.url+"/healthz")).status,200);
@@ -139,20 +128,6 @@ test("DynamoDB 실제 저장소: 인증·도감·업적·관리자·채팅·지�
   assert.equal((await request("login",operator)).status,401);
   assert.equal((await request("login",{...operator,password:"changed-admin-12345"})).status,200);
 
-  // 저장 장애는 진단에 남기되 현재 정책대로 유효한 방의 실시간 대화는 계속한다.
-  const otherRoom=app.state.rooms.get(app.state.users.get(c.id).roomId);
-  app.store.db.doc.send=async(command,...args)=>{
-    if(command.input.TransactItems?.some(op=>op.Put?.Item?.entityType==="MESSAGE")){
-      const error=new Error("Injected write failure");error.name="ServiceUnavailable";throw error;
-    }
-    return originalSend(command,...args);
-  };
-  const continued=once(d,"new_message");
-  await dispatch(app,c,"send_message",{text:"저장 장애 중 실시간 전달"});
-  assert.equal((await continued)[0].text,"저장 장애 중 실시간 전달");
-  await app.store.drain();app.store.db.doc.send=originalSend;
-  assert.equal((await app.store.db.query("ROOM#"+otherRoom.id,"MESSAGE#")).length,0);
-  assert.ok(errors.some(line=>line.includes("save_message failed")));
 });
 
 test("DynamoDB 실제 이전 리허설: 재실행·전수 대조·기존 로그인·원본 보존",{

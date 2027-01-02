@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createDaily } from "../db/dynamodb/daily.mjs";
 import { createDynamoClient } from "../db/dynamodb/client.mjs";
+import { createSplitDaily } from "../db/dynamodb/split-daily.mjs";
 import { dailyRepository } from "../db/daily.mjs";
 import { createChatStore } from "../db/store.mjs";
 import { toJamo } from "../games/jamo.mjs";
@@ -291,6 +292,32 @@ function fakeDynamo(_, admin) {
   return createDaily(createDynamoClient({ tableName: "fake-dev", region: "ap-southeast-2", client, rawClient: { destroy() {} } }));
 }
 
+// 분리 테이블용 가짜 클라이언트. 트랜잭션의 조건을 모두 통과해야 저장한다.
+function fakeSplit(_, admin) {
+  const items = new Map([["admins|" + admin.toLowerCase(), { username: admin.toLowerCase() }]]);
+  const id = (table, key) => table + "|" + (table === "admins" ? key.username : key.day + "|" + (key.browser ?? ""));
+  const allowed = ({ ConditionExpression: condition, ExpressionAttributeValues: values }, old) =>
+    condition === "attribute_not_exists(#day)" ? !old
+      : condition === "#version = :version AND attribute_exists(#day)" ? old?.version === values[":version"] : assert.fail(condition);
+  const client = { async send({ input }) {
+    await new Promise(resolve => setImmediate(resolve));
+    if (input.RequestItems) return { Responses: { admins: input.RequestItems.admins.Keys.flatMap(key => items.get(id("admins", key)) ?? []) } };
+    if (input.Key) return { Item: structuredClone(items.get(id(input.TableName, input.Key))) };
+    if (input.KeyConditionExpression || input.FilterExpression) {
+      const day = input.ExpressionAttributeValues[":day"];
+      return { Items: structuredClone([...items].filter(([key, item]) => key.startsWith(input.TableName + "|") &&
+        (input.KeyConditionExpression ? item.day === day : item.day < day)).map(([, item]) => item)) };
+    }
+    const puts = input.Item ? [input] : input.TransactItems.map(({ Put }) => Put);
+    if (!puts.every(put => allowed(put, items.get(id(put.TableName, put.Item))))) throw Object.assign(new Error(), input.Item
+      ? { name: "ConditionalCheckFailedException" }
+      : { name: "TransactionCanceledException", CancellationReasons: [{ Code: "ConditionalCheckFailed" }] });
+    for (const { TableName, Item } of puts) items.set(id(TableName, Item), structuredClone(Item));
+    return {};
+  } };
+  return createSplitDaily(client, { wordsTable: "words", playsTable: "plays", administratorsTable: "admins" });
+}
+
 function sqlite(t, admin) {
   const store = createChatStore({ databasePath: ":memory:" });
   t.after(() => store.close());
@@ -299,7 +326,7 @@ function sqlite(t, admin) {
   return dailyRepository(store.database);
 }
 
-for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo]]) {
+for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo], ["분리 DynamoDB", fakeSplit]]) {
   test(driver + " 저장소: 먼저 저장된 정답과 기록만 남고 계정은 하루에 하나만 갖는다", async t => {
     const repository = create(t, "Admin_Cat"), day = "2027-01-10";
     assert.equal(await repository.word(day), undefined);

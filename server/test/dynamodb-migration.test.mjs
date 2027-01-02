@@ -30,8 +30,8 @@ test("SQLite 일관된 백업과 결정적 이전 계획: Binary·참조·순서
   assert.equal(rooms.find(x=>x.item.legacyId===2).item.status,"INTERRUPTED");
   assert.equal(rooms.find(x=>x.item.legacyId===2).item.endedAt,null);
   const messages=plan.items.filter(x=>x.item.entityType==="MESSAGE");
-  assert.ok(messages[0].sk<messages[1].sk);
-  assert.ok(messages.every(x=>plan.items.some(p=>p.pk===x.pk&&p.item.participantId===x.item.participantId&&p.item.entityType==="PARTICIPANT")));
+  assert.equal(messages.length,0);
+  assert.equal(rooms.reduce((sum,room)=>sum+room.item.messageCount,0),2);
   const totals=plan.items.find(x=>x.item.entityType==="ACHIEVEMENT_TOTALS").item;
   assert.equal(totals.clicks,7);assert.equal(totals.spins,3);assert.deepEqual(totals.secrets,new Set(["buffet"]));
   const metrics=plan.items.filter(x=>x.item.entityType==="METRIC").map(x=>x.item);
