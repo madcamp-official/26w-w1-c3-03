@@ -1,7 +1,19 @@
 .home .home-links { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
 .home-links .community-open { display:flex; align-items:center; gap:6px; background:#ffc37b; border:1.5px solid; font-size:clamp(14px,4cqw,17px) }
 .album-face.board-face { flex:none; width:34px; margin:0 }
-.community { display:flex; flex-direction:column; color:var(--ink); --gutter:clamp(14px,5cqw,24px); font:500 14px/1.55 var(--text) }
+/* Load Hangul once on board entry. Keep the system face if a slow download
+   would otherwise change glyph widths while the user is typing. */
+@font-face {
+  font-family:"Board Noto KR";
+  src:local("Noto Sans KR Variable"),url("@fontsource-variable/noto-sans-kr/files/noto-sans-kr-korean-wght-normal.woff2") format("woff2");
+  font-weight:100 900;
+  font-display:optional;
+  unicode-range:U+1100-11FF,U+3130-318F,U+AC00-D7A3;
+}
+.community {
+  --text:"Board Noto KR",system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  display:flex; flex-direction:column; color:var(--ink); --gutter:clamp(14px,5cqw,24px); font:500 14px/1.55 var(--text)
+}
 .community > header { background:var(--green); border-bottom:1px solid var(--ink); flex:none }
 .community > header { display:flex; align-items:center; padding:0 18px 0 6px; height:clamp(58px,9.45cqh,80px); gap:4px }
 .community > header > button:first-child { font:700 18px var(--text); width:44px; height:44px }
