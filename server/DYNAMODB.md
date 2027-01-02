@@ -134,7 +134,7 @@ Query는 필요한 범위의 `LastEvaluatedKey`를 처리한다. 일반 요청�
 | 오늘의 단어 정답 | DAILY#WORDS | day | word |
 | 오늘의 단어 기록 | DAILY#day | PLAY#browserHash | username(없으면 null), startedAt, guessedAt, solvedAt, guesses, version, name(손님이 이름을 등록했을 때만) |
 | 계정별 기록 역참조 | DAILY#day | ACCOUNT#u | browser. 계정마다 하루에 하나 |
-| 게임 랭킹 | RANKING#game | SCORE#account:u 또는 SCORE#browser:hash:이름 | name, member, score, createdAt. 더 높은 점수일 때만 덮어쓴다 |
+| 게임 랭킹 | RANKING#game | SCORE#account:u 또는 SCORE#browser:hash:이름 | name, member, score, createdAt. 더 좋은 기록(점수는 높을 때, 시간은 짧을 때)만 덮어쓴다 |
 | 연결·스키마 점검 | SYSTEM | SCHEMA | schemaVersion, migrationId. 인증 정보 없는 probe |
 
 accounts·administrators·account_activity는 PROFILE로 합친다. 도감은 현재 catalog의 12종을 작은 맵으로 묶는다. album_error_details는 해당 오류 항목에 포함해 한 번에 저장한다.

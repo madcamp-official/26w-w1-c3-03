@@ -67,6 +67,25 @@ test("더 높은 점수만 남기고 한 기기에서 이름마다 따로 올린
   assert.deepEqual(brief(await one.list()), [[1, "치즈", 100, false, true], [2, "치즈", 30, false, false], [3, "고등어", 20, false, true]]);
 });
 
+test("숫자야구와 단어 맞추기는 걸린 시간이 짧은 순서로 오르고 잘못된 시간은 받지 않는다", async t => {
+  const { browser, signup } = await setup(t);
+  await signup("Dart_Cat");
+  const [guest, member] = [browser(), browser()];
+  await guest.list("baseball");
+  await member.login("Dart_Cat");
+  await guest.add([12345], "치즈", "baseball");
+  const first = (await member.add([20000], undefined, "baseball")).body.result;
+  assert.deepEqual([first.rank, first.score, first.saved], [2, 20000, true]);
+  const faster = (await member.add([8000], undefined, "baseball")).body.result;
+  assert.deepEqual([faster.rank, faster.score, faster.saved], [1, 8000, true]);
+  const slower = (await member.add([9000], undefined, "baseball")).body.result;
+  assert.deepEqual([slower.rank, slower.score, slower.saved], [1, 8000, false]);
+  assert.deepEqual(brief(await guest.list("baseball")), [[1, "Dart_Cat", 8000, true, false], [2, "치즈", 12345, false, true]]);
+  assert.deepEqual(brief(await guest.list("word")), []);
+  for (const scores of [[0], [-1], [1.5], [], ["1"], [1, 2], 8000, null]) assert.equal((await guest.add(scores, "치즈", "word")).status, 400);
+  assert.equal((await guest.list("word")).body.total, 0);
+});
+
 test("로그인 상태가 화면과 다르거나 이름과 점수가 잘못되면 등록하지 않는다", async t => {
   const { browser, signup } = await setup(t);
   await signup("Dart_Cat");
@@ -117,6 +136,7 @@ test("요트 점수는 족보마다 나올 수 있는 값만 받고 보너스를
   assert.equal(rankingName("치즈".normalize("NFD")), "치즈");
 });
 
+const allowed = (old, sign, next) => sign === "<" ? old < next : old > next;
 // AWS 없이 랭킹이 쓰는 조건만 흉내 내는 가짜 클라이언트.
 function fakeDynamo() {
   const items = new Map([["ACCOUNT#admin_cat|PROFILE", { username: "Admin_Cat", isAdmin: true }]]), id = key => key.PK + "|" + key.SK;
@@ -128,9 +148,9 @@ function fakeDynamo() {
       assert.ok(prefix); // DynamoDB는 빈 키 조건을 받지 않는다.
       return { Items: [...items.values()].filter(({ PK, SK }) => PK === pk && SK.startsWith(prefix)) };
     }
-    assert.equal(input.ConditionExpression, "attribute_not_exists(PK) OR #s<:s");
+    const sign = input.ConditionExpression.match(/^attribute_not_exists\(PK\) OR #s([<>]):s$/)[1];
     const old = items.get(id(input.Item));
-    if (old && !(old[input.ExpressionAttributeNames["#s"]] < input.ExpressionAttributeValues[":s"])) {
+    if (old && !allowed(old[input.ExpressionAttributeNames["#s"]], sign, input.ExpressionAttributeValues[":s"])) {
       throw Object.assign(new Error(), { name: "ConditionalCheckFailedException" });
     }
     items.set(id(input.Item), input.Item);
@@ -150,9 +170,9 @@ function fakeSplit() {
       const found = [...items.values()].filter(({ game }) => game === input.ExpressionAttributeValues[":game"]), at = input.ExclusiveStartKey?.at ?? 0;
       return { Items: found.slice(at, at + 1), ...(at + 1 < found.length && { LastEvaluatedKey: { at: at + 1 } }) };
     }
-    assert.equal(input.ConditionExpression, "attribute_not_exists(#game) OR #score < :score");
+    const sign = input.ConditionExpression.match(/^attribute_not_exists\(#game\) OR #score ([<>]) :score$/)[1];
     const old = items.get(id(input.Item));
-    if (old && !(old.score < input.ExpressionAttributeValues[":score"])) {
+    if (old && !allowed(old.score, sign, input.ExpressionAttributeValues[":score"])) {
       throw Object.assign(new Error(), { name: "ConditionalCheckFailedException" });
     }
     items.set(id(input.Item), input.Item);
@@ -178,5 +198,17 @@ for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo], ["
     assert.deepEqual((await repository.list("darts")).map(({ owner, name, member, score, createdAt }) => [owner, name, member, score, createdAt]),
       [["c", "C", false, 90, 9], ["b", "b", false, 50, 3], ["a", "a", false, 50, 5], ["account:cat_a", "Cat_A", true, 20, 1]]);
     assert.deepEqual(await repository.list("yacht"), []);
+  });
+  test(driver + " 저장소: 시간을 겨루는 게임은 더 짧은 시간만 덮어쓰고 짧은 순서다", async t => {
+    const repository = create(t);
+    for (const game of ["baseball", "word"]) {
+      const save = (owner, score, now) => repository.save({ game, owner, name: owner, member: false, score, now });
+      assert.deepEqual([await save("a", 9000, 5), await save("a", 9000, 6), await save("a", 12000, 7), await save("b", 9000, 3)], [true, false, false, true]);
+      assert.ok(await save("c", 30000, 1));
+      assert.ok(await save("c", 8999, 9));
+      assert.ok(await save("d", 100000, 1));
+      assert.deepEqual((await repository.list(game)).map(({ owner, score, createdAt }) => [owner, score, createdAt]),
+        [["c", 8999, 9], ["b", 9000, 3], ["a", 9000, 5], ["d", 100000, 1]]);
+    }
   });
 }

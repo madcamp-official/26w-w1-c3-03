@@ -49,11 +49,11 @@ export function SoloScreen({ home }: { home: () => void }) {
         <h1><GameSticker kind={kind} /><span>{kind === "daily" ? "오늘의 단어" : names[kind]}</span></h1>
         {!!scale && (kind === "daily" ? <span className="pc-best"><GameSticker kind="daily" />하루 한 번 도전</span> : <Best kind={kind} />)}
         <span className="play-goal">{kind === "daily" ? "하루 한 번, 모두 같은 단어에 도전해요" : desktopGoals[kind]}</span>
-        {(kind === "darts" || kind === "yacht") && <button className="rank-open" onClick={() => showRanking({ game: kind })}>랭킹</button>}
+        {kind !== "daily" && kind !== "tic" && kind !== "gomoku" && <button className="rank-open" onClick={() => showRanking({ game: kind })}>랭킹</button>}
         <button onClick={close}><span aria-hidden="true">‹</span> 그만하기</button>
       </header>
       {kind === "daily" ? <DailyWord /> : kind === "tic" || kind === "gomoku" ? <SoloBoard kind={kind} />
-        : kind === "darts" ? <SoloDarts key={round} {...rank("darts")} /> : kind === "yacht" ? <SoloYacht key={round} {...rank("yacht")} /> : <SoloGuess kind={kind} timed />}
+        : kind === "darts" ? <SoloDarts key={round} {...rank("darts")} /> : kind === "yacht" ? <SoloYacht key={round} {...rank("yacht")} /> : <SoloGuess key={round} kind={kind} rank={rank(kind)} />}
     </SoloDesktop.Provider>
   </main>
     {ranking && <RankingScreen key={String(ranking.total)} {...ranking} again={again} close={() => showRanking(null)}
@@ -97,7 +97,7 @@ export function SoloScreen({ home }: { home: () => void }) {
           </button>;
         })}
       </div>
-      <small>최고 기록은 이 브라우저에만 저장돼요.</small>
+      <small>최고 기록은 이 브라우저에 저장되고, 랭킹에는 따로 올라가요.</small>
     </section>
   </main>;
 }

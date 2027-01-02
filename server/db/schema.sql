@@ -220,7 +220,8 @@ CREATE TABLE IF NOT EXISTS daily_plays (
 ) STRICT, WITHOUT ROWID;
 CREATE UNIQUE INDEX IF NOT EXISTS daily_plays_account ON daily_plays(day, username) WHERE username IS NOT NULL;
 
--- 혼자 하는 게임의 랭킹. owner는 account:아이디 또는 browser:쿠키의 해시:이름이고 기록마다 최고 점수 하나만 남긴다.
+-- 혼자 하는 게임의 랭킹. owner는 account:아이디 또는 browser:쿠키의 해시:이름이고 게임마다 최고 기록 하나만 남긴다.
+-- score는 다트와 요트는 점수, 숫자야구와 단어 맞추기는 맞히는 데 걸린 시간(ms)이다.
 CREATE TABLE IF NOT EXISTS game_scores (
   game TEXT NOT NULL,
   owner TEXT NOT NULL,

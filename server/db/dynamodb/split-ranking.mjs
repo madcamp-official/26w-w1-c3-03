@@ -1,4 +1,5 @@
 import { PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { byRank, isTimed } from "../../games/rankingRules.mjs";
 import { retry } from "./client.mjs";
 import { findAdministrators } from "./split-administrators.mjs";
 
@@ -10,12 +11,12 @@ export function createSplitRanking(client, { scoresTable, administratorsTable })
       try {
         await retry(() => client.send(new PutCommand({ TableName: scoresTable,
           Item: { game, owner, name, member, score, createdAt: now },
-          ConditionExpression: "attribute_not_exists(#game) OR #score < :score",
+          ConditionExpression: "attribute_not_exists(#game) OR #score " + (isTimed(game) ? ">" : "<") + " :score",
           ExpressionAttributeNames: { "#game": "game", "#score": "score" },
           ExpressionAttributeValues: { ":score": score } })));
         return true;
       } catch (error) {
-        // An equal or higher score is already saved.
+        // An equal or better record is already saved.
         if (error.name === "ConditionalCheckFailedException") return false;
         throw error;
       }
@@ -34,7 +35,7 @@ export function createSplitRanking(client, { scoresTable, administratorsTable })
         scores.filter(({ member }) => member).map(({ name }) => name));
       return scores.filter(({ member, name }) => !member || !admins.has(name.toLowerCase()))
         .map(({ owner, name, member, score, createdAt }) => ({ owner, name, member, score, createdAt }))
-        .sort((a, b) => b.score - a.score || a.createdAt - b.createdAt || (a.owner < b.owner ? -1 : 1));
+        .sort(byRank(game));
     },
   };
 }

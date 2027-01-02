@@ -5,7 +5,7 @@ import { rankedGames, rankingName, scoreOf } from "./games/rankingRules.mjs";
 const TOP = 100;
 const hash = value => createHash("sha256").update(value).digest("hex");
 
-// 혼자 하는 다트와 요트 다이스의 랭킹. 게임은 화면에서 진행하므로 서버는 나올 수 있는 점수인지만 확인한다.
+// 혼자 하는 다트, 요트 다이스, 숫자야구, 단어 맞추기의 랭킹. 게임은 화면에서 진행하므로 서버는 나올 수 있는 기록인지만 확인한다.
 // 로그인했으면 아이디로, 아니면 직접 정한 이름으로 올린다. 관리자는 랭킹에 넣지 않는다.
 export async function ranking(db, req, res, body, send, fail, username, admin) {
   const writing = req.method === "POST";
@@ -32,7 +32,7 @@ export async function ranking(db, req, res, body, send, fail, username, admin) {
     const name = username ?? rankingName(body.name);
     if (!name) return fail(400, "이름은 한글, 영문, 숫자로 12자까지 쓸 수 있어요.");
     const score = scoreOf(game, body.scores);
-    if (!score) return fail(400, "등록할 수 없는 점수예요.");
+    if (!score) return fail(400, "등록할 수 없는 기록이에요.");
     // 한 기기를 여럿이 써도 각자 올릴 수 있게 손님은 브라우저와 이름으로 구분한다.
     owner = account ?? browser + name.toLowerCase();
     saved = await repository.save({ game, owner, name, member: !!username, score, now: Date.now() });
