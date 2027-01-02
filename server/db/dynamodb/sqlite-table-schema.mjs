@@ -45,12 +45,17 @@ export function createTableDefinition(name, tableName) {
   };
 }
 
-export const splitDevelopmentTables = Object.freeze(Object.fromEntries(
-  Object.keys(sqliteTables).map(name => [name, "flowcat-" + name.replaceAll("_", "-") + "-dev"]),
+const tableNames = environment => Object.freeze(Object.fromEntries(
+  Object.keys(sqliteTables).map(name => [name, "flowcat-" + name.replaceAll("_", "-") + "-" + environment]),
 ));
+export const splitDevelopmentTables = tableNames("dev");
+export const splitProductionTables = tableNames("prod");
 
-export async function validateSplitTable(client, name) {
-  const TableName = splitDevelopmentTables[name];
+// Only these tables hold items with ttlExpiresAt. Rooms, participants, posts and comments never expire.
+export const expiringTables = Object.freeze(["sessions", "album_encounters", "board_entries", "client_errors", "album_error_details"]);
+
+export async function validateSplitTable(client, name, tables = splitDevelopmentTables) {
+  const TableName = tables[name];
   const expected = createTableDefinition(name, TableName);
   const { Table } = await client.send(new DescribeTableCommand({ TableName }), { abortSignal: AbortSignal.timeout(20000) });
   const keysMatch = Table?.KeySchema?.length === expected.KeySchema.length && expected.KeySchema.every(key =>
