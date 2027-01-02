@@ -575,8 +575,10 @@ export function BoardScreen({ home }: { home: () => void }) {
     onClick={() => writePost()}>＋　{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
   return <main className="community" data-wide={wide}>
     {wide && <header className="board-desktop">
-      <BoardCat index={2} /><b>몰입 냥이</b>
-      <button disabled={locked} onClick={home}>홈으로</button> / 몰캠 게시판
+      <button className="board-home" disabled={locked} onClick={home} aria-label="몰입 냥이 홈으로">
+        <BoardCat index={2} /><b>몰입 냥이</b>
+      </button>
+      <div inert={locked}><Filters value={category} select={filter} /></div>
       {writeButton}
     </header>}
     <div className="board-layout">
@@ -586,21 +588,22 @@ export function BoardScreen({ home }: { home: () => void }) {
         <h1>몰캠 게시판</h1>
         {wide ? <span>최신순</span> : <CatProvider caller={3} pair={2}><CatArt /></CatProvider>}
       </div>
-      <Filters value={category} select={filter} />
+      {!wide && <Filters value={category} select={filter} />}
       {feedError && <div role="alert">목록을 불러오지 못했어요. <button onClick={() => reload(v => v + 1)}>다시 시도</button></div>}
       <div className="board-scroll" ref={list}>
 
         {category === "전체" && <button className="project-intro promo-shortcut" onClick={() => writePost("홍보")}>
-          <BoardCat index={4} /><span><b>우리 팀 프로젝트 홍보하기</b>프로젝트 이름과 TMI를 적어 보세요</span><span aria-hidden="true">›</span>
+          <BoardCat index={4} /><span><b>{wide ? "프로젝트 홍보하기" : "우리 팀 프로젝트 홍보하기"}</b>{!wide && "프로젝트 이름과 TMI를 적어 보세요"}</span><span aria-hidden="true">›</span>
         </button>}
-        {category === "홍보" && posts.length > 0 && <div className="project-intro">
+        {!wide && category === "홍보" && posts.length > 0 && <div className="project-intro">
           <BoardCat index={4} /><div><b>몰입캠프 팀 프로젝트</b><br />다른 팀의 작품을 써 보고 댓글을 남겨 보세요.</div>
         </div>}
         {posts.map(p => <button key={p.id} aria-current={p.id === post?.id} className="post-row" onClick={() => openPost(p.id)}>
-          <span className="board-tag" data-kind={p.category}>{p.category}</span><Author item={p} />
+          <span className="board-tag" data-kind={p.category}>{p.category}</span>
+          {wide ? <time dateTime={new Date(p.created).toISOString()}>{p.mine ? "내 글 · " : ""}{age(p.created)}</time> : <Author item={p} />}
           <b>{p.hasPhoto && <span className="photo-mark" aria-label="사진 첨부"><BoardIcon name="photo" /></span>}{p.title}</b>
           <span>{p.category === "홍보" ? splitProject(p.body).text : p.body}</span>
-          <strong><ReactionSummary reactions={p.reactions} /><span className="reply-count" aria-label={"댓글 " + p.replies}>
+          <strong>{wide && <BoardCat index={p.cat} />}<ReactionSummary reactions={p.reactions} /><span className="reply-count" aria-label={"댓글 " + p.replies}>
             <BoardIcon name="comment" />{p.replies}
           </span></strong>
         </button>)}
@@ -663,12 +666,14 @@ export function BoardScreen({ home }: { home: () => void }) {
     <button className="board-action save-post" disabled={saving || !canPost} onClick={submit}>{editingPost ? "수정 내용 저장" : "등록하기"}</button>
     </> : view === null ? <div className="board-empty"><BoardCat index={2} />{loading ? "불러오는 중…" : "첫 이야기를 들려주세요."}</div> : (post ? <>
       <div className="board-scroll thread" ref={thread}>
-        {byline(post)}
-        <div className="post-heading">
+        <div className={post.photo ? "post-heading" : "post-heading illustrated"} data-kind={post.category}>
           <button className="board-tag" data-kind={post.category} disabled={locked} onClick={() => filter(post.category)}>{post.category}</button>
           <h2>{post.title}</h2>
+          {!post.photo && <div className="post-art" aria-hidden="true">
+            <CatProvider pair={post.cat} caller={categoryCats[post.category]}><CatArt /></CatProvider>
+          </div>}
         </div>
-        {post.category === "홍보" ? <ProjectBody body={post.body} /> : <p>{post.body}</p>}
+        {byline(post)}
         {post.photo && <>
           <button className="photo-open" aria-label="첨부 사진 확대" onClick={() => viewer.current?.showModal()}>
             <img className="board-photo" src={post.photo} alt={post.title + " 첨부 사진"} />
@@ -684,6 +689,7 @@ export function BoardScreen({ home }: { home: () => void }) {
             </div>
           </dialog>
         </>}
+        {post.category === "홍보" ? <ProjectBody body={post.body} /> : <p>{post.body}</p>}
         <Reactions key={post.id} item={post} react={react} />
         <h3>댓글 {post.comments.length}</h3>
         {groupComments(post.comments).map(({ id, original, replies }) => <div key={id} className="comment-group">
