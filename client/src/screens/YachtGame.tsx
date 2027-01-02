@@ -133,7 +133,7 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
 }
 
 export function yachtHint(rolls: number) {
-  return !rolls ? "통을 잡고 흔들다 놓으면 굴러가요." : rolls === ROLLS ? "족보를 골라 기록해 주세요."
+  return !rolls ? "컵을 옮겨 놓으면 굴리고, 제자리에 놓으면 취소해요." : rolls === ROLLS ? "족보를 골라 기록해 주세요."
     : "남길 주사위나 기록할 족보를 눌러요.";
 }
 

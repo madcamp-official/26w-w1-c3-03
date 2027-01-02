@@ -81,7 +81,27 @@ function draw(slot: HTMLElement, pose: Pose | null) {
   shadow.style.opacity = String(.34 / (1 + high * .7));
 }
 
-type Hand = { id: number; startX: number; startY: number; x: number; y: number; since: number };
+type Hand = { id: number; startX: number; startY: number; x: number; y: number; since: number; scale: number; radius: number };
+const atHome = (at: Hand, event: PointerEvent) =>
+  Math.hypot(event.clientX - at.startX, event.clientY - at.startY) <= at.radius;
+
+function CupHome() {
+  return <div className="cup-home" aria-hidden="true">
+    <svg viewBox="0 0 100 124" fill="none">
+      <path d="M16 24 C16 8 84 8 84 24 L77 83 Q75 94 50 94 T23 83 Z"
+        fill="currentColor" fillOpacity=".15" stroke="currentColor" strokeWidth="2.5" />
+      <path d="M16 24 C16 40 84 40 84 24" stroke="currentColor" strokeWidth="2.5" />
+      <g transform="translate(28 38) scale(.92)" fill="currentColor"><Paw /></g>
+      <path fill="currentColor" d="M10 35Q11 44 18 45Q11 46 10 55Q9 46 2 45Q9 44 10 35M90 54Q91 61 97 62Q91 63 90 70Q89 63 83 62Q89 61 90 54" />
+    </svg>
+    <span>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M7 3 2.5 7.5 7 12M3 7.5h9a4.5 4.5 0 0 1 0 9H9" />
+      </svg>
+      취소
+    </span>
+  </div>;
+}
 
 // 주사위 5개와 통. 통을 잡고 흔들다 놓으면 굴린다. 흔드는 모습은 결과와 상관없고 상대에게 보내지 않는다.
 export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pending, canRoll, canHold, onHold, onRoll }: {
@@ -95,6 +115,7 @@ export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pen
   const hand = useRef<Hand | null>(null);
   const pose = useRef({ x: 0, y: 0, angle: 0, energy: 0 });
   const [grabbed, grab] = useState(false);
+  const [returning, setReturning] = useState(false);
   const gathered = grabbed || pending;
   const drop = () => { hand.current = null; grab(false); };
   // 잡고 있는 동안 차례가 끝나면 손에서 놓는다.
@@ -134,14 +155,16 @@ export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pen
     let frame = requestAnimationFrame(function tick(time) {
       const at = hand.current, old = pose.current;
       if (!at) return;
-      const limit = scene.current!.clientWidth * .3;
+      const tray = scene.current!;
+      const limit = Math.max(tray.clientWidth, tray.clientHeight) * .3;
       const reach = Math.hypot(at.x - at.startX, at.y - at.startY) || 1;
-      const scale = Math.min(1, limit / reach);
+      const scale = Math.min(at.scale, limit / reach);
       const x = old.x + ((at.x - at.startX) * scale - old.x) * .5, y = old.y + ((at.y - at.startY) * scale - old.y) * .5;
       const speed = Math.hypot(x - old.x, y - old.y);
       const energy = Math.min(1, old.energy * .9 + speed / 45);
       const lean = Math.max(-28, Math.min(28, (x - old.x) * 2.2));
-      if (!calm()) holdCup(x, y, old.angle + (lean - old.angle) * .35, energy, time);
+      if (calm()) holdCup(x, y, 0, 0, time);
+      else holdCup(x, y, old.angle + (lean - old.angle) * .35, energy, time);
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
@@ -209,21 +232,38 @@ export function YachtDice({ dice, kept, held, move, rolled, rolling, shaken, pen
         </button>;
       })}
     </div>
+    {grabbed && <CupHome />}
     <div className="yacht-cup" ref={cup} aria-hidden="true" data-ready={canRoll || undefined} data-held={grabbed || undefined}
+      data-returning={grabbed && returning || undefined}
       data-loaded={gathered || (!rolled && !dice.length) || undefined}
       onPointerDown={event => {
         if (!canRoll || hand.current || event.button) return;
         event.currentTarget.setPointerCapture(event.pointerId);
-        hand.current = { id: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, since: event.timeStamp };
+        const width = event.currentTarget.getBoundingClientRect().width;
+        hand.current = {
+          id: event.pointerId, startX: event.clientX, startY: event.clientY,
+          x: event.clientX, y: event.clientY, since: event.timeStamp,
+          scale: event.currentTarget.offsetWidth / width, radius: width * .42,
+        };
+        setReturning(true);
         grab(true);
       }}
-      onPointerMove={event => { const at = followed(event); if (at) { at.x = event.clientX; at.y = event.clientY; } }}
+      onPointerMove={event => {
+        const at = followed(event);
+        if (!at) return;
+        at.x = event.clientX;
+        at.y = event.clientY;
+        setReturning(atHome(at, event));
+      }}
       onPointerUp={event => {
         const at = followed(event);
         if (!at) return;
         drop();
+        // 컵을 잡은 지점과 무관하게, 마지막 손 위치로 복귀 여부를 판단한다.
+        if (atHome(at, event)) return;
         onRoll(event.timeStamp - at.since >= SHOOK);
       }}
+      onLostPointerCapture={event => { if (followed(event)) drop(); }}
       onPointerCancel={event => { if (followed(event)) drop(); }}>
       <svg viewBox="0 0 100 124">
         <ellipse className="cup-rim" cx="50" cy="28" rx="45" ry="19" />
