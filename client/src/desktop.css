@@ -84,22 +84,42 @@
   .account form, .account > .primary { max-width: 480px; }
   .account form { grid-row: 2; align-self: end; padding-bottom: 3cqh; }
   .account .account-switch { margin-top: 10px; }
-  .lunch .pick-options { grid-template-columns: repeat(2, 1fr); gap: 16px; }
   .page.lunch { --edge: 5cqw; }
-  .lunch .pick-heading, .lunch .places, .lunch .custom-meals, .lunch .pick-options { max-width: 740px; }
-  .places > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
-  .page.lunch:has(.wheel-panel) {
-    grid-template-columns: 1fr 1.1fr;
+  .lunch .custom-meals { max-width: 740px; }
+  .page.lunch:is(.lunch-picker, :has(.places), :has(.wheel-panel)) {
+    grid-template-columns: minmax(0,1fr) minmax(0,1.1fr);
     grid-template-rows: auto 1fr auto auto var(--action) auto 1fr;
     column-gap: 5cqw;
   }
+  .page.lunch.lunch-picker { grid-template-rows: auto 1fr auto auto 1fr; }
+  .lunch .pick-heading {
+    grid-area: 2 / 1 / -1;
+    flex-direction: column-reverse;
+    justify-content: center;
+    text-align: center;
+    padding: 40px 0 24px;
+    gap: clamp(18px, 3cqh, 30px);
+  }
+  .lunch .pick-heading h1, .lunch .places h1 { font-size: clamp(28px, 4cqw, 50px); }
+  .lunch .pick-heading .chef { width: clamp(86px, 17cqh, 152px); }
+  .lunch .pick-heading .cat-speech { left: 50%; right: auto; bottom: 126%; translate: -50% 0; }
+  .lunch .pick-heading .pen { margin-top: 10px; font-size: clamp(17px, 2cqw, 22px); }
+  .lunch .pick-options { grid-area: 3 / 2; }
+  .lunch.lunch-picker > small { grid-area: 4 / 2; padding-block: 2cqh; }
+  .lunch .places { display: contents; }
+  .lunch .places h1 { grid-area: 2 / 1; align-self: end; }
+  .lunch .places > p:not(.pen) { grid-area: 3 / 1; margin: 1cqh 0 4cqh; font-size: 18px; }
+  .lunch .places > div { grid-area: 2 / 2 / -1; margin: 0; width: 100%; }
+  .lunch .pick-options, .lunch .places > div { max-width: 480px; }
+  .lunch .pick-options button, .lunch .places button { font-size: clamp(16px, 1.7cqw, 20px); }
+  .lunch .places button em { font-size: 13px; }
   .lunch .wheel-panel { display: contents; }
   .wheel-panel > h1 { grid-area: 2 / 1; align-self: end; font-size: min(5cqw, 7cqh); }
   .lunch .wheel-panel > :is(.menu-tabs, p) { grid-area: 3 / 1; max-width: 440px; margin-block: 2cqh; }
   .wheel-panel .wheel { grid-area: 2 / 2 / -1; margin: 0; width: min(88%, 68cqh); }
   .wheel-panel > :is(.more-lunch, strong) { grid-area: 4 / 1; margin-bottom: 2cqh; }
-  .lunch:has(.wheel-panel) > .primary { grid-area: 5 / 1; }
-  .lunch:has(.wheel-panel) > small { grid-area: 6 / 1; margin-top: 2cqh; }
+  .lunch:has(.wheel-panel, .places) > .primary { grid-area: 5 / 1; }
+  .lunch:has(.wheel-panel, .places) > small { grid-area: 6 / 1; margin-top: 2cqh; }
 
   .chat { --inset: clamp(22px, 5cqw, 64px); }
   .chat .top { padding-inline: var(--inset); height: clamp(64px, 10cqh, 80px); }

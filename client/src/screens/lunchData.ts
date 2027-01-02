@@ -35,7 +35,7 @@ export const colors = ["#ffbd7d", "#ffe68c", "#deefac", "#bfdef7", "#ffb6a9", "#
 export const places: LunchGroup[] = [
   {
     title: "학식과 태울관", prompt: "학교 안에서 든든하게 먹을까?",
-    description: "학생식당 3곳과 태울관 식당 3곳", icon: "tray", color: "#fffef5",
+    description: "학생식당 3곳과 태울관 식당 3곳", icon: "tray", color: "#deefac",
     choices: [
       choice("서맛골", "서측 학생식당", "W2 · 서측 학생회관 1층", "tray", "학식에 나오면 꼭 먹는 반찬 있어요?", cafeteria),
       choice("동맛골", "동측 학생식당", "E5 · 교직원회관 1층", "tray", "오늘 학식에 딱 하나 추가한다면?", cafeteria),

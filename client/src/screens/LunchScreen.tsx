@@ -222,14 +222,14 @@ export function LunchScreen({ home, recruit }: { home: () => void; recruit: (nam
       <small>선택한 메뉴를 다시 누르면 빠져요.</small>
     </> : picker ? <>
       <section className="pick-heading"><div><h1>오늘은 어디서 먹을까?</h1>
-        <p className="pen">가고 싶은 곳을 골라 봐!</p></div><Cat variant="chef" greeting="chef" /></section>
+        <p className="pen">식당 6곳 중 하나를 뽑아요</p></div><Cat variant="chef" greeting="chef" /></section>
       <div className="pick-options">
         {places.map(g => <button key={g.title} onClick={() => go("forward", () => { select(g); show("list"); })}>
           <span style={{ background: g.color }}><Art name={g.icon} /></span>
-          <span>{g.prompt}<small>{g.description}</small></span><b aria-hidden="true">›</b>
+          <span>{g.title}<small>{g.description}</small></span><b aria-hidden="true">›</b>
         </button>)}
       </div>
-      <small>교내 식단과 매장 운영 여부는 방문 전에 확인해 주세요.</small>
+      <small>방문 전에 식단과 영업 여부를 확인해 주세요.</small>
     </> : view === "list" && !generic ? <>
       <section className="places"><h1>{group.title}</h1><p>{group.description}</p>
         <div>{choices.map((c, i) => <button key={c.name} onClick={() => finish(i)}>

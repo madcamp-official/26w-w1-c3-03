@@ -1,6 +1,6 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useSyncExternalStore } from "react";
 import catalog from "../../../server/catalog.json";
-import { categories, ROLLS, totals, UPPER_BONUS, UPPER_GOAL } from "../../../server/games/yachtRules.mjs";
+import { categories, ROLLS } from "../../../server/games/yachtRules.mjs";
 import type { YachtGame } from "../types";
 import { GameSticker } from "./GameSticker";
 import { useSecondsLeft } from "./useSecondsLeft";
@@ -62,28 +62,8 @@ export function DuoTurn({ duo, selected, round }: { duo: Duo; selected?: number;
         <small>{last.player === mine ? "내가" : "상대가"} 기록한 점수</small><strong>+{last.points}점</strong>
       </> : myTurn ? "족보를 선택하면 점수가 여기에 보여요." : "먼저 굴린 주사위를 함께 볼 수 있어요."}
     </div>
-    {resigning ? <div className="duo-prompt">
+    {resigning && <div className="duo-prompt">
       <button onClick={() => resign(false)}>계속하기</button><button onClick={confirm}>기권하기</button>
-    </div> : !myTurn && <p className="duo-wait">{partner}의 차례를 기다려요</p>}
+    </div>}
   </>;
-}
-
-export function DuoScores({ duo, row }: { duo: Duo; row: (i: number) => ReactNode }) {
-  const { game, partner } = duo;
-  const mine = game.mine - 1;
-  const seats = [mine, 1 - mine];
-  const sums = game.scores.map(totals);
-  return <div className="duo-scores" role="group" aria-label="두 사람의 족보">
-    <div className="duo-names"><h3>족보</h3>
-      {seats.map(i => <div key={i} data-active={game.turn === i + 1}>
-        <span>{i === mine ? "나" : partner}</span>{sums[i].total}점
-      </div>)}
-    </div>
-    {categories.slice(0, 6).map((_, i) => row(i))}
-    <div className="duo-sum"><span>숫자 소계</span>
-      {seats.map(i => <b key={i}>{sums[i].upper} / {UPPER_GOAL}</b>)}
-    </div>
-    {categories.slice(6).map((_, i) => row(i + 6))}
-    <p>숫자 소계가 {UPPER_GOAL}점 이상이면 보너스 {UPPER_BONUS}점!</p>
-  </div>;
 }

@@ -7,7 +7,7 @@
   --fold: clamp(110px, 10cqw, 143px);
   grid-template-columns: minmax(0,1fr) var(--rail);
   & > .match-heading, & .top .chat-timer, & > .duo-yacht > .guess-resume { display: none; }
-  & > .top { gap: 1cqw; padding: 8px 1.55cqw; }
+  & > .top { grid-area: 1 / 2; gap: 1cqw; padding: 8px 1.55cqw; }
   & > .top .avatar { width: min(4.2cqw,60px); height: min(4.2cqw,60px); }
   & .duo-badge {
     margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none;
@@ -19,106 +19,58 @@
     min-height: 0; height: 2.32em; gap: .4em; font-size: clamp(16px,1.39cqw,20px);
   }
   & > .game-panel.duo-yacht {
-    --ink: #392e29; --panel: #ffedb7; --bar: #387661;
-    grid-area: 1 / 1 / -1; padding: 0 2.08cqw 4.5cqh; overflow: visible;
-    border-right: 1px solid #dedccd; background: var(--paper); color: var(--ink);
+    --panel: var(--blue); --bar: var(--first);
+    grid-area: 1 / 1 / -1; padding: 0 2cqw 2cqh; overflow: visible;
+    border-right: 1px solid #dedccd; color: var(--ink);
+    background: linear-gradient(115deg, #e0efffaa, var(--paper) 46%, #ffe7d9aa);
   }
-  & .duo-yacht[data-my-turn=false] { --panel: #d9edff; --bar: #5487b2; }
+  & .duo-yacht[data-turn="2"] { --panel: var(--peach); --bar: var(--second); }
   & .duo-yacht > .yacht-table { width: 100%; height: 100%; display: block; min-height: 0; }
 }
 
-.duo-yacht .yacht-table .yacht-layout {
-  position: relative; display: grid; height: 100%;
-  grid-template-columns: minmax(0,536fr) minmax(0,422fr);
-  grid-template-rows: 13.1% 13.7% minmax(0,1fr) 8.7% 7.7%;
-  gap: 2.1cqh 2.4cqw; padding-bottom: 3.45cqh; isolation: isolate;
-  font: min(2.14cqw,2.7cqh)/1.2 var(--ui);
-  &::before, & .duo-scores {
-    border: 2.5px solid var(--ink); border-radius: 3cqw; box-shadow: 0 5px var(--ink);
+
+.game-panel.duo-yacht .yacht-table > .yacht-layout {
+  --sheet: 0px;
+  grid-template: 11cqh 40px minmax(0, 1fr) var(--sheet) 44px 36px / minmax(0, 1fr);
+  gap: 6px;
+  font: clamp(15px, 2.5cqw, 20px) var(--ui);
+  &[data-expanded="true"] {
+    --sheet: min(365px, 47cqh);
+    grid-template-rows: 11cqh 40px minmax(0, 1fr) var(--sheet) 44px 36px;
+    & > .yacht-card { grid-area: 4 / 1; }
   }
-  &::before { content: ""; position: absolute; inset: 14.65cqh auto 0 0; width: 54.52%; box-sizing: border-box; background: var(--panel); z-index: -1; }
   & .duo-heading {
-    grid-area: 1 / 1 / 2 / -1; display: flex; gap: 1.4cqw; align-items: center; padding-right: calc(clamp(110px, 14.7cqw, 143px) + 1.5cqw);
+    grid-area: 1 / 1; display: flex; align-items: center; gap: 1.5cqw;
+    padding-right: calc(var(--fold) + 12px);
   }
-  & .duo-heading .game-sticker { width: 6.5cqw; height: 6.5cqw; }
-  & .duo-heading strong { font: 3.8cqw var(--ui); background: linear-gradient(transparent 65%, #ffedb7 65% 92%, transparent 92%); }
-  & .duo-heading span { background: #f0eddf; padding: .45em 1.1em; border-radius: 30px; font-size: .95em; }
-  & .duo-heading button, & :is(.game-actions,.duo-prompt) button {
-    background: white; border: 2px solid var(--ink); box-shadow: 0 3px var(--ink); color: inherit; font: inherit;
-    height: 100%; min-height: 0; border-radius: 1.8cqw; padding: 0; flex: 1;
+  & .duo-heading .game-sticker { width: 6cqw; }
+  & .duo-heading strong { font: clamp(20px, 4cqw, 32px) var(--ui); }
+  & .duo-heading span { font-size: .9em; }
+  & .duo-heading button { margin-left: auto; border: 1.5px solid; padding: 7px 14px; }
+  & .duo-turn {
+    grid-area: 2 / 1; display: flex; gap: 10px; align-items: center;
+    background: var(--panel); border-radius: 14px; padding-inline: 14px;
   }
-  & .duo-heading button { margin-left: auto; flex: 0 0 9.2cqw; height: 2.32em; font-size: clamp(16px,2.04cqw,20px); border-radius: 30px; }
-  & .duo-turn { grid-area: 2 / 1; position: relative; margin: 0 2.65cqw; }
-  & .duo-turn h2 {
-    position: absolute; left: 0; top: 24%; text-align: left; max-width: 70%; white-space: nowrap;
-    text-overflow: ellipsis; overflow: hidden; font: 3.54cqw/1.25 var(--ui);
+  & .duo-turn h2 { font-size: 1.1em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+  & .duo-clock { display: flex; gap: 10px; margin-left: auto; align-items: center; flex: none; }
+  & .duo-clock[data-urgent=true] { --bar: #cf5024; color: #ac3414; }
+  & .duo-clock > div { width: 18cqw; height: 8px; border-radius: 12px; background: var(--paper); }
+  & .duo-clock i { display: block; height: 100%; border-radius: inherit; background: var(--bar); }
+  & .yacht-tray { grid-area: 3 / 1; }
+  & .duo-hint { grid-area: 3 / 1; align-self: end; color: white; z-index: 1; pointer-events: none; font-size: 15px; margin-bottom: 10px; }
+  & .duo-detail, & .duo-prompt {
+    display: flex; align-items: center; justify-content: center; gap: 12px;
   }
-  & .duo-clock { --clock: var(--bar); }
-  & .duo-clock[data-urgent=true] { --clock: #cf5024; }
-  & .duo-clock span {
-    position: absolute; right: 0; top: 22%; padding-left: 3.4cqw; width: 13cqw; height: 46%; border-radius: 32px;
-    background: var(--paper) url("./solo-art/watch.svg") 1.4cqw center / 2.75cqw auto no-repeat;
-    display: grid; place-items: center; font: 2.35cqw var(--ui);
-  }
-  & .duo-clock > div { position: absolute; bottom: 5%; width: 100%; border-radius: 12px; height: 10%; background: var(--paper); }
-  & .duo-clock i { display: block; height: 100%; border-radius: inherit; background: var(--clock); }
-  & .yacht-tray { grid-area: 3 / 1; margin: 0 2.4cqw; background: #387661; border-radius: 2cqw; }
-  & .duo-hint {
-    grid-area: 3 / 1; align-self: end; color: white; z-index: 1; pointer-events: none; font-size: max(12px,.78em);
-    margin: 0 3cqw 2.1cqh; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-  }
-  & .dice-scene { --free-y: 69cqh; --keep-y: 34cqh; }
-  @container tray (aspect-ratio <= 1) {
-    & :is(.yacht-cup,.cup-home) { left: 51%; bottom: 11cqh; width: 16cqh; margin-left: -8cqh; }
-  }
-  @container tray (aspect-ratio > 1) {
-    & .keep-lane { height: calc(var(--die) * 1.8); top: calc(var(--keep-y) - var(--die) * 1.08); }
-  }
-  & .duo-detail, & .duo-wait, & .game-actions, & .duo-prompt {
-    grid-area: 5 / 1; width: auto; display: flex; flex-direction: row; align-items: center; justify-content: center;
-    gap: 1.5cqw; margin: 0 2.4cqw; padding: 0; border-radius: 1.8cqw;
-  }
-  & .duo-detail { grid-area: 4 / 1; padding-inline: 1.35cqw; background: var(--paper); font-size: max(13px,.94em); }
-  & .duo-detail span { background: var(--panel); padding: .55em .8em; border-radius: 1em; font-size: .84em; white-space: nowrap; }
-  & .duo-detail b { white-space: nowrap; font-weight: 400; }
-  & .duo-detail small { font: 500 .76em var(--text); color: #6d6358; word-break: keep-all; }
-  & .duo-detail strong { margin-left: auto; color: #387661; white-space: nowrap; font: 1.18em var(--ui); }
-  & :is(.game-actions,.duo-prompt) button:last-child { background: var(--ink); color: var(--paper); box-shadow: none; }
-  & :is(.game-actions,.duo-prompt) button:disabled { background: #ebe7dd; color: #6d6358; box-shadow: none; }
-  & .game-actions button small { font-size: .82em; }
-  & .duo-wait { color: #415c79; background: #f4f9ff; }
-  & .duo-scores {
-    grid-area: 2 / 2 / -1; margin-bottom: -3.45cqh; background: white; padding: 1.6cqh 1.35cqw .8cqh;
-    display: grid; grid-template-rows: 1.55fr repeat(13,minmax(0,1fr)) .82fr; gap: .22cqh;
-    font: max(13px,1.75cqw)/1.1 var(--ui); --cols: minmax(0,2fr) repeat(2,minmax(0,1fr));
-  }
-  & .duo-names, & .duo-sum, & .yacht-row { display: grid; grid-template-columns: var(--cols); align-items: center; }
-  & .duo-names h3 { text-align: left; margin: 0 0 0 1cqw; font: 2.9cqw var(--ui); }
-  & .duo-names > div { margin: 0 .3cqw; padding: .3cqh 0; background: #f5f3ec; border-radius: 1.5cqw; font-size: 1.2em; }
-  & .duo-names [data-active=true] { background: var(--panel); }
-  & .duo-names span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .75em; }
-  & .duo-sum { border-radius: 1cqw; background: #efebdf; }
-  & .duo-sum span { padding-left: 1.25cqw; text-align: left; }
-  & .duo-sum b { font-weight: 400; }
-  & .duo-scores p { align-self: center; font: 500 max(11px,1.42cqw) var(--text); color: #716859; }
-  & .duo-scores .yacht-row { height: 100%; border: 0; border-radius: 1cqw; }
-  & .yacht-row:nth-child(even) { background: #faf8f2; }
-  & .yacht-row:enabled:hover { background: #fff4cc; }
-  & .yacht-row[data-glow] { background: #fff3b8; }
-  & .yacht-row[aria-pressed=true] { background: #ffec9f; outline: 2px solid; outline-offset: -2px; }
-  & .duo-scores .yacht-row > span { padding-left: 1.2cqw; gap: 1.1cqw; }
-  /* 완성한 족보는 빛이 지나가는 배경을 그대로 쓴다. */
-  & .duo-scores .yacht-row:is(:not([data-glow]), [aria-pressed=true]) > span { background: none; }
-  & .yacht-row :is(.die,.yacht-mark) { width: 2.15cqw; height: 2.15cqw; }
-  & .yacht-row .die rect { fill: var(--paper); stroke: var(--ink); }
-  & .yacht-row .die circle { fill: var(--ink); }
-  & .yacht-row small { display: none; }
-  & .duo-scores .yacht-row > b { border: none; background: none; color: #387661; font: 1.14em var(--ui); display: flex; justify-content: center; align-items: center; gap: 1cqw; }
-  & .duo-scores .yacht-row > b:last-child { color: #375b7e; }
-  & .duo-scores .yacht-row > b:empty::before { content: "–"; color: #b2aa99; }
-  & .duo-scores .yacht-row [data-expected]:not(:empty) { color: #62665e; }
-  & .duo-scores .yacht-row[aria-pressed=true] [data-expected]:not(:empty) {
-    background: var(--ink); color: white; border-radius: 1cqw; margin-inline: .9cqw; height: 76%;
+  & .duo-detail { grid-area: 6 / 1; font-size: .9em; }
+  & .duo-detail span { background: var(--panel); padding: 4px 12px; border-radius: 16px; }
+  & .duo-detail strong { color: #205947; }
+  & .duo-prompt, & > .game-actions { grid-area: 5 / 1; }
+  &[data-expanded="true"] .duo-hint { display: none; }
+  & .duo-prompt button { flex: 1; height: 42px; border: 2px solid; border-radius: 14px; }
+  & .duo-prompt button:last-child { background: var(--ink); color: white; }
+
+  @container yacht (height < 650px) {
+    &[data-expanded="true"] { --sheet: min(305px, calc(89cqh - 255px)); }
   }
 }
-.duo-yacht:is([data-my-turn=false],[data-confirming]) .yacht-layout > .game-actions { display: none; }
+.game-panel.duo-yacht[data-confirming] .yacht-layout > .game-actions { display: none; }

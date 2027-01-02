@@ -21,7 +21,8 @@ const date = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "
 export function RankingScreen({ game, scores, total, onRegistered, again, close }: {
   game: RankedGame; scores?: number[]; total?: number; onRegistered: () => void; again: () => void; close: () => void;
 }) {
-  const scale = useSoloScale();
+  const desktopScale = useSoloScale();
+  const scale = game === "yacht" ? 0 : desktopScale;
   const started = useRef(false);
   const [data, setData] = useState<Ranking>();
   const [busy, setBusy] = useState(false);
