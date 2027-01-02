@@ -395,10 +395,10 @@ node server/index.mjs
 | GET /api/auth/word | 없음 | 혼자 하는 단어 맞추기의 `word` 하나. 판정은 화면이 하며 오늘의 단어와 관계없다 |
 | GET /api/auth/daily | 없음 | 아래의 상태 |
 | POST /api/auth/daily | `{ "action": "start" }` | 오늘의 도전을 시작한 상태. 이미 시작했으면 그대로 둔다 |
-| POST /api/auth/daily | `{ "action": "guess", "day": "2027-01-10", "text": "ㅅㅜㅂㅏㄱ" }` | 추측을 반영한 상태. 이미 맞혔으면 바꾸지 않는다 |
+| POST /api/auth/daily | `{ "action": "guess", "day": "2027-01-10", "text": "ㅅㅜㅂㅏㄱ" }` | 추측을 반영한 상태. 이미 맞혔거나 5번을 다 썼으면 바꾸지 않는다 |
 
-상태는 `{ day, username, total, ranking, play }`다. `day`는 한국 시간의 날짜, `total`은 맞힌 사람 수다. `ranking`은 먼저 맞힌 순서로 100명까지이며 항목은 `rank`, `name`(아이디 또는 몰입냥이), `solvedAt`(맞힌 시각, ms), `elapsed`(걸린 시간, ms), `tries`이고 내 기록에만 `mine: true`가 있다. `play`는 시작 전에는 `null`, 진행 중에는 `{ guesses: [{ text, marks }] }`다. 맞힌 뒤에는 `answer`와 내 랭킹 항목인 `result`를 더한다. 맞히기 전에는 정답을 보내지 않는다.
+상태는 `{ day, username, admin, total, finished, ranking, play }`다. `day`는 한국 시간의 날짜, `admin`은 관리자로 로그인했는지, `total`은 맞힌 사람 수, `finished`는 맞혔거나 5번을 다 쓴 사람 수다. 정답률은 `total / finished`다. 관리자의 기록은 `total`, `finished`, `ranking`에 넣지 않는다. `ranking`은 먼저 맞힌 순서로 100명까지이며 항목은 `rank`, `name`(아이디 또는 몰입냥이), `solvedAt`(맞힌 시각, ms), `elapsed`(걸린 시간, ms), `tries`이고 내 기록에만 `mine: true`가 있다. `play`는 시작 전에는 `null`, 진행 중에는 `{ guesses: [{ text, marks }] }`다. 맞히거나 5번을 다 쓰면 `answer`를 더하고, 맞혔으면 내 랭킹 항목인 `result`도 더한다. 관리자의 `result`는 `rank`가 `null`이다. 도전이 끝나기 전에는 정답을 보내지 않는다.
 
 GET은 참여자를 구분하는 HttpOnly 쿠키 `flow_daily`를 발급하고, DB에는 그 해시만 저장한다. 채팅의 브라우저 ID와는 관계없는 값이다. 로그인했으면 계정의 기록을 먼저 찾고, 없으면 이 브라우저의 기록을 쓴다. 손님으로 시작했어도 맞히기 전에 로그인하면 아이디로 기록한다.
 
-형식이 잘못됐거나 쿠키가 없거나 100번을 넘긴 추측은 400, 로그인해서 시작한 기록을 로그아웃하거나 다른 계정으로 이어서 추측하면 403, 날짜가 바뀌었거나 시작하지 않았거나 다른 화면과 겹친 추측은 409, 0.7초 안에 다시 보낸 추측은 429, 저장소 오류는 503과 함께 `error`를 반환한다.
+형식이 잘못됐거나 쿠키가 없는 추측은 400, 로그인해서 시작한 기록을 로그아웃하거나 다른 계정으로 이어서 추측하면 403, 날짜가 바뀌었거나 시작하지 않았거나 다른 화면과 겹친 추측은 409, 0.7초 안에 다시 보낸 추측은 429, 저장소 오류는 503과 함께 `error`를 반환한다.

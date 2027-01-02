@@ -1,5 +1,6 @@
 {
   "baseball": { "length": 3, "pattern": "^(?!.*(.).*\\1)[1-9]+$" },
+  "daily": { "guesses": 5 },
   "darts": {
     "throws": 3,
     "minSpeed": 0.8, "maxSpeed": 12,

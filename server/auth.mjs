@@ -79,7 +79,8 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
       try {
         const body = req.method === "POST" ? await readCredentials(req) : null;
         const username = token ? await accounts.owner(hash(token), Date.now()) : null;
-        return await daily(db, req, res, body, send, fail, username);
+        const admin = !!username && !await accounts.member(username);
+        return await daily(db, req, res, body, send, fail, username, admin);
       } catch (error) {
         health.record("db", "daily", error);
         return fail(503, "잠시 후 다시 시도해 주세요.");

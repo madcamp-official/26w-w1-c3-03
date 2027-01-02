@@ -219,4 +219,3 @@ CREATE TABLE IF NOT EXISTS daily_plays (
   PRIMARY KEY (day, browser)
 ) STRICT, WITHOUT ROWID;
 CREATE UNIQUE INDEX IF NOT EXISTS daily_plays_account ON daily_plays(day, username) WHERE username IS NOT NULL;
-CREATE INDEX IF NOT EXISTS daily_plays_solved ON daily_plays(day, solved_at) WHERE solved_at IS NOT NULL;

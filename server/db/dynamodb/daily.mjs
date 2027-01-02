@@ -1,5 +1,5 @@
 import { conflict } from "./client.mjs";
-import { dailyAccountSK, dailyPK, dailyPlay, dailyPlaySK, dailyWords } from "./model.mjs";
+import { accountKey, dailyAccountSK, dailyPK, dailyPlay, dailyPlaySK, dailyWords } from "./model.mjs";
 
 // 계약은 ../daily.mjs에 있다. 계정으로 찾을 수 있게 아이디마다 브라우저를 가리키는 항목을 함께 둔다.
 export function createDaily(db) {
@@ -34,10 +34,14 @@ export function createDaily(db) {
       next.Put.ExpressionAttributeValues = { ":v": version };
       return attempt(() => db.transact([next, ...(!play.username && username ? [link(day, username, browser)] : [])]));
     },
-    async solved(day) {
-      const plays = await db.query(dailyPK(day), dailyPlaySK(""));
-      return plays.filter(play => play.solvedAt !== null)
-        .sort((a, b) => a.solvedAt - b.solvedAt || (a.browser < b.browser ? -1 : 1))
+    async finished(day, limit) {
+      const plays = (await db.query(dailyPK(day), dailyPlaySK("")))
+        .filter(play => play.solvedAt !== null || play.guesses.length >= limit);
+      const profiles = await db.batchGet(plays.filter(play => play.username).map(play => [accountKey(play.username), "PROFILE"]),
+        "username, isAdmin");
+      const admins = new Set(profiles.filter(profile => profile.isAdmin).map(profile => accountKey(profile.username)));
+      return plays.filter(play => !play.username || !admins.has(accountKey(play.username)))
+        .sort((a, b) => (a.solvedAt ?? Infinity) - (b.solvedAt ?? Infinity) || (a.browser < b.browser ? -1 : 1))
         .map(({ guesses, ...play }) => ({ ...play, tries: guesses.length }));
     },
   };

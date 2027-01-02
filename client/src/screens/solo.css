@@ -51,6 +51,9 @@
 .daily > p { margin: 0; font: 17px/1.4 var(--ui); word-break: keep-all; }
 .daily > .daily-name { padding: 7px 14px; border-radius: 14px; background: #f2f5df; font-size: 15px; overflow-wrap: anywhere; }
 .daily-name b { padding: 0 3px; color: #a34219; }
+.daily > .daily-rate { font-size: 18px; }
+.daily-rate b { padding: 0 6px 0 4px; font-size: 24px; }
+.daily-rate small { color: var(--muted); font-size: 15px; }
 .daily > .daily-next { color: var(--muted); font-size: 15px; }
 .daily > .daily-ranking {
   flex: 1 1 0; min-height: 150px; width: 100%; display: flex; flex-direction: column; gap: 4px;
