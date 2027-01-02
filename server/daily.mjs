@@ -53,6 +53,8 @@ export async function daily(db, req, res, body, send, fail, username) {
     if (body.day !== day) return fail(409, "날짜가 바뀌어 새 단어가 나왔어요.");
     if (!play) return fail(409, "오늘의 단어를 먼저 시작해 주세요.");
     if (play.solvedAt === null) {
+      // 로그아웃했거나 다른 계정으로 바꾼 뒤 맞힌 기록을 시작한 사람의 아이디로 공개하지 않는다.
+      if (play.username && play.username !== username) return fail(403, "이 기록을 시작한 아이디로 로그인해 주세요.");
       if (now - (play.guessedAt ?? 0) < COOLDOWN) return fail(429, "조금만 천천히 입력해 주세요.");
       if (play.guesses.length >= MAX_GUESSES) return fail(400, "오늘의 도전 횟수를 모두 썼어요.");
       const solved = body.text === toJamo(await answerOf(repository, day));

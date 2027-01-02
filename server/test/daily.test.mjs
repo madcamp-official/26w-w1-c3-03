@@ -115,6 +115,33 @@ test("손님으로 시작하고 맞히기 전에 로그인하면 아이디로 �
   assert.equal((await one.guess(toJamo(answer()))).body.play.result.name, "Late_Cat");
 });
 
+test("로그인해서 시작한 기록은 로그아웃하거나 계정을 바꾸면 이어서 할 수 없다", async t => {
+  const { browser, signup, answer } = await setup(t);
+  for (const name of ["Name_A", "Name_B"]) await signup(name);
+  const one = await browser();
+  await one.login("name_a");
+  await one.start();
+  const text = toJamo(answer());
+  await one.logout();
+  assert.equal((await one.guess(text)).status, 403);
+  await one.login("Name_B");
+  assert.equal((await one.guess(text)).status, 403);
+  assert.equal((await one.daily()).body.total, 0);
+  await one.login("Name_A");
+  assert.equal((await one.guess(text)).body.play.result.name, "Name_A");
+});
+
+test("깨진 JSON은 400, DB 오류는 503으로 답하고 DB 오류만 기록한다", async t => {
+  const { app, browser } = await setup(t);
+  const one = await browser();
+  const count = () => app.store.database.prepare("SELECT COUNT(*) AS n FROM server_events WHERE operation='daily'").get().n;
+  const broken = await fetch(app.url + "/api/auth/daily", { method: "POST", body: "{bad",
+    headers: { "Content-Type": "application/json", cookie: "flow_daily=" + one.jar.get("flow_daily") } });
+  assert.deepEqual([broken.status, count()], [400, 0]);
+  app.store.database.exec("DROP TABLE daily_plays");
+  assert.deepEqual([(await one.daily()).status, (await one.start()).status, count()], [503, 503, 2]);
+});
+
 test("한국 시간 자정에 단어가 바뀌고 어제 화면의 답은 받지 않는다", async t => {
   const { browser, answer } = await setup(t, midnight - 2001);
   const one = await browser();
