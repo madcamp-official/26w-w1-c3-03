@@ -16,6 +16,17 @@ for (const [letters, jamo] of keyboardRows) {
   [...letters].forEach((letter, i) => physicalKeys.set("Key" + letter.toUpperCase(), jamo[i]));
 }
 const doubledKeys = new Set(["KeyQ", "KeyW", "KeyE", "KeyR", "KeyT"]);
+
+// 한글 IME가 key를 Process로 보내도 물리 키 위치는 code로 알 수 있다.
+function typedJamo({ code, shiftKey }: KeyboardEvent) {
+  const key = physicalKeys.get(code);
+  return key && shiftKey && doubledKeys.has(code) ? key + key : key;
+}
+// 숫자 줄과 숫자 키패드를 모두 받는다. Num Lock이 꺼진 키패드와 Shift+숫자는 key가 숫자가 아니라서 빠진다.
+function typedDigit({ key, code }: KeyboardEvent) {
+  return (key === "Process" ? code : key).match(/^(?:Digit|Numpad)?([1-9])$/)?.[1];
+}
+
 const labels = {
   baseball: {
     keys: "123456789", submit: "던지기", count: "번 던졌어요.", entry: "입력한 숫자 ",
@@ -120,18 +131,17 @@ export function GuessGame({ name, game, play, partnerNickname, archived, menu }:
       event.preventDefault();
       erase();
     } else {
-      // 한글 IME가 key를 Process로 보내도 물리 키 위치는 code로 알 수 있다.
-      const key = physicalKeys.get(event.code);
+      const key = word ? typedJamo(event) : typedDigit(event);
       if (!key) return;
       event.preventDefault();
-      if (!event.repeat) append(event.shiftKey && doubledKeys.has(event.code) ? key + key : key);
+      if (!event.repeat) append(key);
     }
   });
   useEffect(() => {
-    if (!word || game.phase !== "play" || resigning) return;
+    if (game.phase !== "play" || resigning) return;
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [word, game.phase, resigning]);
+  }, [game.phase, resigning]);
 
   if (game.phase === "over") {
     const won = game.winner === game.mine;
