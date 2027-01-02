@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState, type PointerEvent } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { CatArt } from "../Cats";
 import { SoloGuess } from "./SoloGuess";
 import { clampCat, field, startFish, stepFish, type Falling } from "./waitingGames";
@@ -30,6 +30,7 @@ export function ItemArt({ kind }: { kind: Falling["kind"] }) {
 }
 
 const moods = { happy: 3, scared: 6 };
+const keySpeed = 180; // 방향키를 누르는 동안 1초에 움직이는 길이
 // 매 프레임 다시 그리지 않도록 표정이 바뀔 때만 갱신한다.
 const PlayerCat = memo(function PlayerCat({ expression }: { expression?: number }) {
   return <span className="cat-crop"><CatArt expression={expression} /></span>;
@@ -40,6 +41,8 @@ function FishGame() {
   const [started, start] = useState(false);
   const current = useRef(game);
   const control = useRef({ target: game.cat, direction: 0 });
+  const board = useRef<HTMLDivElement>(null);
+  const [mouse] = useState(() => matchMedia("(hover: hover) and (pointer: fine)").matches);
   const over = !game.lives;
   const playing = started && !over;
 
@@ -51,12 +54,20 @@ function FishGame() {
       const seconds = Math.min(.05, Math.max(0, now - last) / 1000);
       last = now;
       const { direction } = control.current;
-      if (direction) control.current.target = clampCat(control.current.target + direction * 110 * seconds);
+      if (direction) control.current.target = clampCat(control.current.target + direction * keySpeed * seconds);
       current.current = stepFish(current.current, seconds, control.current.target);
       setGame(current.current);
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
+  }, [playing]);
+
+  // 마우스가 게임 칸을 벗어나도 고양이가 따라오도록 창 전체에서 받는다.
+  useEffect(() => {
+    if (!playing) return;
+    const move = (event: PointerEvent) => follow(event.clientX);
+    window.addEventListener("pointermove", move);
+    return () => window.removeEventListener("pointermove", move);
   }, [playing]);
 
   useEffect(() => {
@@ -89,9 +100,9 @@ function FishGame() {
     };
   }, []);
 
-  function follow(event: PointerEvent<HTMLElement>) {
-    const { left, width } = event.currentTarget.getBoundingClientRect();
-    control.current.target = clampCat((event.clientX - left) / width * field.width);
+  function follow(x: number) {
+    const { left, width } = board.current!.getBoundingClientRect();
+    control.current.target = clampCat((x - left) / width * field.width);
   }
   function restart() {
     current.current = startFish();
@@ -100,44 +111,39 @@ function FishGame() {
     start(true);
   }
 
-  return <section className="fish-game">
+  return <section className="fish-game" data-phase={over ? "over" : playing ? "playing" : "ready"}
+    onPointerDown={event => {
+      if (over) return;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      follow(event.clientX);
+      start(true);
+    }}>
     <div className="fish-score">
       <strong>{game.score}점</strong>
       <span role="img" aria-label={"남은 기회 " + game.lives + "번"}>
         {[1, 2, 3].map(n => <i key={n} className={n <= game.lives ? undefined : "lost"}>♥</i>)}</span>
     </div>
-    <div className="fish-area">
-      <div className="fish-field" data-mood={game.mood}
-        onPointerDown={event => {
-          if (over) return;
-          event.currentTarget.setPointerCapture(event.pointerId);
-          follow(event);
-          start(true);
-        }}
-        onPointerMove={event => { if (playing) follow(event); }}>
-        <svg viewBox={`0 0 ${field.width} ${field.height}`} aria-hidden="true">
-          {game.items.map(({ id, kind, x, y }) =>
-            <g key={id} transform={`translate(${x - field.item / 2} ${y - field.item / 2}) scale(${field.item / 40})`}>
-              <ItemArt kind={kind} /></g>)}
-        </svg>
-        <div className="fish-cat" style={{ width: field.cat + "%", left: game.cat - field.cat / 2 + "%" }}>
-          <PlayerCat expression={over ? 5 : game.mood && moods[game.mood]} />
-        </div>
-        {!started && <div className="fish-note">
-          <h2>생선을 받아라냥!</h2>
-          <p>손가락으로 고양이를 좌우로 움직여요.</p>
-          <ul>
-            {([["fish", "1점"], ["gold", "5점"], ["cucumber", "피하기"]] as const).map(([kind, label]) => <li key={kind}>
-              <svg viewBox="0 0 40 40" aria-hidden="true"><ItemArt kind={kind} /></svg>{label}</li>)}
-          </ul>
-          <b>눌러서 시작</b>
-        </div>}
-        {over && <div className="fish-note">
-          <h2 role="status">{game.score}점이다냥!</h2>
-          <p>오이에 세 번 놀랐어요.</p>
-          <button onClick={restart}>한 판 더</button>
-        </div>}
+    <div className="fish-field" ref={board} data-mood={game.mood}>
+      <svg viewBox={`0 0 ${field.width} ${field.height}`} aria-hidden="true">
+        {game.items.map(({ id, kind, x, y }) =>
+          <g key={id} transform={`translate(${x - field.item / 2} ${y - field.item / 2}) scale(${field.item / 40})`}>
+            <ItemArt kind={kind} /></g>)}
+      </svg>
+      <div className="fish-cat" style={{ width: field.cat + "%", left: game.cat - field.cat / 2 + "%" }}>
+        <PlayerCat expression={over ? 5 : game.mood && moods[game.mood]} />
       </div>
+    </div>
+    {/* 좁은 화면에서는 게임 칸 위에 겹치고, PC에서는 옆에 두어 게임 중에도 보인다. */}
+    <div className="fish-note">
+      <h2 role="status">{over ? game.score + "점이다냥!" : "생선을 받아라냥!"}</h2>
+      {over ? <p>오이에 세 번 놀랐어요.</p> : <>
+        <p>{mouse ? "마우스나 방향키로" : "손가락으로"} 고양이를 좌우로 움직여요.</p>
+        <ul>
+          {([["fish", "1점"], ["gold", "5점"], ["cucumber", "피하기"]] as const).map(([kind, label]) => <li key={kind}>
+            <svg viewBox="0 0 40 40" aria-hidden="true"><ItemArt kind={kind} /></svg>{label}</li>)}
+        </ul>
+      </>}
+      {over ? <button onClick={restart}>한 판 더</button> : !started && <b>눌러서 시작</b>}
     </div>
   </section>;
 }

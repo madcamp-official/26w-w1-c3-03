@@ -89,13 +89,13 @@
 .daily-ranking li > div { flex: none; text-align: right; font-size: 14px; }
 .daily-ranking li div small { display: block; font-size: 12px; }
 
-/* PC에서는 게임판이나 기록을 왼쪽에 크게, 안내와 버튼을 오른쪽에 둔다. */
+/* PC에서는 게임판이나 기록을 왼쪽에 크게, 안내와 버튼을 오른쪽에 둔다. 대기 화면의 숫자야구도 같다. */
 @media (min-width: 800px) {
   .solo > header { min-height: 64px; padding-inline: 28px 20px; }
   .solo > header p { font-size: 24px; }
   .solo > header button { font-size: 18px; }
   .solo > .solo-heading { max-width: 1080px; padding: 20px 28px 0; }
-  .waiting-game.solo > :is(section, .solo-status, .solo-result) { max-width: 1080px; }
+  .waiting-game > :is(section, .solo-status, .solo-result) { max-width: 1080px; }
   .solo > .solo-status { padding-inline: 28px; font-size: 21px; }
   .waiting-game > .solo-result { padding-inline: 28px; }
   .solo-result .game-actions { max-width: 480px; margin-inline: auto; }
@@ -112,22 +112,22 @@
   .solo-choices button b { font-size: 25px; }
   .solo-choices span small { font-size: 16px; }
 
-  .solo > .game-panel { padding: 20px 28px 24px; }
-  .solo > .game-panel:has(> :is(.board-space, .darts-area, .guess-records, .daily-ranking)) {
+  .waiting-game > .game-panel { padding: 20px 28px 24px; }
+  .waiting-game > .game-panel:has(> :is(.board-space, .darts-area, .guess-records, .daily-ranking)) {
     position: relative; justify-content: safe center; gap: 18px; padding-left: calc(var(--side) + 56px);
     --side: 55%;
   }
-  .solo > .game-panel:has(> :is(.guess-records, .daily-ranking)) { --side: 44%; }
-  .solo > .game-panel > :is(.board-space, .darts-area, .guess-records, .daily-ranking) {
+  .waiting-game > .game-panel:has(> :is(.guess-records, .daily-ranking)) { --side: 44%; }
+  .waiting-game > .game-panel > :is(.board-space, .darts-area, .guess-records, .daily-ranking) {
     position: absolute; inset: 20px auto 24px 28px; width: var(--side); min-height: 0;
   }
-  .solo > .game-panel > .guess-records { padding: 14px 16px; border: 1.5px solid; border-radius: 18px; background: white; }
-  .solo > .game-panel > .guess-records > b { font: 18px var(--ui); }
-  .solo > .game-panel .game-title { display: block; }
-  .solo > .game-panel h2 { font-size: 36px; word-break: keep-all; }
-  .solo > .game-panel > p { font-size: 20px; }
+  .waiting-game > .game-panel > .guess-records { padding: 14px 16px; border: 1.5px solid; border-radius: 18px; background: white; }
+  .waiting-game > .game-panel > .guess-records > b { font: 18px var(--ui); }
+  .waiting-game > .game-panel .game-title { display: block; }
+  .waiting-game > .game-panel h2 { font-size: 36px; word-break: keep-all; }
+  .waiting-game > .game-panel > p { font-size: 20px; }
   .solo .move-controls { font-size: 20px; }
-  .solo .baseball-rules { font-size: 16px; }
+  .waiting-game .baseball-rules { font-size: 16px; }
   .solo .darts-scores { flex-direction: column; }
   .solo .darts-scores div { flex: none; }
   .solo .yacht-game > .yacht-hint { font-size: 20px; }

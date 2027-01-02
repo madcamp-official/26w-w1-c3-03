@@ -23,7 +23,17 @@ export function clampCat(x: number) {
   return Math.max(field.cat / 2, Math.min(field.width - field.cat / 2, x));
 }
 
-// target은 손가락이 가리키는 자리다. 시간이 지날수록 빨리 떨어지고 오이가 늘어난다.
+// 5초마다 한 단계씩 빨라진다. 떨어지는 간격도 함께 줄여야 빨라진 만큼 어려워진다.
+export function fishPace(time: number) {
+  const level = Math.floor(time / 5);
+  return {
+    speed: Math.min(480, 55 * 1.4 ** level),
+    interval: Math.max(.18, .95 * .76 ** level),
+    cucumbers: Math.min(.5, .22 + level * .05),
+  };
+}
+
+// target은 손가락이나 마우스가 가리키는 자리다.
 export function stepFish(game: FishGame, seconds: number, target: number, random = Math.random): FishGame {
   if (!game.lives) return game;
   const time = game.time + seconds;
@@ -31,7 +41,8 @@ export function stepFish(game: FishGame, seconds: number, target: number, random
   const cat = game.cat + Math.sign(distance) * Math.min(Math.abs(distance), catSpeed * seconds);
   const next = { ...game, time, cat, mood: time < game.moodUntil ? game.mood : undefined };
 
-  const drop = Math.min(130, 55 + time * 1.2) * seconds;
+  const { speed, interval, cucumbers } = fishPace(time);
+  const drop = speed * seconds;
   next.items = [];
   for (const item of game.items) {
     const y = item.y + drop;
@@ -46,7 +57,6 @@ export function stepFish(game: FishGame, seconds: number, target: number, random
   }
 
   if (time >= game.nextAt) {
-    const cucumbers = Math.min(.45, .22 + time * .004);
     const pick = random();
     const edge = field.item / 2;
     next.items.push({
@@ -55,7 +65,7 @@ export function stepFish(game: FishGame, seconds: number, target: number, random
       x: edge + random() * (field.width - field.item),
     });
     next.nextId = game.nextId + 1;
-    next.nextAt = time + Math.max(.38, .95 - time * .012);
+    next.nextAt = time + interval;
   }
   return next;
 }
