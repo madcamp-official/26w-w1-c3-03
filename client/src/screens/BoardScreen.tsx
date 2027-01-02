@@ -575,9 +575,12 @@ export function BoardScreen({ home }: { home: () => void }) {
     onClick={() => writePost()}>＋　{category === "홍보" ? "홍보하기" : "글쓰기"}</button>;
   return <main className="community" data-wide={wide}>
     {wide && <header className="board-desktop">
-      <button className="board-home" disabled={locked} onClick={home} aria-label="몰입 냥이 홈으로">
-        <BoardCat index={2} /><b>몰입 냥이</b>
-      </button>
+      <div className="board-brand">
+        <button type="button" className="board-home" disabled={locked} onClick={home} aria-label="몰입 냥이 홈으로" title="홈으로">
+          <BoardCat index={2} /><b>몰입 냥이</b>
+        </button>
+        <span className="board-location">몰캠 게시판</span>
+      </div>
       <div inert={locked}><Filters value={category} select={filter} /></div>
       {writeButton}
     </header>}
