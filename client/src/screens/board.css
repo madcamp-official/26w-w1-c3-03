@@ -53,6 +53,27 @@
 .thread h3 { font:21px var(--ui); border-top:1px solid; padding:18px 0 6px; margin-top:30px }
 .thread article { padding:12px 0 15px; border-bottom:1px solid #deded4 }
 .thread article p { margin-left:43px }
+.board-byline,.board-tools,.board-reply-edit > div,.board-confirm > div { display:flex; align-items:center }
+.board-byline { justify-content:space-between; gap:6px; flex-wrap:wrap }
+.board-byline .post-author { font-size:13px; word-break:keep-all }
+.board-tools { flex:none; margin-left:auto; background:#f1f1e5; border-radius:24px }
+.board-tools button,.board-reply-edit button { min-height:40px; padding:0 12px; font:700 13px var(--text) }
+.board-tools button:hover,.board-reply-edit button:not(.board-action):hover { background:#e6e7d7 }
+.board-tools .board-danger { color:#a13721 }
+.board-reply-edit { margin-top:10px; padding:12px; border-radius:16px; border:1px solid #627a40; background:white }
+.board-reply-edit:focus-within { box-shadow:0 0 0 3px var(--green) }
+.community .board-reply-edit textarea { max-height:28dvh; overflow-y:auto }
+.board-reply-edit > div { gap:6px; margin-top:6px }
+.board-reply-edit small { margin-right:auto; color:var(--muted) }
+dialog.board-confirm {
+  inset:0; margin:auto; transform:none; width:min(356px,92vw); height:fit-content; max-height:92dvh;
+  padding:28px 20px 20px; border-radius:24px; box-shadow:0 16px 60px #17191430;
+}
+.board-confirm h2 { font:26px/1.2 var(--ui) }
+.board-confirm p { margin:14px 0 22px; font:500 15px/1.6 var(--text); color:var(--muted) }
+.board-confirm > div { gap:10px }
+.board-confirm button { flex:1; min-height:48px; background:#ececdf; font:700 16px var(--text) }
+.board-confirm button:last-child { background:#ad3f29; color:white }
 .community form { display:flex; flex:none; margin:10px 16px max(12px,3cqh,env(safe-area-inset-bottom)); padding:6px 7px 6px 16px; border-radius:40px; background:white; border:1.5px solid }
 .community textarea { min-width:0; width:100%; background:transparent; border:none; color:inherit; font:500 16px/1.6 var(--text) }
 .community form button { background:var(--green); color:var(--ink); flex:none; min-width:70px }

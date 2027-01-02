@@ -107,6 +107,9 @@ export function BoardScreen({ home }: { home: () => void }) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [more, setMore] = useState(false);
   const [post, setPost] = useState<Post>();
+  const [editingReply, editReply] = useState<{ id: number; text: string }>();
+  const [deleting, setDeleting] = useState<Entry>();
+  const confirmDelete = useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [draftCategory, setDraftCategory] = useState("잡담");
@@ -120,6 +123,7 @@ export function BoardScreen({ home }: { home: () => void }) {
   const list = useRef<HTMLDivElement>(null);
   const bottom = useRef(false);
   const writing = view === "write";
+  const editingPost = writing && !!post;
   const promoting = draftCategory === "홍보";
   const url = promoting ? projectUrl(link.trim()) : undefined;
   const postTitle = (promoting && team.trim() ? "[" + team.trim() + "] " : "") + title.trim();
@@ -140,10 +144,29 @@ export function BoardScreen({ home }: { home: () => void }) {
       else sessionStorage.removeItem(key);
     } catch { /* The in-memory draft still survives navigation within the board. */ }
   }
-  function openPost(id: number) {
+  function restoreComment(id: number) {
     let draft = drafts.current.get(id) ?? "";
     try { draft = sessionStorage.getItem("flowcat.comment." + id) ?? draft; } catch { /* Storage unavailable */ }
-    go("forward", () => { setBody(draft); change(id); });
+    setBody(draft);
+  }
+  function openPost(id: number) {
+    go("forward", () => { restoreComment(id); change(id); });
+  }
+  function editPost(item: Post) {
+    const promo = item.category === "홍보";
+    const prefix = promo && item.title.match(/^\[([^\]]{1,40})\] (.+)$/);
+    const suffix = promo && item.body.match(/\n\n(https?:\/\/\S+)$/);
+    const hasLink = suffix && projectUrl(suffix[1])?.href === suffix[1];
+    setTeam(prefix ? prefix[1] : "");
+    setTitle(prefix ? prefix[2] : item.title);
+    setLink(hasLink ? suffix[1] : "");
+    setBody(hasLink ? item.body.slice(0, suffix.index) : item.body);
+    setDraftCategory(item.category);
+    setError(""); change("write");
+  }
+  function leaveEditor(id: number) {
+    setTitle(""); setTeam(""); setLink(""); setError("");
+    restoreComment(id); change(id);
   }
   function writePost(group = category) {
     go("forward", () => {
@@ -153,6 +176,14 @@ export function BoardScreen({ home }: { home: () => void }) {
   }
   function back() {
     if (saving) return;
+    if (deleting) { confirmDelete.current?.close(); return; }
+    if (editingReply) { editReply(undefined); setError(""); return; }
+    if (writing && post) {
+      if ((postTitle !== post.title || postBody !== post.body || draftCategory !== post.category) &&
+        !window.confirm("수정한 내용을 저장하지 않고 돌아갈까요?")) return;
+      leaveEditor(post.id);
+      return;
+    }
     if (view === null) return home();
     if (writing && (title.trim() || body.trim() || team.trim() || link.trim()) && !window.confirm("작성 중인 글을 지울까요?")) return;
     go("back", () => {
@@ -164,7 +195,7 @@ export function BoardScreen({ home }: { home: () => void }) {
   const [before, setBefore] = useState<number>();
   const loadedPage = useRef<number>(undefined);
   const refreshDue = useRef(false);
-  const newestId = useEffectEvent(() => posts[0]?.id);
+  const oldestId = useEffectEvent(() => posts.at(-1)?.id);
   useEffect(() => {
     if (writing) return;
     let active = true;
@@ -183,29 +214,25 @@ export function BoardScreen({ home }: { home: () => void }) {
           if (active) setPost(detail);
           return;
         }
-        const newest = newestId();
+        const oldest = oldestId();
         const query = new URLSearchParams(params);
         if (older) query.set("before", String(older));
         const fresh: Post[] = [];
-        // A suspended tab may have missed more than one page of new posts.
+        // Reconcile edits, moves and deletions across all pages already on screen.
         while (active) {
           const feed: Feed = await request("?" + query);
           if (!active) return;
           fresh.push(...feed.posts);
           const last = feed.posts.at(-1);
-          if (!older && newest && last && last.id > newest && feed.more) {
+          if (!older && oldest && last && last.id > oldest && feed.more) {
             query.set("before", String(last.id));
             continue;
           }
           if (older) loadedPage.current = older;
-          if (older || !newest) setMore(feed.more);
+          setMore(feed.more);
           setAlias(feed.cat);
-          setPosts(prev => {
-            if (older) return [...prev, ...fresh];
-            const oldest = fresh.at(-1)?.id;
-            return oldest ? [...fresh, ...prev.filter(p => p.id < oldest)] : prev;
-          });
-          if (!background || !newest) setError("");
+          setPosts(prev => older ? [...prev, ...fresh] : fresh);
+          if (!background || !oldest) setError("");
           break;
         }
       } catch {
@@ -224,8 +251,8 @@ export function BoardScreen({ home }: { home: () => void }) {
       window.clearTimeout(retry);
       void load(undefined, true);
     }
-    function onEvent(event: string, post: { category: string }) {
-      if (event === "board_post" && (category === "전체" || category === post.category)) refresh();
+    function onEvent(event: string, post: { category: string; previous?: string }) {
+      if (event === "board_post" && (category === "전체" || category === post.category || category === post.previous)) refresh();
     }
     if (view === null) {
       socket.onAny(onEvent);
@@ -233,7 +260,7 @@ export function BoardScreen({ home }: { home: () => void }) {
       document.addEventListener("visibilitychange", refresh);
     }
     const older = before && loadedPage.current !== before ? before : undefined;
-    void load(older, view === null && !older && !!newestId());
+    void load(older, view === null && !older && !!oldestId());
     return () => {
       active = false;
       if (view === null && (busy || retry !== undefined)) refreshDue.current = true;
@@ -258,6 +285,15 @@ export function BoardScreen({ home }: { home: () => void }) {
     if (saving || !body.trim() || (writing && !canPost)) return;
     setSaving(true); setError("");
     try {
+      if (writing && post) {
+        await request("?id=" + post.id, { action: "edit", title: postTitle, body: postBody, category: draftCategory });
+        const updated = { ...post, title: postTitle, body: postBody, category: draftCategory };
+        setPost(updated);
+        setPosts(items => items.map(item => item.id === post.id ? { ...updated, replies: post.comments.length } : item)
+          .filter(item => category === "전체" || category === item.category));
+        leaveEditor(post.id);
+        return;
+      }
       const result = await request(writing ? "" : "?id=" + view, writing ? { title: postTitle, body: postBody, category: draftCategory } : { body });
       setTitle(""); setBody("");
       if (writing) {
@@ -274,13 +310,59 @@ export function BoardScreen({ home }: { home: () => void }) {
       setError(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : "등록하지 못했어요. 다시 시도해 주세요.");
     } finally { setSaving(false); }
   }
+  async function changeEntry(action: "edit" | "delete") {
+    if (!post || saving) return;
+    const target = action === "delete" ? deleting : editingReply;
+    if (!target) return;
+    const commentId = target.id === post.id ? undefined : target.id;
+    const text = action === "edit" ? editingReply?.text.trim() : undefined;
+    if (action === "edit" && !text) return;
+    setSaving(true); setError("");
+    try {
+      await request("?id=" + post.id, { action, commentId, body: text });
+      if (!commentId) {
+        updateComment("");
+        setPosts(items => items.filter(item => item.id !== post.id));
+        setPost(undefined); change(null);
+      } else {
+        const comments = text ? post.comments.map(c => c.id === commentId ? { ...c, body: text } : c)
+          : post.comments.filter(c => c.id !== commentId);
+        setPost({ ...post, comments });
+        setPosts(items => items.map(item => item.id === post.id ? { ...item, replies: comments.length } : item));
+        editReply(undefined);
+        reload(v => v + 1);
+      }
+    } catch (e) {
+      setError(e instanceof Error && /[가-힣]/.test(e.message) ? e.message : "변경하지 못했어요. 다시 시도해 주세요.");
+    } finally {
+      setSaving(false);
+      if (action === "delete") confirmDelete.current?.close();
+    }
+  }
+  function byline(item: Entry) {
+    const isPost = item.id === post?.id;
+    const kind = isPost ? "게시글" : "댓글";
+    return <div className="board-byline">
+      <Author item={item} />
+      {!!item.mine && !editingReply && <div className="board-tools">
+        <button disabled={saving} aria-label={kind + " 수정"} onClick={() => {
+          setError("");
+          if (isPost && post) editPost(post);
+          else editReply({ id: item.id, text: item.body });
+        }}>수정</button>
+        <button disabled={saving} aria-label={kind + " 삭제"} className="board-danger" onClick={() => {
+          setDeleting(item); confirmDelete.current?.showModal();
+        }}>삭제</button>
+      </div>}
+    </div>;
+  }
   return <main className="community">
     <header>
       <button aria-label="뒤로 가기" disabled={saving} onClick={back}>←</button>
-      <h1>{writing ? promoting ? "홍보 글쓰기" : "글쓰기" : "몰캠 게시판"}</h1>
-      {writing ? <button className="board-action" disabled={saving || !canPost} onClick={submit}>등록</button>
+      <h1>{editingPost ? "게시글 수정" : writing ? promoting ? "홍보 글쓰기" : "글쓰기" : "몰캠 게시판"}</h1>
+      {writing ? <button className="board-action" disabled={saving || !canPost} onClick={submit}>{editingPost ? "저장" : "등록"}</button>
         : view === null ? <button className="board-action" onClick={() => writePost()}>{category === "홍보" ? "＋ 홍보하기" : "＋ 글쓰기"}</button>
-        : post && <button className="board-tag" onClick={() => { if (!saving) { filter(post.category); back(); } }}>{post.category}</button>}
+        : post && <button className="board-tag" disabled={saving || !!editingReply} onClick={() => { filter(post.category); back(); }}>{post.category}</button>}
     </header>
     {error && <div role="alert">{error} {error === "불러오지 못했어요." && <button onClick={() => reload(v => v + 1)}>다시 시도</button>}</div>}
     <section hidden={view !== null} className="board-feed">
@@ -336,18 +418,27 @@ export function BoardScreen({ home }: { home: () => void }) {
       <p>{alias !== undefined && <BoardCat index={alias} />}<span>공개 별명 · {authorName}<br />개인정보는 적지 말아 주세요.</span></p>
     </section> : view !== null && (post ? <>
       <div className="board-scroll thread" ref={thread}>
-        <Author item={post} /><h2>{post.title}</h2>
+        {byline(post)}<h2>{post.title}</h2>
         {post.category === "홍보" ? <>
           <ProjectBody text={post.body} />
           <PromoShare title={post.title} body={post.body} />
         </> : <p>{post.body}</p>}
         <h3>댓글 {post.comments.length}</h3>
         {post.comments.map(reply => <article key={reply.id}>
-          <Author item={reply} /><p>{reply.body}</p>
+          {byline(reply)}
+          {editingReply?.id === reply.id ? <div className="board-reply-edit">
+            <textarea autoFocus rows={2} aria-label="댓글 수정 내용" maxLength={200} readOnly={saving}
+              value={editingReply.text} onChange={e => editReply({ id: reply.id, text: e.target.value })} />
+            <div><small>{editingReply.text.length} / 200</small>
+              <button disabled={saving} onClick={() => { editReply(undefined); setError(""); }}>취소</button>
+              <button className="board-action" disabled={saving || !editingReply.text.trim()}
+                onClick={() => changeEntry("edit")}>저장</button>
+            </div>
+          </div> : <p>{reply.body}</p>}
         </article>)}
         {!post.comments.length && <div className="board-empty"><BoardCat index={1} />첫 댓글을 남겨 보세요!</div>}
       </div>
-      <form onSubmit={e => { e.preventDefault(); void submit(); }}>
+      {!editingReply && <form onSubmit={e => { e.preventDefault(); void submit(); }}>
         <div className="comment-draft">
           <textarea rows={1} readOnly={saving} aria-label="댓글" placeholder="댓글을 적어 주세요" maxLength={200}
             value={body} onChange={e => updateComment(e.target.value)}
@@ -360,7 +451,16 @@ export function BoardScreen({ home }: { home: () => void }) {
           {body && <small>{body.length} / 200</small>}
         </div>
         <button disabled={!body.trim() || saving}>등록</button>
-      </form>
+      </form>}
     </> : !error && <p role="status">불러오는 중…</p>)}
+    <dialog className="board-confirm" ref={confirmDelete} aria-labelledby="delete-title" aria-describedby="delete-note"
+      onCancel={e => { if (saving) e.preventDefault(); }} onClose={() => setDeleting(undefined)}>
+      <h2 id="delete-title">{deleting?.id === post?.id ? "게시글을 삭제할까요?" : "댓글을 삭제할까요?"}</h2>
+      <p id="delete-note">{post && deleting?.id === post.id && post.comments.length > 0 && <>
+        댓글 {post.comments.length}개도 함께 삭제돼요.<br />
+      </>}삭제한 내용은 복구할 수 없어요.</p>
+      <div><button disabled={saving} onClick={() => confirmDelete.current?.close()}>취소</button>
+        <button disabled={saving} onClick={() => changeEntry("delete")}>{saving ? "삭제 중…" : "삭제하기"}</button></div>
+    </dialog>
   </main>;
 }
