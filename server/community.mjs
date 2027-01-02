@@ -32,7 +32,7 @@ function validPhoto(photo){
   return false;
 }
 
-export async function community(db,req,res,body,send,fail,onBoardPost) {
+export async function community(db,req,res,body,send,fail,onBoardPost,username) {
   const board=boardRepository(db),query=new URLSearchParams(req.url.split("?")[1]);
   const cookie=req.headers.cookie?.match(/(?:^|;\s*)flow_board=([a-f0-9]{48})(?:;|$)/)?.[1];
   const key=cookie??randomBytes(24).toString("hex");
@@ -40,13 +40,16 @@ export async function community(db,req,res,body,send,fail,onBoardPost) {
     const secure=req.socket.encrypted||req.headers["x-forwarded-proto"]==="https";
     res.setHeader("Set-Cookie","flow_board="+key+"; Path=/api/auth/board; Max-Age=31536000; HttpOnly; SameSite=Lax"+(secure?"; Secure":""));
   }
-  const owner=createHash("sha256").update(key).digest("hex"),cat=parseInt(owner.slice(0,8),16)%catalog.cats.length;
+  // Only the validated session identifies an account. Never inherit ownership from a shared browser.
+  const browser=createHash("sha256").update(key).digest("hex");
+  const owner=username?createHash("sha256").update("board:account:"+username.toLowerCase()).digest("hex"):browser;
+  const cat=parseInt(browser.slice(0,8),16)%catalog.cats.length;
   const writing=req.method==="POST",id=Number(query.get("id")),group=writing?body?.category:query.get("category");
   if(query.has("id")&&(!Number.isSafeInteger(id)||id<1))return fail(400,"글 번호를 확인해 주세요.");
   if(writing&&id&&body?.reaction!==undefined){
     const {reaction:emoji,on,entry=id}=body;
     if(!boardEmojis.includes(emoji)||typeof on!=="boolean"||!Number.isSafeInteger(entry)||entry<1)return fail(400,"이모지를 확인해 주세요.");
-    const result=await board.react({post:id,entry,author:owner,emoji,on,limit:boardReactionLimit});
+    const result=await board.react({post:id,entry,author:browser,emoji,on,limit:boardReactionLimit});
     if(result.status===404)return fail(404,"글을 찾을 수 없어요.");
     if(result.status===409)return fail(409,"이모지는 "+boardReactionLimit+"개까지 달 수 있어요.");
     return send(200,{reactions:publicReactions(result.reactions,result.mine)});
@@ -70,7 +73,7 @@ export async function community(db,req,res,body,send,fail,onBoardPost) {
     }
     if(changing){
       const result=await board.change({id,commentId,owner,action,title,photo,body:text,category:group});
-      if(result.status===403)return fail(403,"작성한 브라우저에서만 수정하거나 삭제할 수 있어요.");
+      if(result.status===403)return fail(403,"작성자만 수정하거나 삭제할 수 있어요. 로그인 계정을 확인해 주세요.");
       if(result.status===404)return fail(404,"글이나 댓글을 찾을 수 없어요.");
       onBoardPost?.({id,action,commentId,category:comment||action==="delete"?result.category:group,previous:result.category});
       return send(200,{id});
@@ -83,7 +86,7 @@ export async function community(db,req,res,body,send,fail,onBoardPost) {
   }
   if(id){
     const post=await board.post(id);if(!post)return fail(404,"글을 찾을 수 없어요.");
-    const [comments,reacted]=await Promise.all([board.comments(id),board.reacted(id,owner)]);
+    const [comments,reacted]=await Promise.all([board.comments(id),board.reacted(id,browser)]);
     const detail=entry=>({...publicEntry(entry,owner),reactions:publicReactions(entry.reactions,reacted[entry.id]??[])});
     return send(200,{...detail(post),...(post.photo&&{photo:post.photo}),comments:comments.map(c=>({...detail(c),writer:Number(c.author===post.author)}))});
   }

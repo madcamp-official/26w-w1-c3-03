@@ -61,7 +61,7 @@ function Tiles({ text, marks }: Guess) {
   </span>;
 }
 
-function Records({ guesses, title, kind, empty }: { guesses: Guess[]; title: string; kind: GuessKind; empty: string }) {
+export function Records({ guesses, title, kind, empty }: { guesses: Guess[]; title: string; kind: GuessKind; empty: string }) {
   return <div className="guess-records">
     <b>{title}</b>
     {guesses.length ? <ol aria-label={title + " 기록"}>
