@@ -9,8 +9,9 @@ import type { Guess, GuessKind } from "../types";
 import { Answer, BaseballRules, Records, useGuess } from "./GuessGame";
 import { Countdown } from "./Countdown";
 import { useSecondsLeft } from "./useSecondsLeft";
+import type { RankProps } from "./RankingScreen";
 import { SoloResult } from "./SoloResult";
-import { formatTime, saveRecord } from "./soloRecords";
+import { formatTime, saveRecord, useRankingAtEnd } from "./soloRecords";
 import { drawDigits, judgeDigits } from "./waitingGames";
 
 // 단어 목록은 화면에 넣지 않으므로 판마다 서버에서 하나씩 받는다.
@@ -22,16 +23,19 @@ async function requestWord(): Promise<string> {
 
 type Round = { answer: string; startedAt: number };
 
-// timed면 3초를 센 뒤 걸린 시간을 재고 최고 기록을 남긴다. 대기 화면에서는 바로 시작하고 시간을 재지 않는다.
-export function SoloGuess({ kind, timed }: { kind: GuessKind; timed?: boolean }) {
+// rank가 있으면 3초를 센 뒤 걸린 시간을 재고 최고 기록과 랭킹을 남긴다. 대기 화면에서는 바로 시작하고 시간을 재지 않는다.
+export function SoloGuess({ kind, rank }: { kind: GuessKind; rank?: RankProps }) {
+  const timed = !!rank;
   const word = kind === "word";
   const startRound = (answer: string): Round => ({ answer, startedAt: Date.now() + (timed ? catalog.prepareSeconds * 1000 : 0) });
   const drawBaseball = () => startRound(drawDigits(rules.baseball.length));
   const [round, setRound] = useState(() => word ? undefined : drawBaseball());
   const [failed, fail] = useState(false);
   const [guesses, setGuesses] = useState<Guess[]>([]);
-  const [finished, finish] = useState<{ time?: number; fresh?: boolean }>();
-  const solved = finished && "time" in finished;
+  const [finished, finish] = useState<{ scores?: number[]; fresh?: boolean }>();
+  const scores = finished?.scores; // 걸린 시간(ms) 하나. 정답을 봤으면 없다.
+  const solved = !!scores;
+  useRankingAtEnd(timed && solved, () => rank!.onRank(scores!, scores![0]));
 
   useEffect(() => {
     if (round || failed) return;
@@ -48,7 +52,7 @@ export function SoloGuess({ kind, timed }: { kind: GuessKind; timed?: boolean })
     setGuesses([...guesses, { text, marks }]);
     if (word ? marks.some(mark => mark !== 2) : marks[0] !== rules.baseball.length) return;
     const time = Date.now() - round.startedAt;
-    finish({ time, fresh: timed && saveRecord(kind, time) });
+    finish({ scores: [time], fresh: timed && saveRecord(kind, time) });
   } });
 
   function restart() {
@@ -58,6 +62,7 @@ export function SoloGuess({ kind, timed }: { kind: GuessKind; timed?: boolean })
   }
 
   const desktop = useContext(SoloDesktop);
+  const result = <SoloResult kind={kind} value={scores?.[0]} fresh={finished?.fresh} again={restart} rank={rank && scores && { ...rank, scores }} />;
   if (failed) return <section className="game-panel guess-game">
     <p role="alert">단어를 불러오지 못했어요.</p>
     <div className="game-actions"><button onClick={() => fail(false)}>다시 시도</button></div>
@@ -68,7 +73,7 @@ export function SoloGuess({ kind, timed }: { kind: GuessKind; timed?: boolean })
     {finished && <div className="pc-answer">
       <h2>{solved ? guesses.length + "번 만에 맞혔다냥!" : "다음엔 맞혀 보자냥!"}</h2>
       <Answer text={round!.answer} />
-      <SoloResult kind={kind} value={finished.time} fresh={finished.fresh} again={restart} />
+      {result}
     </div>}
   </DesktopGuess>;
 
@@ -88,7 +93,7 @@ export function SoloGuess({ kind, timed }: { kind: GuessKind; timed?: boolean })
         {timed && <button disabled={locked} onClick={() => finish({})}>정답 보기</button>}
         <button disabled={!guess.ready} onClick={guess.submit}>{guess.copy.submit}</button>
       </div>
-    </> : timed ? <SoloResult kind={kind} value={finished.time} fresh={finished.fresh} again={restart} />
+    </> : timed ? result
       : <div className="game-actions"><button onClick={restart}>한 판 더</button></div>}
   </section>;
 }

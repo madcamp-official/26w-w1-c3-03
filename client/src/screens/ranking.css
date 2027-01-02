@@ -1,4 +1,4 @@
-/* 혼자 하는 다트와 요트 다이스의 랭킹 화면, 오늘의 단어와 함께 쓰는 이름 등록. */
+/* 혼자 하는 게임의 랭킹 화면, 오늘의 단어와 함께 쓰는 이름 등록. */
 :is(.solo, .solo-pc)[hidden] { display: none; }
 .solo > header .rank-open { margin-left: auto; }
 .ranking-panel > .daily-ranking { flex: 1 1 0; min-height: 150px; width: 100%; margin-bottom: 6px; display: flex; flex-direction: column; }

@@ -7,6 +7,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChatScreen } from "./screens/ChatScreen";
 import { StartScreen, Result } from "./screens/StartScreen";
 import { WaitingScreen } from "./screens/WaitingScreen";
+import { registerPastRecords } from "./screens/soloRecords";
 import { useChat } from "./useChat";
 import { go } from "./motion";
 import "./style.css";
@@ -58,6 +59,8 @@ export function App() {
   const { updateTitle } = chat;
   const { equipped } = album.achievements;
   useEffect(() => updateTitle(equipped), [updateTitle, equipped]);
+  const member = album.isAdmin ? null : album.username;
+  useEffect(() => { if (member) void registerPastRecords(); }, [member]);
   const { track, badge } = album.achievements;
   const { refresh } = album;
   useEffect(() => {
