@@ -62,6 +62,9 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
   const rolled = rolls > 0;
   const canRoll = active && rolls < ROLLS && !(rolled && held.every(Boolean));
   const canPick = active && rolled;
+  // 접기/펼치기는 이번 굴림에만 적용하고 다음 결과가 나오면 다시 펼친다.
+  const [sheet, setSheet] = useState<{ move: number; open: boolean }>();
+  const expanded = !settling && (sheet?.move === move ? sheet.open : rolled && turn === mine);
   const sums = scores.map(totals);
   const round = Math.min(COUNT, Math.min(...counts) + 1);
   const columns = scores.map((_, seat) => seat);
@@ -93,7 +96,7 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
     </button>;
   }
 
-  return <div className={"yacht-table" + (over ? " over" : "")}><div className="yacht-layout">
+  return <div className={"yacht-table" + (over ? " over" : "")}><div className="yacht-layout" data-expanded={expanded}>
     {!over && <>
       {/* 차례가 바뀐 직후에는 방금 기록한 주사위를 흐리게 보여 준다. */}
       <YachtDice dice={rolled ? dice : last?.dice ?? dice} kept={kept} held={held} move={move} rolled={rolled}
@@ -104,6 +107,10 @@ export function YachtTable({ dice, kept, rolls, scores, mine, turn, names, last,
       <div className="game-actions">
         <button disabled={!canRoll} onClick={() => roll(false)}>
           {!rolled ? "주사위 굴리기" : rolls === ROLLS ? "다 굴렸어요" : <>다시 굴리기 <small>{ROLLS - rolls}번 남음</small></>}</button>
+        <button className="yacht-toggle" aria-expanded={expanded} disabled={settling}
+          onClick={() => setSheet({ move, open: !expanded })}>
+          {expanded ? "족보 접기" : "족보 보기"} <span aria-hidden="true">{expanded ? "⌄" : "⌃"}</span>
+        </button>
         <button disabled={!canPick || category === undefined} onClick={() => category !== undefined && onScore(category)}>
           {canPick && category !== undefined ? categories[category].points(dice) + "점 기록" : "기록하기"}</button>
       </div>
