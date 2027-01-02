@@ -40,6 +40,8 @@ export function changeSplitItems(split, { now, later, hash, room }) {
   split.board_photos.push({ id: String(ids.post), photo: "data:image/jpeg;base64,bmV3" });
 
   split.game_scores.push({ game: "darts", owner: "account:newcomer", name: "NewComer", member: true, score: 180, createdAt: later });
+  split.game_plays.find(item => item.mode === "duel").plays += 2;
+  split.game_plays.push({ day: "2027-01-11", mode_game: "solo#word", mode: "solo", game: "word", plays: 1 });
   split.admin_events.push({ id: ids.event, created_at: later, actor: "server CLI", action: "revoke", target: "FixtureB" });
   return ids;
 }

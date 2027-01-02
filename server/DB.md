@@ -64,6 +64,8 @@ SQLite에는 README의 BIGINT 자동 증가 PK와 DATETIME을 그대로 적용�
 
 혼자 하는 다트, 요트 다이스, 숫자야구, 단어 맞추기의 랭킹은 `game_scores`에 저장한다. `owner`는 회원이면 `account:아이디`, 손님이면 `browser:랭킹 전용 쿠키의 해시:이름`이고, 게임과 `owner`마다 최고 기록 하나만 둔다. `score`는 다트와 요트 다이스는 점수, 숫자야구와 단어 맞추기는 걸린 시간(ms)이며 시간은 짧을수록 좋다. 손님도 같은 표에 있어서 계정 외래키는 두지 않는다. 이 쿠키도 `participants.client_id_hash`와 이어지지 않는다.
 
+미니게임을 시작한 판 수는 `game_plays`에 날짜, 대전/솔로, 게임별로 센다. 누가 했는지는 저장하지 않는다. 세는 기준은 [GAME-PLAYS.md](./GAME-PLAYS.md)에 있다.
+
 ## 개념과 설계 이유
 
 **외래키**는 존재하지 않는 방이나 참여자를 참조하지 못하게 한다. messages의 `(participant_id, room_id)` 복합 외래키는 발신자가 해당 방에 속하도록 보장한다. 모든 연결에서 `PRAGMA foreign_keys = ON`을 명시한다. [SQLite 외래키 문서](https://www.sqlite.org/foreignkeys.html)

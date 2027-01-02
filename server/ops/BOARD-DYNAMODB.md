@@ -34,7 +34,7 @@
 
 ## 이전과 검증
 
-이전 프로그램은 기존 16개 테이블과 선택적인 board_entries, 오늘의 단어의 daily_words·daily_plays·daily_names, 게임 랭킹의 game_scores를 지원한다. 다른 테이블은 여전히 거절한다. board_entries가 있으면 8개 컬럼, 값의 유효성, 댓글이 실제 최상위 글을 가리키는지 검사한다.
+이전 프로그램은 기존 16개 테이블과 선택적인 board_entries, 오늘의 단어의 daily_words·daily_plays·daily_names, 게임 랭킹의 game_scores, 게임 통계의 game_plays를 지원한다. 다른 테이블은 여전히 거절한다. board_entries가 있으면 8개 컬럼, 값의 유효성, 댓글이 실제 최상위 글을 가리키는지 검사한다.
 
 게시글·댓글의 id, parent, category, title, body, author, cat, created를 그대로 보존한다. 댓글 수·두 목록·작성 제한을 원본에서 재구성한다. 작성 제한에는 기준 시각의 최근 60초 기록만 넣고 TTL을 둔다. 게시글·댓글에는 TTL을 넣지 않는다. 다음 번호는 댓글을 포함한 전체 ID 최댓값으로 초기화한다.
 

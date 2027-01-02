@@ -6,6 +6,7 @@ import { createAdmin } from "./admin.mjs";
 import { createBoard } from "./board.mjs";
 import { createDaily } from "./daily.mjs";
 import { createRanking } from "./ranking.mjs";
+import { createGamePlays } from "./gamePlays.mjs";
 
 export async function createDynamoStore({ logger = console, onFailure = () => {}, initialize = false, ...options } = {}) {
   const db = createDynamoClient(options);
@@ -23,7 +24,7 @@ export async function createDynamoStore({ logger = console, onFailure = () => {}
   const account = createAccounts(db), progress = createProgress(db), admin = createAdmin(db);
   const pending = new Set();
   let closing;
-  const database = { driver:"dynamodb", accounts:account.accounts, board:createBoard(db), daily:createDaily(db), ranking:createRanking(db), updateAdmin:account.updateAdmin, ...progress, ...admin,
+  const database = { driver:"dynamodb", accounts:account.accounts, board:createBoard(db), daily:createDaily(db), ranking:createRanking(db), gamePlays:createGamePlays(db), updateAdmin:account.updateAdmin, ...progress, ...admin,
     async probe() { try { const schema=await db.get("SYSTEM","SCHEMA");return schema?.schemaVersion===1&&schema.boardVersion===1; } catch { return false; } },
     async clientError(event) { await admin.appendLog("CLIENT",event); },
     async recordServer(event) { await admin.appendLog("SERVER",event); },
@@ -75,6 +76,7 @@ export async function createDynamoStore({ logger = console, onFailure = () => {}
         ...counters(db,[{day:dayOf(sentAt),bucket:shard(room.id),fields:{messages:1}}]),
       ]));
     },
+    countGame: play => attempt("count_game", () => database.gamePlays.count(play)),
     endRoom(room,endedAt,status="CLOSED") {
       if (!room.databaseRecord) return null;
       return attempt("end_room",()=>db.transact([

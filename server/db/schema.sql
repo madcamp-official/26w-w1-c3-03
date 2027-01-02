@@ -231,6 +231,14 @@ CREATE TABLE IF NOT EXISTS game_scores (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (game, owner)
 ) STRICT, WITHOUT ROWID;
+-- 미니게임을 시작한 판 수. 날짜는 한국 시간 기준 YYYY-MM-DD이고 누가 했는지는 저장하지 않는다.
+CREATE TABLE IF NOT EXISTS game_plays (
+  day TEXT NOT NULL,
+  mode TEXT NOT NULL CHECK (mode IN ('duel', 'solo')),
+  game TEXT NOT NULL,
+  plays INTEGER NOT NULL CHECK (plays > 0),
+  PRIMARY KEY (day, mode, game)
+) STRICT, WITHOUT ROWID;
 -- 로그인하지 않고 맞힌 사람이 오늘의 단어 랭킹에 등록한 이름. 없으면 랭킹에 나오지 않는다.
 CREATE TABLE IF NOT EXISTS daily_names (
   day TEXT NOT NULL,

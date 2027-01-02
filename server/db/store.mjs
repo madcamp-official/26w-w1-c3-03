@@ -2,6 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { gamePlayRepository } from "./gamePlays.mjs";
 
 export const DEFAULT_DB_PATH = fileURLToPath(new URL("../data/campfire.sqlite", import.meta.url));
 const schema = readFileSync(new URL("./schema.sql", import.meta.url), "utf8");
@@ -83,6 +84,10 @@ export function createChatStore({ databasePath = DEFAULT_DB_PATH, logger = conso
     countMessage(room) {
       if (!room.databaseRecord) return null;
       return attempt("count_message", () => statements.countMessage.run(room.databaseRecord.roomId));
+    },
+
+    countGame(play) {
+      return attempt("count_game", () => gamePlayRepository(database).count(play));
     },
 
     endRoom(room, endedAt) {

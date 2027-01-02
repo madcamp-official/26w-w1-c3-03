@@ -34,3 +34,8 @@ export const dailyPlay = ({ day, browser, username, startedAt, guessedAt, solved
 export const rankingPK = game => "RANKING#" + game;
 export const rankingSK = owner => "SCORE#" + owner;
 export const gameScore = ({ name, member, score, createdAt }) => ({ entityType: "GAME_SCORE", name, member, score, createdAt });
+
+// 미니게임 플레이 횟수
+export const gamePlaysPK = day => "PLAYS#" + day;
+export const gamePlaysSK = (mode, game) => mode + "#" + game;
+export const gamePlay = ({ mode, game, plays }) => ({ entityType: "GAME_PLAY", mode, game, plays });

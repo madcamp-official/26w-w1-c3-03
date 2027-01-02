@@ -1,6 +1,6 @@
 # A 담당 Socket.IO 채팅 서버
 
-JavaScript + Socket.IO 서버이다. 대기열, 2인 매칭, 메시지 전달·방 종료, 회원·세션, 도감·업적과 관리자 기능을 제공한다. 프론트 팀원용 계약은 [API.md](./API.md), 관리자 삭제 버튼을 만드는 방법은 [API.md의 안내](./API.md#프론트에서-관리자-삭제-버튼-만들기), SQLite 설명은 [DB.md](./DB.md)에 있다.
+JavaScript + Socket.IO 서버이다. 대기열, 2인 매칭, 메시지 전달·방 종료, 회원·세션, 도감·업적과 관리자 기능을 제공한다. 프론트 팀원용 계약은 [API.md](./API.md), 관리자 삭제 버튼을 만드는 방법은 [API.md의 안내](./API.md#프론트에서-관리자-삭제-버튼-만들기), 미니게임 플레이 통계에서 프론트와 백엔드가 할 일은 [GAME-PLAYS.md](./GAME-PLAYS.md), SQLite 설명은 [DB.md](./DB.md)에 있다.
 
 저장소는 `DB_DRIVER=sqlite|dynamodb`로 선택한다. 기본값과 아직 전환하지 않은 운영 서버는 SQLite다. DynamoDB 어댑터·이전 도구와 개발 테이블 검증은 구현했다. [DYNAMODB.md](./DYNAMODB.md)에 설계와 실행 방법, [운영 전환 절차](./ops/CUTOVER.md)에 남은 운영 작업이 있다.
 
@@ -51,6 +51,7 @@ server/
 │  └─ helpers.mjs            테스트 서버·클라이언트 도우미
 ├─ API.md                    팀원 전달용 API 명세
 ├─ DB.md                     DB 설계와 실행 안내
+├─ GAME-PLAYS.md             미니게임 플레이 통계: 프론트와 백엔드가 할 일
 ├─ .env.example              선택적 환경변수 예시
 ├─ .gitignore                DB 파일 제외
 └─ README.md

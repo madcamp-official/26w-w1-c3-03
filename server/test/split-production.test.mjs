@@ -6,13 +6,13 @@ import { expiringTables, splitDevelopmentTables, splitProductionTables, sqliteTa
 
 test("split production names never overlap development or the live single table", () => {
   const names = Object.values(splitProductionTables);
-  assert.equal(new Set(names).size, 22);
+  assert.equal(new Set(names).size, 23);
   assert.ok(names.every(name => /^flowcat-[a-z-]+-prod$/.test(name) && name !== "flowcat-chat-prod"));
   assert.ok(!names.some(name => Object.values(splitDevelopmentTables).includes(name)));
   assert.ok(expiringTables.every(name => Object.hasOwn(sqliteTables, name)));
 });
 
-test("split production policy lists exactly 22 tables and covers every command the runtime sends", () => {
+test("split production policy lists exactly 23 tables and covers every command the runtime sends", () => {
   const [statement, ...rest] = splitProductionPolicy("123456789012").Statement;
   assert.equal(rest.length, 0);
   assert.deepEqual(statement.Resource.map(arn => arn.split("/")[1]).sort(), Object.values(splitProductionTables).sort());

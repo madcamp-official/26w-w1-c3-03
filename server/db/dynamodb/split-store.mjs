@@ -7,6 +7,7 @@ import { createSplitAdmin } from "./split-admin.mjs";
 import { createSplitAlbum } from "./split-album.mjs";
 import { createSplitBoard } from "./split-board.mjs";
 import { createSplitDaily } from "./split-daily.mjs";
+import { createSplitGamePlays } from "./split-game-plays.mjs";
 import { createSplitRanking } from "./split-ranking.mjs";
 import { createSplitRooms } from "./split-rooms.mjs";
 import { splitDevelopmentTables, splitMigrationMarker, splitProductionTables, validateSplitTable } from "./sqlite-table-schema.mjs";
@@ -69,10 +70,11 @@ export async function createSplitStore({
   const daily = createSplitDaily(storage, { wordsTable: tables.daily_words, playsTable: tables.daily_plays,
     administratorsTable: tables.administrators });
   const ranking = createSplitRanking(storage, { scoresTable: tables.game_scores, administratorsTable: tables.administrators });
+  const gamePlays = createSplitGamePlays(storage, { playsTable: tables.game_plays });
   const rooms = createSplitRooms(storage, chat);
 
   // The existing HTTP and Socket.IO paths use this driver field to dispatch async writes.
-  const database = { driver: "dynamodb", accounts, board, daily, ranking, syncAlbum, syncAchievements, ...admin, probe };
+  const database = { driver: "dynamodb", accounts, board, daily, ranking, gamePlays, syncAlbum, syncAchievements, ...admin, probe };
   const pending = new Set();
   let closing;
   async function attempt(operation, action) {
@@ -97,6 +99,7 @@ export async function createSplitStore({
     driver: "dynamodb", database, track, drain,
     saveRoom: room => attempt("save_room", () => rooms.saveRoom(room)),
     countMessage: (room, sentAt, socketId) => attempt("count_message", () => rooms.countMessage(room, sentAt, socketId)),
+    countGame: play => attempt("count_game", () => gamePlays.count(play)),
     endRoom: (room, endedAt, status) => attempt("end_room", () => rooms.endRoom(room, endedAt, status)),
     close() { return closing ??= drain().finally(() => raw.destroy()); },
   };

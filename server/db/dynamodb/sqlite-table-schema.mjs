@@ -21,6 +21,7 @@ export const sqliteTables = Object.freeze({
   daily_words: ["day"],
   daily_plays: ["day", "browser"],
   game_scores: ["game", "owner"],
+  game_plays: ["day", "mode_game"],
   admin_events: ["id"],
   client_errors: ["id"],
   album_error_details: ["error_id"],

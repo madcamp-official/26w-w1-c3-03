@@ -24,6 +24,7 @@ test("server uses split development tables through HTTP and Socket.IO", {
   const scope = "TEST#" + randomUUID() + "#";
   const sequenceKey = scope + "SEQUENCE";
   const logKeys = new Map([[names.server_events, "id"], [names.client_errors, "id"], [names.album_error_details, "error_id"]]);
+  const dated = [names.daily_words, names.daily_plays, names.game_plays];
   const message = "private-chat-fixture-" + randomUUID();
   const failingMessage = "private-failed-fixture-" + randomUUID();
   let failNextCount = false;
@@ -32,13 +33,13 @@ test("server uses split development tables through HTTP and Socket.IO", {
     if (!item) return item;
     if (table === names.board_entries && item.id === "SYSTEM#SEQUENCE") return { ...item, id: sequenceKey };
     if (table === names.rooms && item.id.startsWith("METRIC#MESSAGES#")) return { ...item, id: scope + item.id };
-    if (table === names.daily_words || table === names.daily_plays) return { ...item, day: scope + item.day };
+    if (dated.includes(table)) return { ...item, day: scope + item.day };
     if (table === names.game_scores) return { ...item, game: scope + item.game };
     const logKey = logKeys.get(table);
     if (logKey) return { ...item, [logKey]: scope + item[logKey] };
     return item;
   }
-  const logical = (table, item) => item?.day?.startsWith(scope) && [names.daily_words, names.daily_plays].includes(table)
+  const logical = (table, item) => item?.day?.startsWith(scope) && dated.includes(table)
     ? { ...item, day: item.day.slice(scope.length) } : item;
   function track(TableName, item) {
     const Key = Object.fromEntries(schema.get(TableName).map(name => [name, item[name]]));
@@ -61,7 +62,7 @@ test("server uses split development tables through HTTP and Socket.IO", {
       const property = op.Item ? "Item" : "Key";
       return { [type]: { ...op, [property]: physical(op.TableName, op[property]) } };
     });
-    if (input.ExpressionAttributeValues?.[":day"] && [names.daily_words, names.daily_plays].includes(table)) {
+    if (input.ExpressionAttributeValues?.[":day"] && dated.includes(table)) {
       request.ExpressionAttributeValues = { ...input.ExpressionAttributeValues, ":day": scope + input.ExpressionAttributeValues[":day"] };
     }
     if (table === names.game_scores && input.KeyConditionExpression) {
@@ -79,7 +80,7 @@ test("server uses split development tables through HTTP and Socket.IO", {
     }
     const result = await doc.send(new command.constructor(request), options);
     if (request.Item) track(table, request.Item);
-    if (input.UpdateExpression && logKeys.has(table)) track(table, request.Key);
+    if (input.UpdateExpression && (logKeys.has(table) || table === names.game_plays)) track(table, request.Key);
     for (const op of request.TransactItems ?? []) {
       if (op.Put) track(op.Put.TableName, op.Put.Item);
       if (op.Update?.TableName === names.rooms && op.Update.Key.id.startsWith(scope)) track(names.rooms, op.Update.Key);
@@ -269,6 +270,16 @@ test("server uses split development tables through HTTP and Socket.IO", {
     failNextCount = true;
     await deliver(failingMessage);
     assert.equal(failNextCount, false);
+    // Accepting an invitation counts one duel. Concurrent solo starts are all counted.
+    await dispatch(app, first, "game_action", { revision: 0, action: "invite", kind: "tic" });
+    await dispatch(app, second, "game_action", { revision: 1, action: "accept" });
+    const solos = await Promise.all(["tic", "tic", "yacht"].map(game => http("plays", "", { game })));
+    assert.ok(solos.every(result => result.status === 200));
+    await app.store.drain();
+    const played = (await http("admin/dashboard?days=7", boss.cookie)).data;
+    const today2 = dayOf(Date.now());
+    assert.deepEqual(played.plays.map(row => [row.day, row.mode, row.game, row.plays]).sort(),
+      [[today2, "duel", "tic", 1], [today2, "solo", "tic", 2], [today2, "solo", "yacht", 1]]);
     const left = once(second, "partner_left");
     await dispatch(app, first, "leave_room");
     await left;
@@ -293,6 +304,7 @@ test("server uses split development tables through HTTP and Socket.IO", {
     const back = planSplitRollback(splitItems, empty, { source: "test", now: Date.now(), ...boardRules });
     assert.equal(back.changes.ROOM.added, 1);
     assert.equal(back.changes.GAME_SCORE.added, 3);
+    assert.equal(back.changes.GAME_PLAY.added, 3);
     assert.ok(!JSON.stringify(back.puts).includes(message));
   } finally {
     try {

@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
+import { recentGamePlays } from "./gamePlays.mjs";
 
 const read = file => readFileSync(new URL(file, import.meta.url), "utf8").replaceAll("\r\n", "\n");
 const script = read("./admin-client.js");
@@ -120,7 +121,7 @@ export async function serveAdmin({ db, req, res, action, send, getActivity, acto
       const days = Number(params.get("days") ?? 7);
       if (![7, 14, 30].includes(days)) return send(400, {error:"기간을 확인하세요."});
       const { series, hours, reportAt } = directory ? await db.report(now, days) : cachedReport(db, now, days);
-      Object.assign(data, { series, hours, reportAt });
+      Object.assign(data, { series, hours, reportAt, plays: await recentGamePlays(db, now, days) });
       break;
     }
     case "members": {

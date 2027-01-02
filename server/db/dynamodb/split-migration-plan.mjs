@@ -5,6 +5,7 @@ import { boardCounts } from "./board-model.mjs";
 import { splitMessageMetric } from "./split-admin-report.mjs";
 import { sqliteTables } from "./sqlite-table-schema.mjs";
 import { rankedGames } from "../../games/rankingRules.mjs";
+import { isPlayedGame } from "../../games/playedGames.mjs";
 
 export const migrationVersion = 1;
 const hex = (value, length) => typeof value === "string" && value.length === length && /^[a-f0-9]+$/.test(value);
@@ -66,6 +67,7 @@ const selection = {
   DAILY_PLAY: "PK SK entityType day browser username startedAt guessedAt solvedAt guesses version name",
   DAILY_ACCOUNT: "PK SK entityType browser",
   GAME_SCORE: "PK SK entityType name member score createdAt",
+  GAME_PLAY: "PK SK entityType mode game plays",
   ADMIN_EVENT: "PK SK entityType created_at actor action target",
   CLIENT_ERROR: "PK SK entityType sequence eventId created_at kind retry build browser line column_no operation status reason retries",
   SERVER_ERROR: "PK SK entityType sequence eventId created_at area operation code",
@@ -422,6 +424,15 @@ export function planRanking(byType, put, owner) {
   }
 }
 
+export function planGamePlays(byType, put) {
+  for (const { PK, SK, mode, game, plays } of byType("GAME_PLAY")) {
+    const day = PK.slice("PLAYS#".length);
+    requireData(PK.startsWith("PLAYS#") && /^\d{4}-\d{2}-\d{2}$/.test(day) && isPlayedGame(mode, game) &&
+      SK === mode + "#" + game && count(plays) && plays > 0, "game play");
+    put("game_plays", { day, mode_game: SK, mode, game, plays });
+  }
+}
+
 export function planSplitMigration(rows, { source, now, ...rules }) {
   requireData(typeof source === "string" && source.length > 0 && count(now), "migration origin");
   const keys = new Set();
@@ -451,6 +462,7 @@ export function planSplitMigration(rows, { source, now, ...rules }) {
   planBoard(byType, put, now, rules);
   planDailyAndLogs(byType, put, owner, now);
   planRanking(byType, put, owner);
+  planGamePlays(byType, put);
   const targetRows = Object.entries(tables).flatMap(([table, items]) => [...items.keys()].sort().map(key =>
     [table, canonical(items.get(key))]));
   const sourceCounts = Object.fromEntries([...types.keys()].sort().map(type => [type, byType(type).length]));

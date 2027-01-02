@@ -17,6 +17,8 @@
 
 처음 21개를 만든 뒤 게임 랭킹용 `flowcat-game-scores-prod`와 그 권한을 추가했다.
 
+**아직 운영에 없는 테이블:** 미니게임 통계용 `flowcat-game-plays-prod`. 이 테이블을 쓰는 코드를 main에 병합하기 전에 `apply`로 만들고 `policy`의 출력으로 EC2 정책을 갱신한다. 서버는 시작할 때 모든 테이블을 검사하므로 먼저 배포하면 시작되지 않는다. 되돌리기 도구도 이 테이블이 있어야 실행된다. [GAME-PLAYS.md](../GAME-PLAYS.md)의 배포 순서를 따른다.
+
 ## 테이블
 
 이름은 `flowcat-<이름>-prod`이고 키는 [개발 테이블](./SPLIT-TABLE-KEYS.md)과 같다.

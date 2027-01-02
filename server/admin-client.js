@@ -48,7 +48,23 @@ function drawBars(id, values, labels, index, select) {
   });
   highlight(index);
 }
-function drawReport({series, hours, reportAt}) {
+const gameNames = {tic:"틱택토", gomoku:"오목", balance:"텔레파시", wheel:"메뉴 룰렛", baseball:"숫자야구", word:"단어 맞추기",
+  profile:"상대 맞추기", darts:"다트", yacht:"요트 다이스"};
+function drawPlays(plays) {
+  const totals = Object.fromEntries(Object.keys(gameNames).map(game => [game, {duel:0, solo:0}]));
+  for (const {mode, game, plays:n} of plays) totals[game][mode] += n;
+  const rows = Object.entries(totals).map(([game, {duel, solo}]) => ({game, duel, solo, all:duel + solo})).sort((a,b) => b.all - a.all);
+  const soloGames = ["tic","gomoku","baseball","word","darts","yacht"];
+  el("playRows").replaceChildren(...rows.map(({game, duel, solo, all}) =>
+    row(gameNames[game], number(duel), soloGames.includes(game) ? number(solo) : "—", number(all))));
+  const sum = key => number(rows.reduce((total, item) => total + item[key], 0));
+  put("playTotal", "대전 " + sum("duel") + "판 · 솔로 " + sum("solo") + "판");
+}
+function drawReport({series, hours, reportAt, plays}) {
+  for (const item of series) for (const mode of ["duel","solo"]) {
+    item[mode] = plays.reduce((sum, play) => sum + (play.day === item.date && play.mode === mode ? play.plays : 0), 0);
+  }
+  drawPlays(plays);
   const today = series.at(-1);
   put("todayRooms", number(today.rooms));
   put("todayMessages", number(today.messages));
@@ -61,7 +77,8 @@ function drawReport({series, hours, reportAt}) {
     const item = series[i];
     selectedDay = item.date;
     put("dayDetail", labels[i] + "  ·  방 " + number(item.rooms) + "개  ·  메시지 " + number(item.messages) +
-      "개  ·  참여 " + number(item.participants) + "명  ·  가입 " + number(item.signups) + "명");
+      "개  ·  참여 " + number(item.participants) + "명  ·  가입 " + number(item.signups) +
+      "명  ·  대전 게임 " + number(item.duel) + "판  ·  솔로 게임 " + number(item.solo) + "판");
   });
   const ticks = Array.from({length:7}, (_, i) => labels[Math.round(i * (labels.length - 1) / 6)]);
   el("dates").replaceChildren(...ticks.map(label => {
@@ -82,14 +99,14 @@ function drawReport({series, hours, reportAt}) {
   put("period", "최근 " + series.length + "일 · 채팅방 " + number(total) + "개 · " + kst(reportAt) + " 집계");
   el("history").replaceChildren(...series.slice().reverse().map(item => row(item.date, number(item.rooms),
     number(item.participants), number(item.messages), item.completed ? duration(item.duration / item.completed) : "—",
-    number(item.signups))));
+    number(item.signups), number(item.duel), number(item.solo))));
   el("export").disabled = false;
 }
 el("export").onclick = () => {
   if (!latest?.series) return;
-  const lines = ["날짜(KST),채팅방,참여자,메시지,종료된 방,평균 대화 시간(초),신규 가입"];
+  const lines = ["날짜(KST),채팅방,참여자,메시지,종료된 방,평균 대화 시간(초),신규 가입,대전 게임,솔로 게임"];
   for (const item of latest.series) lines.push([item.date, item.rooms, item.participants, item.messages,
-    item.completed, item.completed ? Math.round(item.duration / item.completed / 1000) : "", item.signups].join(","));
+    item.completed, item.completed ? Math.round(item.duration / item.completed / 1000) : "", item.signups, item.duel, item.solo].join(","));
   const link = document.createElement("a");
   link.download = "flowcat-" + latest.series[0].date + "_" + latest.series.at(-1).date + ".csv";
   link.href = URL.createObjectURL(new Blob(["\ufeff" + lines.join("\r\n")], {type:"text/csv;charset=utf-8"}));
@@ -186,7 +203,7 @@ function clearPrivate() {
   put("errorCounts", "");
   el("noErrors").hidden = true;
   latest = null;
-  for (const id of ["users","events","history","daily","hours","actor","dayDetail","hourDetail","peak","period","runtime","count","page","warning","waitTime","roomTime","sessions","mode","dates"]) put(id,"");
+  for (const id of ["users","events","history","daily","hours","actor","dayDetail","hourDetail","peak","period","playRows","playTotal","runtime","count","page","warning","waitTime","roomTime","sessions","mode","dates"]) put(id,"");
   for (const id of ["online","waiting","rooms","total","todayRooms","todayMessages","todayPeople","todaySignups","uptime","talking","tic","gomoku","balance","baseball","word","profile","darts","yacht"]) put(id,"–");
   for (const id of ["export","prev","next"]) el(id).disabled = true;
   for (const id of ["warning","empty","noEvents","notice"]) el(id).hidden = true;
