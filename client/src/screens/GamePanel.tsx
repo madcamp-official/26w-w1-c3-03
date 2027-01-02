@@ -208,7 +208,7 @@ export const GamePanel = memo(function GamePanel({ chat, close, startMenu, archi
       <div><p className="pen">{sent ? partnerNickname + "에게 보낸 초대" : partnerNickname + "의 초대"}</p>
         <h2>{sent ? "답을 기다리고 있어요" : name + " 한 판 할래?"}</h2></div>
       <CatPair />
-      <div className="game-ticket"><Preview kind={game.kind} /><b>{name}</b>
+      <div className="game-ticket" data-game={game.kind}><GameSticker kind={game.kind} /><Preview kind={game.kind} /><b>{name}</b>
         <InviteTime game={game} /></div>
       <div className="game-actions">
         <button onClick={() => { play({ action: "cancel" }); close(); }}>{sent ? "초대 취소" : "다음에 할래"}</button>

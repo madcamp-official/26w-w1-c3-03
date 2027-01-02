@@ -7,6 +7,7 @@ import { ClosetScreen } from "./ClosetScreen";
 import { closetImage } from "../ClosetArt";
 import type { useAlbum } from "../useAlbum";
 import { Masthead } from "./StartScreen";
+import { GameSticker } from "./GameSticker";
 import { GamePanel, gameLabel, names, score, InviteTime, RoundSummary } from "./GamePanel";
 import { Cat, CatPair } from "../Cats";
 
@@ -464,6 +465,11 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
     </button>}
     {showCloset && <ClosetScreen editing fromHome closet={album.closet} back={() => setShowCloset(false)}
       chat={{ previewOnly: !album.sessionId, apply: chat.updateOutfit }} />}
+    {gaming && game.phase !== "idle" && <div className="match-heading" data-game={game.kind}>
+      <GameSticker kind={game.kind} />
+      <strong>{names[game.kind]}</strong>
+      <span>{game.phase === "invite" ? "게임 초대" : game.phase === "over" ? "결과" : "플레이 중"}</span>
+    </div>}
     {(gaming || game.phase === "play") &&
       <GamePanel key={"match" in game ? "match" + game.match : game.revision} hidden={!gaming || expanded} notice={notice || undefined} chat={panelChat} close={closePanel} startMenu={menu === game.revision} />}
     {notice && (!gaming || expanded) && <small className="invite-feedback" role="status">{notice}</small>}
@@ -479,7 +485,7 @@ export function ChatScreen({ chat, album, onLeave }: { album: ReturnType<typeof 
           if (expanded) returnToBoard();
           else closePanel();
         }}>
-        <span>{expanded ? "게임으로 돌아가기 ↓" : "게임 접기 ↑"}</span>
+        <span>{expanded ? "게임으로 돌아가기 ↓" : <>게임 접기<span className="fold-arrow"> ↑</span></>}</span>
         {expanded && revealed ? <RoundSummary game={game} /> : expanded && game.phase === "invite"
           ? <InviteTime game={game} /> : <span aria-live="polite">{unread || received ? "새 메시지" : expanded ? gameLabel(game) : ""}</span>}
       </button>

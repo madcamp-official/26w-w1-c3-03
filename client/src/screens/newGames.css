@@ -192,15 +192,15 @@
 .game-choices:has(> :nth-child(5)) button:last-child:nth-child(odd) {
   grid-column: 1 / -1; justify-content: center;
 }
-.game-choices [data-game="tic"] { --card: #e3f3bb; }
-.game-choices [data-game="gomoku"] { --card: #ffddb0; }
-.game-choices [data-game="balance"] { --card: #ffdce6; }
-.game-choices [data-game="wheel"] { --card: #d2ebff; }
-.game-choices [data-game="baseball"] { --card: #ccf1e3; }
-.game-choices [data-game="word"] { --card: #fff0ac; }
-.game-choices [data-game="profile"] { --card: #e5dfff; }
-.game-choices [data-game="darts"] { --card: #ffdac9; }
-.game-choices [data-game="yacht"] { --card: #ffedb9; }
+:is(.game-choices > button, .match-heading, .game-ticket)[data-game="tic"] { --card: #e3f3bb; }
+:is(.game-choices > button, .match-heading, .game-ticket)[data-game="gomoku"] { --card: #ffddb0; }
+:is(.game-choices > button, .match-heading, .game-ticket)[data-game="balance"] { --card: #ffdce6; }
+:is(.game-choices > button, .match-heading, .game-ticket)[data-game="wheel"] { --card: #d2ebff; }
+:is(.game-choices > button, .match-heading, .game-ticket)[data-game="baseball"] { --card: #ccf1e3; }
+:is(.game-choices > button, .match-heading, .game-ticket)[data-game="word"] { --card: #fff0ac; }
+:is(.game-choices > button, .match-heading, .game-ticket)[data-game="profile"] { --card: #e5dfff; }
+:is(.game-choices > button, .match-heading, .game-ticket)[data-game="darts"] { --card: #ffdac9; }
+:is(.game-choices > button, .match-heading, .game-ticket)[data-game="yacht"] { --card: #ffedb9; }
 .game-choices button {
   display: flex; align-items: center; position: relative; gap: 11px;
   border: 2px solid #40332c; border-radius: 21px; padding: 9px 13px;

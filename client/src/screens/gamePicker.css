@@ -1,18 +1,20 @@
 .picker-close, .picker-hint, .picker-connected, .chat .picker-next { display: none; }
 
-/* 게임 목록에서만 PC 화면을 나눈다. 초대와 플레이 화면은 기존 레이아웃 유지. */
+.match-heading, .game-ticket > .game-sticker { display: none; }
+
+/* PC에서는 목록, 초대, 플레이, 결과에 같은 채팅 영역을 사용한다. */
 @media (min-width: 960px) and (min-height: 580px) and (any-pointer: fine) {
-  body:has(.chat.gaming:not(.expanded) > .game-picker) #root {
+  body:has(.chat.gaming:not(.expanded) > .game-panel) #root {
     width: min(100%, 1440px); height: min(100%, 900px);
   }
-  .chat.gaming:not(.expanded):has(> .game-picker) {
+  .chat.gaming:not(.expanded):has(> .game-panel) {
     --brown: #392e29;
     --side-gap: clamp(16px, 1.875cqw, 28px);
     grid-template-columns: minmax(0, 81fr) minmax(350px, 47fr);
     grid-template-rows: auto 0 minmax(0, 1fr) auto auto auto;
     background: #f8f7ed; border-radius: 0; color: var(--brown);
 
-    & > .chat-handle, & .game-picker :is(.pen, .pair, .picker-original) { display: none; }
+    &:has(> .game-picker) > :is(.chat-handle, .match-heading), & .game-picker :is(.pen, .pair, .picker-original) { display: none; }
     & > .game-picker {
       grid-area: 1 / 1 / -1; display: grid;
       grid-template: "title fold" auto "hint fold" auto "cards cards" minmax(0, 1fr) / 1fr auto;
@@ -34,14 +36,15 @@
       line-height: 1.6; overflow-wrap: anywhere;
     }
     & .picker-hint { display: inline; }
-    & .picker-close {
-      grid-area: fold; display: flex; align-items: center; justify-content: center; gap: .55em;
+    & .picker-close, & > .chat-handle {
+      display: flex; align-items: center; justify-content: center; gap: .55em;
       font-size: 1.1875em; background: white; border: 2px solid; width: 7.53em;
       height: 2.42em; min-height: 42px; box-shadow: 0 3px var(--brown);
     }
-    & .picker-close::before { content: ""; width: 1.16em; aspect-ratio: 1; background: url("./fold-panel.svg") center / contain no-repeat; }
-    & .picker-close:hover { background: #fff3ce; }
-    & .picker-close:active { box-shadow: none; transform: translateY(3px); }
+    & .picker-close { grid-area: fold; }
+    & :is(.picker-close, .chat-handle)::before { content: ""; width: 1.16em; aspect-ratio: 1; background: url("./fold-panel.svg") center / contain no-repeat; }
+    & :is(.picker-close, .chat-handle):hover { background: #fff3ce; }
+    & :is(.picker-close, .chat-handle):active { box-shadow: none; transform: translateY(3px); }
     & .game-picker .game-choices {
       grid-area: cards; align-self: stretch; width: 100%; max-width: none; margin-top: 1.72em;
       grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: repeat(3,minmax(0,1fr)); gap: 1.125em;
@@ -60,6 +63,66 @@
     & .game-choices .picker-hint { font-size: max(12px, .875em); }
     & .game-choices button:active { box-shadow: 0 1px var(--brown); }
 
+    & > .match-heading {
+      grid-area: 1 / 1; display: flex; align-items: center; gap: 1cqw;
+      padding-inline: 3cqw; background: var(--paper); border-right: 1px solid #dedccd;
+    }
+    & .match-heading .game-sticker { width: min(5.4cqw, 9cqh); }
+    & .match-heading strong {
+      font: clamp(24px,2.65cqw,38px)/1.2 var(--ui);
+      background: linear-gradient(transparent 62%, var(--card) 62% 95%, transparent 95%);
+    }
+    & .match-heading span {
+      background: var(--card); padding: 5px 13px; border-radius: 20px;
+      font: max(14px,1.22cqw) var(--ui);
+    }
+    & > .chat-handle {
+      grid-area: 1 / 1; align-self: center; justify-self: end; margin-right: 3cqw;
+      border: 2px solid; border-radius: 30px; font-size: clamp(16px,1.48cqw,20px);
+    }
+    & > .chat-handle :is(.fold-arrow, [aria-live]) { display: none; }
+    & > .game-panel:not(.game-picker) {
+      grid-area: 2 / 1 / -1; background: var(--paper); padding: 1cqh 3cqw 3cqh;
+      gap: clamp(6px,1.5cqh,16px);
+    }
+    & > .game-panel:not(.game-picker) {
+      & > .game-title { display: flex; align-items: center; justify-content: center; gap: 12px; }
+      & > .game-title h2 { font-size: clamp(22px, 3.8cqh, 32px); }
+      & > .game-title .pen { font-size: 17px; }
+      & > .game-title:has(.result-face) .pen,
+      &:is(.profile-game, .guess-game, .yacht-game) > .game-title .pen { display: none; }
+      & .shared-disc { width: min(70cqw, 49cqh, 400px); }
+      & .guess-both { gap: 12px; }
+      & .guess-both .guess-records { background: white; padding: 10px; border: 1px solid #dedccd; border-radius: 16px; }
+      & > .game-actions { max-width: 520px; }
+      & > .game-actions button, & .move-controls button {
+        border-radius: 18px; border: 2px solid var(--brown); font-size: 17px;
+      }
+      & > .game-actions button:enabled, & .move-controls button:enabled { box-shadow: 0 3px var(--brown); }
+      & > .game-actions button:enabled:last-child { background: var(--brown); color: var(--paper); }
+      & > .game-actions button:enabled:active, & .move-controls button:active { transform: translateY(2px); box-shadow: none; }
+      & .players > div { background: white; border: 2px solid var(--brown); }
+      & .players .active { background: var(--green); box-shadow: 0 3px var(--brown); }
+      & .players, & .move-controls { max-width: 660px; }
+      & .balance-options { width: min(100%, 650px); gap: 18px; }
+      & .balance-options button { box-shadow: 0 4px var(--brown); border-color: var(--brown); }
+      & .board { box-shadow: 0 4px var(--brown); }
+      & .guess-entry > span { border-radius: 12px; }
+      & > .guess-records { padding: 12px; border: 1.5px solid #dedccd; border-radius: 18px; background: white; }
+      & .guess-keys, & .baseball-rules { max-width: 650px; }
+    }
+    & > .lobby:not(.game-picker) {
+      justify-content: center; gap: min(4cqh, 34px);
+      & .pair { display: none; }
+      & .game-ticket {
+        width: min(100%,520px); padding: min(3cqh,28px); gap: 8px;
+        border-radius: 28px; box-shadow: 0 5px var(--brown); background: var(--card);
+      }
+      & .game-ticket .game-sticker { display: block; width: min(16cqh,130px); }
+      & .game-ticket .game-preview { display: none; }
+      & .game-ticket b { font-size: 30px; }
+      & .game-ticket { font-size: 17px; }
+    }
     & > .top {
       grid-area: 1 / 2; height: min(14.45cqh, 112px); gap: 1.1cqw;
       padding: 0 var(--side-gap); border-bottom-color: #b9c98e;
