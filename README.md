@@ -114,6 +114,8 @@
 - 홈의 **혼자 하는 미니게임**에서는 상대가 있어야 하는 게임(텔레파시, 상대 맞추기, 메뉴 룰렛)을 뺀 나머지를 혼자 한다. 틱택토와 오목은 컴퓨터를 상대로 이긴 판 수, 숫자야구와 단어 맞추기는 맞히는 데 걸린 시간, 다트와 요트 다이스는 점수를 겨룬다. 최고 기록은 브라우저에만 저장하고 업적의 승리에는 넣지 않는다.
 - **오늘의 단어**는 모두 같은 단어를 하루에 한 번 맞히는 단어 맞추기다. 한국 시간 밤 12시에 단어가 바뀐다. 중간에 나가도 그날 안에는 이어서 할 수 있다. 맞히면 먼저 맞힌 순서로 랭킹에 오르고, 로그인했으면 아이디, 아니면 "몰입냥이"와 함께 맞힌 시각, 걸린 시간, 도전 횟수가 모두에게 보인다. 손님으로 맞힌 뒤 로그인하고 다시 열면 아이디로 바뀐다. 시작한 사람 중 맞힌 사람의 비율인 정답률은 시작하기 전에도 보인다. 관리자는 랭킹과 정답률에서 뺀다.
 
+- 혼자 하는 **다트와 요트 다이스**는 끝난 판의 점수를 직접 눌러 **랭킹**에 올릴 수 있다. 로그인했으면 아이디로, 아니면 원하는 이름(12자까지)으로 올리고 손님 표시가 붙는다. 사람마다 최고 점수 하나만 남고, 같은 점수는 먼저 올린 사람이 앞선다. 관리자는 랭킹에서 뺀다.
+
 ### 부가 기능
 
 | 기능 | 설명 |
@@ -222,6 +224,7 @@ erDiagram
     accounts ||--o{ achievement_secrets : "히든 업적"
     accounts |o--o{ daily_plays : "오늘의 단어"
     daily_words ||--o{ daily_plays : "하루의 정답"
+    accounts |o--o{ game_scores : "게임 랭킹 (외래키 없음)"
     client_errors ||--o| album_error_details : "도감 오류"
 
     rooms {
@@ -544,6 +547,8 @@ POST 요청은 `Content-Type: application/json`으로 보낸다.
 | GET | `/api/auth/word` | 혼자 하는 단어 맞추기의 단어 하나를 받는다. | 없음 | 200 `{ word }` | 없음 |
 | GET | `/api/auth/daily` | 오늘의 단어의 내 기록과 랭킹을 본다. | 없음 | 200 `{ day, username, admin, play, total, started, ranking }` | 선택 |
 | POST | `/api/auth/daily` | 오늘의 단어를 시작하거나 추측한다. | `{ action: "start" }` 또는 `{ action: "guess", day, text }` | 200, GET과 같은 형식 | 선택 |
+| GET | `/api/auth/ranking?game=darts` | 다트나 요트 다이스(`yacht`)의 랭킹을 본다. | 없음 | 200 `{ username, admin, total, ranking }` | 선택 |
+| POST | `/api/auth/ranking` | 혼자 한 게임의 점수를 랭킹에 올린다. | `{ game, scores, name? }` | 200, GET과 같은 형식 + `result` | 선택 |
 | GET | `/api/auth/admin` | 관리자 페이지 | 없음 | 200 HTML | 관리자 |
 | GET | `/api/auth/admin/dashboard` | 현황과 통계, 회원, 작업 기록, 오류 조회 | `?view=overview`, `members`, `security`, `health`, `errors` | 200 공통 현황 + `view`별 데이터 | 관리자 |
 | GET | `/api/auth/admin/stats` | 접속 현황과 회원 목록 요약 | `?page=1&q=검색어` | 200 `{ online, waiting, rooms, total, count, page, pages, members }` | 관리자 |
@@ -632,6 +637,7 @@ DB를 DynamoDB로 옮기는 방안은 설계 단계이며 아직 연동하지 �
 │  ├─ balance.mjs          텔레파시 게임
 │  ├─ auth.mjs             회원가입과 로그인
 │  ├─ daily.mjs            오늘의 단어와 랭킹
+│  ├─ ranking.mjs          혼자 하는 다트와 요트 다이스의 랭킹
 │  ├─ album.mjs            계정별 도감 저장
 │  ├─ achievements.mjs     계정별 업적 저장
 │  ├─ admin.mjs            관리자 통계와 회원 관리

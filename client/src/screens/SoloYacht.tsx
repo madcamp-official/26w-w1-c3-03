@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { categories, emptyScores, roll, totals } from "../../../server/games/yachtRules.mjs";
 import type { YachtScores } from "../types";
+import type { RankProps } from "./RankingDialog";
 import { SoloResult } from "./SoloResult";
 import { saveRecord } from "./soloRecords";
 import { yachtHint, YachtTable } from "./YachtGame";
@@ -10,7 +11,7 @@ const fresh = { dice: [] as number[], kept: [] as boolean[], rolls: 0 };
 const start = () => ({ ...fresh, scores: emptyScores() as YachtScores });
 
 // 혼자서는 승패 없이 합계만 기록한다.
-export function SoloYacht() {
+export function SoloYacht(rank: RankProps) {
   const [game, setGame] = useState(start);
   const [best, setBest] = useState(false);
   const { dice, kept, rolls, scores } = game;
@@ -28,7 +29,8 @@ export function SoloYacht() {
     <YachtTable dice={dice} kept={kept} rolls={rolls} scores={[scores]} mine={0} turn={0} ready={!over} over={over}
       onRoll={keep => { const next = roll(dice, rolls, keep, one); if (next) setGame({ dice: next, kept: rolls ? keep : [], rolls: rolls + 1, scores }); }}
       onScore={score} />
-    {over ? <SoloResult kind="yacht" value={total} fresh={best} again={() => { setGame(start()); setBest(false); }} />
+    {over ? <SoloResult kind="yacht" value={total} fresh={best} rank={{ ...rank, scores: scores as number[] }}
+      again={() => { setGame(start()); setBest(false); }} />
       : <p className="yacht-hint" role="status">{yachtHint(rolls)}</p>}
   </section>;
 }
