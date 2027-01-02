@@ -66,10 +66,15 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
       res.end(JSON.stringify(body));
     }
     const fail = (status, error) => send(status, { error });
+    const token = req.headers.cookie?.match(/(?:^|;\s*)flow_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     if(action==="board") {
       if(!["GET","POST"].includes(req.method))return fail(405,"잘못된 요청 방식이에요.");
       if(req.method==="POST"&&!/^application\/json(?:;|$)/i.test(req.headers["content-type"]??""))return fail(415,"JSON 요청이 필요해요.");
-      try{return await community(db,req,res,req.method==="POST"?await readCredentials(req, 384 * 1024):null,send,fail,onBoardPost);}
+      try{
+        const body=req.method==="POST"?await readCredentials(req, 384 * 1024):null;
+        const username=token?await accounts.owner(hash(token),Date.now()):null;
+        return await community(db,req,res,body,send,fail,onBoardPost,username);
+      }
       catch(error){health.record("db","board",error);return fail(503,"잠시 후 다시 시도해 주세요.");}
     }
     const write = ["admin/revoke", "admin/password"].includes(action);
@@ -80,7 +85,6 @@ export function withAuth(db, fallback, getActivity, health = createHealth(), onS
       return fail(415, "JSON 요청이 필요해요.");
     }
 
-    const token = req.headers.cookie?.match(/(?:^|;\s*)flow_session=([a-f0-9]{64})(?:;|$)/)?.[1];
     function setCookie(value, age) {
       const secure = req.socket.encrypted || req.headers["x-forwarded-proto"] === "https";
       res.setHeader("Set-Cookie", `flow_session=${value}; HttpOnly; Path=/api/auth; SameSite=Lax; Max-Age=${age}${secure ? "; Secure" : ""}`);

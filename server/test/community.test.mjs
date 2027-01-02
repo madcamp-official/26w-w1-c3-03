@@ -2,7 +2,56 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { connectClient, flushClients, startServer } from "./helpers.mjs";
 
-test("글과 댓글은 각각 작성한 브라우저만 수정·삭제할 수 있다", async t => {
+test("같은 계정의 별도 세션에서 글과 댓글을 관리하고 공유 브라우저의 다른 사용자는 차단한다", async t => {
+  const {url} = await startServer(t);
+  const request = (path, cookie, data) => fetch(url + "/api/auth/" + path, {
+    headers:{cookie,"Content-Type":"application/json"},
+    method:data ? "POST" : "GET", body:JSON.stringify(data),
+  });
+  const credentials = username => ({username,password:"test-password"});
+  for(const name of ["Board_A","Board_B"])
+    assert.equal((await request("signup","",credentials(name))).status,201);
+  const browser = "flow_board=" + "a".repeat(48);
+  async function login(name, jar) {
+    const res = await request("login",jar,credentials(name));
+    assert.equal(res.status,200);
+    return jar + "; " + res.headers.get("set-cookie").split(";")[0];
+  }
+  const first = await login("Board_A",browser);
+  const second = await login("board_a","flow_board=" + "b".repeat(48));
+  const other = await login("Board_B",browser);
+  const post = {category:"잡담",title:"약속",body:"점심"};
+  const {id} = await (await request("board",first,post)).json();
+  const path = "board?id=" + id;
+  const read = async cookie => (await request(path,cookie)).json();
+  assert.equal((await request(path,first,{body:"댓글"})).status,201);
+  assert.equal((await (await request("board",second)).json()).posts[0].mine,1);
+  const detail = await read(second);
+  const commentId = detail.comments[0].id;
+  assert.deepEqual([detail.mine,detail.comments[0].mine,detail.comments[0].writer],[1,1,1]);
+  assert.doesNotMatch(JSON.stringify(detail),/board_a|"author"/i);
+  const edit = {...post,action:"edit",body:"저녁"};
+  const reply = {action:"edit",commentId,body:"수정한 댓글"};
+  const remove = {action:"delete"};
+  const removeReply = {...remove,commentId};
+  for(const cookie of [browser,other]){
+    const view = await read(cookie);
+    assert.deepEqual([view.mine,view.comments[0].mine],[0,0]);
+    for(const data of [edit,reply,remove,removeReply])
+      assert.equal((await request(path,cookie,{...data,username:"Board_A"})).status,403);
+  }
+  for(const data of [edit,reply])assert.equal((await request(path,second,data)).status,200);
+  const updated = await read(first);
+  assert.deepEqual([updated.body,updated.comments[0].body],[edit.body,reply.body]);
+  await request("logout",first,{});
+  assert.equal((await request(path,first,remove)).status,403);
+  assert.equal((await request(path,second,removeReply)).status,200);
+  assert.deepEqual((await read(second)).comments,[]);
+  assert.equal((await request(path,second,remove)).status,200);
+  assert.equal((await request(path,second)).status,404);
+});
+
+test("비회원 글과 댓글은 각각 작성한 브라우저만 수정·삭제할 수 있다", async t => {
   const app = await startServer(t);
   const board = app.url + "/api/auth/board";
   const reader = await connectClient(t, app.url);
