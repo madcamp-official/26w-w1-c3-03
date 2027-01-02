@@ -12,11 +12,13 @@ import { parallel } from "./model.mjs";
 import { splitDevelopmentTables, splitMigrationMarker as marker, splitProductionTables, sqliteTables, validateSplitTable } from "./sqlite-table-schema.mjs";
 import { equivalent, keyId, keyOf, migrationVersion, planSplitMigration, sourceProjection } from "./split-migration-plan.mjs";
 
-const region = "ap-southeast-2";
+export const region = "ap-southeast-2";
 // Each source has one fixed destination, so development and production data cannot be crossed.
-const destinations = { "flowcat-chat-dev": splitDevelopmentTables, "flowcat-chat-prod": splitProductionTables };
+export const destinations = { "flowcat-chat-dev": splitDevelopmentTables, "flowcat-chat-prod": splitProductionTables };
 
-async function* scan(client, input) {
+export const boardRules = { boardEmojis, boardGroups, boardReactionLimit, catCount: catalog.cats.length, secretIds };
+
+export async function* scan(client, input) {
   let cursor;
   do {
     const page = await client.send(new ScanCommand({ ...input, ConsistentRead: true, ExclusiveStartKey: cursor }));
@@ -48,8 +50,7 @@ export async function readSplitPlan(client, source, now, { namespace = "" } = {}
       rows.push(namespace ? { ...row, PK: row.PK.slice(namespace.length) } : row);
     }
   }
-  return planSplitMigration(rows, { source: source + (namespace ? "/" + namespace : ""), now,
-    boardEmojis, boardGroups, boardReactionLimit, catCount: catalog.cats.length, secretIds });
+  return planSplitMigration(rows, { source: source + (namespace ? "/" + namespace : ""), now, ...boardRules });
 }
 
 export function createSplitMigrationTarget(client, { source = "flowcat-chat-dev", namespace = "" } = {}) {
@@ -161,6 +162,24 @@ function summarize(plan) {
   return { source, referenceTime: now, digest, sourceCounts, targetCounts, omittedMessageRows, preservedMessageCount, messageCountPolicy };
 }
 
+export async function checkProject(expected) {
+  if (!/^\d{12}$/.test(expected ?? "")) throw new Error("--expected-project is required");
+  const sts = new STSClient({ region });
+  try {
+    const { Account } = await sts.send(new GetCallerIdentityCommand({}), { abortSignal: AbortSignal.timeout(20000) });
+    if (Account !== expected) throw new Error("Unexpected AWS project");
+  } finally { sts.destroy(); }
+}
+
+export async function checkSourceTable(raw, source) {
+  const { Table } = await raw.send(new DescribeTableCommand({ TableName: source }), { abortSignal: AbortSignal.timeout(20000) });
+  if (Table?.TableStatus !== "ACTIVE" || !equivalent(Table.KeySchema,
+    [{ AttributeName: "PK", KeyType: "HASH" }, { AttributeName: "SK", KeyType: "RANGE" }]) ||
+    !["PK", "SK"].every(key => Table.AttributeDefinitions.some(item => item.AttributeName === key && item.AttributeType === "S"))) {
+    throw new Error("Incompatible source table");
+  }
+}
+
 async function main() {
   const { values } = parseArgs({ options: { source: { type: "string" }, action: { type: "string", default: "plan" },
     "reference-time": { type: "string" }, "expected-project": { type: "string" },
@@ -175,22 +194,10 @@ async function main() {
   if (action === "apply" && (!values.quiesced || !/^[a-f0-9]{64}$/.test(values["confirm-plan"] ?? ""))) {
     throw new Error("Apply requires --quiesced and --confirm-plan with the reviewed digest");
   }
-  if (action !== "plan") {
-    if (!/^\d{12}$/.test(values["expected-project"] ?? "")) throw new Error("--expected-project is required");
-    const sts = new STSClient({ region });
-    try {
-      const { Account } = await sts.send(new GetCallerIdentityCommand({}), { abortSignal: AbortSignal.timeout(20000) });
-      if (Account !== values["expected-project"]) throw new Error("Unexpected AWS project");
-    } finally { sts.destroy(); }
-  }
+  if (action !== "plan") await checkProject(values["expected-project"]);
   const raw = new DynamoDBClient({ region, maxAttempts: 4 });
   try {
-    const { Table } = await raw.send(new DescribeTableCommand({ TableName: source }), { abortSignal: AbortSignal.timeout(20000) });
-    if (Table?.TableStatus !== "ACTIVE" || !equivalent(Table.KeySchema,
-      [{ AttributeName: "PK", KeyType: "HASH" }, { AttributeName: "SK", KeyType: "RANGE" }]) ||
-      !["PK", "SK"].every(key => Table.AttributeDefinitions.some(item => item.AttributeName === key && item.AttributeType === "S"))) {
-      throw new Error("Incompatible source table");
-    }
+    await checkSourceTable(raw, source);
     const doc = DynamoDBDocumentClient.from(raw, { marshallOptions: { removeUndefinedValues: true } });
     const client = { send: command => doc.send(command, { abortSignal: AbortSignal.timeout(20000) }) };
     const read = () => readSplitPlan(client, source, now);

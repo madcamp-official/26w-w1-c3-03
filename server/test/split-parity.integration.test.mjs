@@ -7,9 +7,11 @@ import { DeleteCommand, DynamoDBDocumentClient, GetCommand, PutCommand } from "@
 import catalog from "../catalog.json" with { type: "json" };
 import { toJamo } from "../games/jamo.mjs";
 import { words } from "../games/words.mjs";
+import { boardRules } from "../db/dynamodb/migrate-to-split.mjs";
 import { dayOf, parallel } from "../db/dynamodb/model.mjs";
 import { dailyMessageKey } from "../db/dynamodb/split-admin-report.mjs";
 import { splitDevelopmentTables as names, sqliteTables } from "../db/dynamodb/sqlite-table-schema.mjs";
+import { planSplitRollback } from "../db/dynamodb/split-rollback-plan.mjs";
 import { connectClient, dispatch, startServer } from "./helpers.mjs";
 
 test("server uses split development tables through HTTP and Socket.IO", {
@@ -157,7 +159,7 @@ test("server uses split development tables through HTTP and Socket.IO", {
     assert.equal(reply.status, 201);
     assert.equal((await http(path, member.cookie, { body: "대댓글", replyTo: reply.data.replyId })).status, 404);
     const reaction = (author, on = true) => board.react({ post, entry: post, author, emoji: "heart", on, limit: 5 });
-    const [a, b] = [randomUUID(), randomUUID()];
+    const [a, b] = [1, 2].map(() => randomBytes(32).toString("hex")); // stored authors are SHA-256 hashes
     const reactions = await Promise.all([reaction(a), reaction(b)]);
     assert.deepEqual(reactions.map(item => item.reactions.heart).sort(), [1, 2]);
     assert.equal((await reaction(a, false)).reactions.heart, 1);
@@ -262,6 +264,21 @@ test("server uses split development tables through HTTP and Socket.IO", {
     const dashboard = await http("admin/dashboard?view=health", boss.cookie);
     assert.ok(dashboard.data.failures.some(entry => entry.operation === "count_message" && entry.code === "FIXTUREOUTAGE"));
     assert.equal(failures.length, 1);
+
+    // Everything the running server wrote must fit back into the single table.
+    const splitItems = {};
+    await parallel([...written.values()], async ({ TableName, Key }) => {
+      const item = await readItem(TableName, Key);
+      if (!item) return;
+      const table = Object.keys(names).find(name => names[name] === TableName), partition = sqliteTables[table][0];
+      const id = item[partition] === sequenceKey ? "SYSTEM#SEQUENCE" : item[partition].replace(scope, "");
+      (splitItems[table] ??= []).push({ ...item, [partition]: id });
+    });
+    const empty = [{ PK: "SYSTEM", SK: "SCHEMA", entityType: "SYSTEM", schemaVersion: 1, boardVersion: 1 }];
+    const back = planSplitRollback(splitItems, empty, { source: "test", now: Date.now(), ...boardRules });
+    assert.equal(back.changes.ROOM.added, 1);
+    assert.equal(back.changes.GAME_SCORE.added, 3);
+    assert.ok(!JSON.stringify(back.puts).includes(message));
   } finally {
     try {
       await app?.close();

@@ -62,4 +62,38 @@ node server/db/dynamodb/migrate-to-split.mjs --source flowcat-chat-prod --refere
 
 ## 되돌리기
 
-전환 전에는 추가한 정책 `FlowcatDynamoDBSplitProdAccess`만 제거하면 이전 권한 상태로 돌아간다. 테이블은 비어 있는지 확인하고 삭제 보호를 해제한 뒤 삭제한다. 전환 후에는 새 데이터가 있으므로 이 절차를 쓰지 않는다.
+상황에 따라 방법이 다르다. 어느 경우든 기존 테이블의 과거 채팅 본문은 읽거나 바꾸지 않는다.
+
+| 시점 | 방법 |
+|---|---|
+| 전환 전, 또는 이전이 실패했을 때 | 설정을 `DB_DRIVER=dynamodb`로 두고 서비스를 다시 시작한다. 기존 테이블은 바뀌지 않았다. |
+| 전환했지만 보존할 새 데이터가 없을 때 | 서비스를 중지하고 `DB_DRIVER=dynamodb`로 바꿔 시작한다. 분리 테이블에만 쌓인 내용은 버려진다. |
+| 전환 후 새 데이터가 쌓였을 때 | 아래 순서로 새 데이터를 기존 테이블에 옮긴 뒤 시작한다. |
+
+### 새 데이터를 보존하며 되돌리는 순서
+
+1. 팀원에게 main 병합을 멈추게 하고 `campfire.service`를 중지한다. 배포가 실행되면 서버가 다시 켜진다.
+2. 기준 시각을 고정해 `plan`을 실행한다. 조회만 한다. 추가·수정·삭제 건수를 종류별로 확인한다.
+3. 출력된 digest로 `apply`를 실행한다. 중간에 실패하면 서비스를 켜지 말고 같은 명령을 다시 실행한다. digest가 달라졌다면 `plan`부터 다시 한다.
+4. `verify`를 실행한다. 기존 서버를 켜기 전에만 쓸 수 있다.
+5. `DB_DRIVER=dynamodb`로 바꾸고 서비스를 시작한다. 로그인·게시판·채팅·랭킹을 확인한다.
+
+```powershell
+$ref = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
+node server/db/dynamodb/rollback-to-single.mjs --table flowcat-chat-prod --reference-time $ref
+node server/db/dynamodb/rollback-to-single.mjs --table flowcat-chat-prod --reference-time $ref --action apply --expected-project $project --confirm-plan $digest --quiesced
+node server/db/dynamodb/rollback-to-single.mjs --table flowcat-chat-prod --reference-time $ref --action verify --expected-project $project
+```
+
+### 도구가 지키는 것
+
+- 쓰기 전에 결과를 다시 분리 구조로 변환해 본다. 분리 테이블의 유효한 데이터와 하나라도 다르면 쓰지 않는다.
+- `apply`가 시작되면 이전 완료 표시를 `ROLLING_BACK`으로 바꾼다. 이때부터 분리 저장소로는 서버가 시작되지 않는다.
+- 끝나면 `ROLLED_BACK`으로 표시하고 다시 실행하지 못하게 한다. 기존 서버가 그 뒤에 저장한 데이터를 덮어쓰지 않기 위해서다.
+- 전환 후 기존 테이블에 새로 저장된 시각이 보이면 중단한다. 시각이 남지 않는 변경(글 수정, 이모지, 로그아웃)은 찾지 못하므로, 전환 후에는 기존 서버를 켜지 않는다.
+- 전환 후 로그아웃한 세션과 삭제한 글은 기존 테이블에서도 삭제한다. 중단된 글 삭제는 완료된 것으로 처리한다.
+- 종료되지 않은 방은 `INTERRUPTED`로 저장한다.
+
+되돌린 뒤 다시 전환하려면 운영용 분리 테이블을 비워야 한다. 데이터를 삭제하는 작업이므로 따로 결정한다.
+
+전환 전에 추가한 권한까지 없애려면 정책 `FlowcatDynamoDBSplitProdAccess`를 제거한다.
