@@ -8,8 +8,17 @@ function Smile() {
   </g>;
 }
 
-function Sticker({ kind }: { kind: GameKind }) {
+type StickerKind = GameKind | "daily";
+
+function Sticker({ kind }: { kind: StickerKind }) {
   switch (kind) {
+    case "daily": return <>
+      <rect x="7" y="10" width="46" height="43" rx="9" fill="#fffdf3"/>
+      <path d="M7 23v-4a9 9 0 0 1 9-9h28a9 9 0 0 1 9 9v4Z" fill="#ff9075"/>
+      <path d="M19 6v9M41 6v9" strokeWidth="4"/>
+      <g transform="translate(-3 4)"><Smile/></g>
+      <path d="m47 36 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="#ffda60" strokeWidth="2"/>
+    </>;
     case "tic": return <>
       <rect x="8" y="8" width="44" height="44" rx="11" fill="#fffdf3"/>
       <path d="M30 13v34M13 30h34" stroke="#d2c3af" strokeWidth="2"/>
@@ -77,7 +86,7 @@ function Sticker({ kind }: { kind: GameKind }) {
   }
 }
 
-export function GameSticker({ kind }: { kind: GameKind }) {
+export function GameSticker({ kind }: { kind: StickerKind }) {
   return <svg className="game-sticker" aria-hidden="true" viewBox="0 0 60 60" fill="none"
     stroke="#392e29" strokeWidth="2.6" strokeLinejoin="round" strokeLinecap="round">
     <Sticker kind={kind}/>

@@ -1,4 +1,4 @@
-/* 홈에서 혼자 하는 게임과 오늘의 단어. 꾸미기 전의 기본 모양이다. */
+/* 홈에서 혼자 하는 게임과 오늘의 단어. */
 .solo > header p { font-size: 20px; }
 .solo-open {
   display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px;
@@ -11,16 +11,13 @@
   padding: 14px 16px max(14px, env(safe-area-inset-bottom)); text-align: center;
 }
 .solo-lobby small { color: var(--muted); font-size: 13px; }
-.solo-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.solo-choices button {
-  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 6px;
-  border: 2px solid; border-radius: 22px; background: var(--green); font: 500 12px/1.4 var(--text); word-break: keep-all;
+.solo-lobby .solo-choices button {
+  flex-direction: column; gap: 5px; padding: 10px 5px; text-align: center; font-size: 12px;
 }
-.solo-choices button:nth-child(4n + 2), .solo-choices button:nth-child(4n + 3) { background: #ffe0cc; }
-.solo-choices .game-preview { --orange: #ffc37b; --wood: #ffda97; --grid: #926636; width: 56px; font-size: 20px; }
-.solo-choices .game-preview:is(.baseball, .profile) { padding: 0; font-size: 15px; }
-.solo-choices b { display: block; font: 20px/1.3 var(--ui); }
-.solo-choices span small { display: block; margin-top: 2px; color: inherit; font: 14px var(--ui); }
+.solo-choices .game-sticker { width: clamp(44px, 15cqw, 60px); }
+.solo-choices button b { font-size: clamp(17px, 5.4cqw, 20px); }
+.solo-choices button span { display: flex; flex: 1; flex-direction: column; align-items: center; }
+.solo-choices span small { margin-top: auto; padding-top: 4px; color: inherit; font: 14px var(--ui); }
 
 .solo-status {
   flex: none; display: flex; justify-content: space-between; width: 100%; max-width: 560px; padding: 10px 20px 0; font: 18px var(--ui);
@@ -43,11 +40,13 @@
 
 /* 오늘의 단어 */
 .daily-open {
-  flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px;
-  border: 2px solid; border-radius: 22px; background: #c9def5; font: 500 13px/1.4 var(--text); word-break: keep-all;
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 16px;
+  border: 2px solid #40332c; border-radius: 21px; background: #c9def5; box-shadow: inset 0 3px #fff8, 0 3px #40332c;
+  font: 500 13px/1.4 var(--text); word-break: keep-all; text-align: left; text-wrap: balance;
 }
-.daily-open b { display: block; font: 24px/1.3 var(--ui); }
-.daily-open .jamo-row i { width: 32px; height: 32px; font-style: normal; font-size: 19px; }
+.daily-open b { display: block; font: 22px/1.3 var(--ui); }
+.daily-open .game-sticker { width: 56px; }
+.daily-open:active { transform: translateY(2px); box-shadow: 0 1px #40332c; }
 .daily > p { margin: 0; font: 17px/1.4 var(--ui); word-break: keep-all; }
 .daily > .daily-name { padding: 7px 14px; border-radius: 14px; background: #f2f5df; font-size: 15px; overflow-wrap: anywhere; }
 .daily-name b { padding: 0 3px; color: #a34219; }
