@@ -8,9 +8,8 @@ import "./closet.css";
 type Closet = ReturnType<typeof useAlbum>["closet"];
 type View = "rewards" | "edit" | "unlock" | "saved";
 
-function Art({ id, tile = false }: { id: Piece; tile?: boolean }) {
-  const suffix = tile && (id === "first" || id === "rookie") ? "-tile" : "";
-  return <PieceImage key={id} className="piece" name={id + suffix} />;
+function Art({ id }: { id: Piece }) {
+  return <PieceImage key={id} className="piece" name={id} />;
 }
 
 function Preview({ outfit, happy, locked }: { outfit: Piece[]; happy?: boolean; locked?: boolean }) {
@@ -162,7 +161,7 @@ export function ClosetScreen({ closet, back, header, records, editing, login, fr
       <div className="closet-tabs">{slots.map((name,i) => <button key={name} aria-pressed={i === slot} onClick={() => tab(i)}>{name}</button>)}</div>
       <div className="closet-tiles">{rewards.filter(r => r.slot === slot).map(r =>
         <button key={r.id} onClick={() => { choose(r.id); if (fresh.includes(r.id)) markSeen(r.id); }} aria-pressed={draft.includes(r.id)} data-preview={locked && focus === r.id}>
-          <Art id={r.id} tile />{r.name}
+          <Art id={r.id} />{r.name}
           {!r.earned ? <img className="piece-status" src={closetImage("lock")} alt="잠김" /> :
             draft.includes(r.id) ? <svg className="piece-status checked" viewBox="0 0 18 18" role="img" aria-label={outfit.includes(r.id) ? "착용 중" : "선택 중"}>
               <circle cx="9" cy="9" r="9" fill="currentColor"/><path d="M5 9l3 3 5-6" fill="none" stroke="white" strokeWidth="2" strokeLinecap="round" />

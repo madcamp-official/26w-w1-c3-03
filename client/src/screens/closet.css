@@ -14,13 +14,13 @@
 .closet-overview, .closet-inventory, .closet-controls { display:contents }
 .worn,.closet-hero > img { position:absolute }
 .worn { display:grid; place-items:center; aspect-ratio:10/7 }
-.worn.slot-0 { left:40%; top:7.79%; width:20% }
-.worn.slot-0:not([data-piece="paw"],[data-piece="chef"],[data-piece="master"]) { top:9%; align-items:end }
+.worn.slot-0 { left:40%; width:20%; top:9%; align-items:end }
+.worn.slot-0[data-piece=paw] { width:24%; left:38%; top:4% }
 .worn.slot-0 .piece { margin-block:0 }
 .worn.slot-1 { left:38.85%; top:45.3%; width:22.86%; transform:translateY(-50%) }
 .worn.slot-2 { left:48.7%; top:69%; width:19%; transform:translate(-50%,-50%) }
 .worn[data-piece="taster"] { width:26%; top:73% }
-.worn[data-piece="talk"] { width:26%; top:75% }
+.worn[data-piece="talk"] { width:28%; top:74% }
 .worn:not(.slot-0) .piece { width:96% }
 .spark { left:11%; top:22%; width:7% }
 .spark2 { left:77.5%; top:54%; width:9% }
@@ -163,7 +163,7 @@ dialog.closet-sheet { inset:0; transform:none; margin:auto; height:fit-content; 
 @container (height < 645px) {
   .closet.edit .closet-tabs button { height:36px }
 }
-.cat-art .cat-piece.s0:not([data-piece="paw"],[data-piece="master"],[data-piece="chef"]) {
+.cat-art .cat-piece.s0 {
   transform:translate(-50%,-10%);
 }
 
@@ -191,6 +191,7 @@ dialog.closet-sheet.zoom-sheet { width:min(620px,96vw); padding:12px; text-align
 .cat-art .cat-piece.s0:is([data-piece=witch],[data-piece=grad]) { width:21%; transform:translate(-50%,-30%); filter:drop-shadow(0 1px 1px #fff9cc) }
 .cat-art .cat-piece.s0[data-piece=grad] { transform:translate(-50%,-19%) }
 .cat-art .cat-piece.s2:not([data-piece=rookie],[data-piece=taster],[data-piece=talk]) { width:21%; margin-top:2% }
+.cat-art .cat-piece.s2:is([data-piece=taster],[data-piece=talk]) { width:20%; margin-top:1.5% }
 .cat-art .cat-piece.s2[data-piece=bat] { width:29% }
 @media (width < 800px) {
   .closet.edit .closet-tiles button { height:clamp(48px,8.3cqh,104px) }

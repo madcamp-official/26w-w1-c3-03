@@ -1,7 +1,7 @@
 import { useState } from "react";
 
 // Include the small local drawings in the app so switching tabs needs no requests.
-const files = import.meta.glob<string>(["../public/closet/*.svg", "!../public/closet/cat.svg"], {
+const files = import.meta.glob<string>(["../public/closet/*.svg", "!../public/closet/cat.svg", "!../public/closet/*-tile.svg"], {
   eager: true, query: "?raw", import: "default",
 });
 const images = new Map(Object.entries(files).map(([path, svg]) => [
