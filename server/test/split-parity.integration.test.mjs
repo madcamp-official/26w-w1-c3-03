@@ -31,6 +31,7 @@ test("server uses split development tables through HTTP and Socket.IO", {
     if (table === names.board_entries && item.id === "SYSTEM#SEQUENCE") return { ...item, id: sequenceKey };
     if (table === names.rooms && item.id.startsWith("METRIC#MESSAGES#")) return { ...item, id: scope + item.id };
     if (table === names.daily_words || table === names.daily_plays) return { ...item, day: scope + item.day };
+    if (table === names.game_scores) return { ...item, game: scope + item.game };
     const logKey = logKeys.get(table);
     if (logKey) return { ...item, [logKey]: scope + item[logKey] };
     return item;
@@ -60,6 +61,9 @@ test("server uses split development tables through HTTP and Socket.IO", {
     });
     if (input.ExpressionAttributeValues?.[":day"] && [names.daily_words, names.daily_plays].includes(table)) {
       request.ExpressionAttributeValues = { ...input.ExpressionAttributeValues, ":day": scope + input.ExpressionAttributeValues[":day"] };
+    }
+    if (table === names.game_scores && input.KeyConditionExpression) {
+      request.ExpressionAttributeValues = { ":game": scope + input.ExpressionAttributeValues[":game"] };
     }
     if (table === names.daily_words && input.FilterExpression) {
       request.FilterExpression += " AND begins_with(#day, :scope)";
@@ -187,6 +191,27 @@ test("server uses split development tables through HTTP and Socket.IO", {
     // A member who already played keeps that play, and the claimed one keeps its account.
     assert.equal((await http("daily", memberDaily)).data.play.guesses.length, 1);
     assert.equal((await http("daily", guestDaily)).data.ranking[0].name, late.username);
+
+    const throws = (...scores) => [...scores, ...Array(9 - scores.length).fill(0)];
+    const cookies = ["flow_ranking=" + randomBytes(24).toString("hex"), "flow_ranking=" + randomBytes(24).toString("hex")];
+    const enter = (cookie, scores, name) => http("ranking", cookie, { game: "darts", scores, name });
+    // Concurrent attempts by one member leave only the highest score.
+    const attempts = await Promise.all([throws(50), throws(50, 50, 50), throws(50, 50)].map(scores => enter(member.cookie, scores)));
+    assert.ok(attempts.every(result => result.status === 200));
+    assert.equal((await enter(cookies[0], throws(50, 50), "치즈")).data.result.rank, 2);
+    assert.equal((await enter(cookies[0], throws(30), "치즈")).data.result.saved, false);
+    assert.equal((await enter(cookies[1], throws(30), "치즈")).data.result.rank, 3);
+    assert.equal((await enter(boss.cookie, throws(50))).status, 403);
+    const scores = async cookie => (await http("ranking?game=darts", cookie)).data.ranking.map(row => [row.rank, row.name, row.member, row.score, !!row.mine]);
+    assert.deepEqual(await scores(cookies[0]), [[1, registered, true, 150, false], [2, "치즈", false, 100, true], [3, "치즈", false, 30, false]]);
+    assert.equal((await http("ranking?game=yacht", member.cookie)).data.total, 0);
+    // A member who becomes an administrator leaves the ranking, and returns when the role is removed.
+    await updateAdmin("server CLI", "grant", registered);
+    assert.deepEqual((await scores(cookies[1])).map(([rank, , , score]) => [rank, score]), [[1, 100], [2, 30]]);
+    await updateAdmin("server CLI", "demote", registered);
+    assert.equal((await scores(cookies[1])).length, 3);
+    Object.assign(member, await http("login", "", user));
+    Object.assign(otherSession, await http("login", "", user));
 
     const profile = await accounts.find(registered);
     const sessionHash = randomBytes(32).toString("hex"), now = Date.now();

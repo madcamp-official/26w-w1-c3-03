@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createDynamoClient } from "../db/dynamodb/client.mjs";
 import { createRanking } from "../db/dynamodb/ranking.mjs";
+import { createSplitRanking } from "../db/dynamodb/split-ranking.mjs";
 import { rankingRepository } from "../db/ranking.mjs";
 import { createChatStore } from "../db/store.mjs";
 import { rankingName, scoreOf } from "../games/rankingRules.mjs";
@@ -137,6 +138,27 @@ function fakeDynamo() {
   } };
   return createRanking(createDynamoClient({ tableName: "fake-dev", region: "ap-southeast-2", client, rawClient: { destroy() {} } }));
 }
+// 분리 테이블용 가짜 클라이언트. 목록은 한 건씩 나눠 줘서 여러 페이지를 끝까지 읽는지 본다.
+function fakeSplit() {
+  const items = new Map(), id = key => key.game + "|" + key.owner;
+  return createSplitRanking({ async send({ input }) {
+    await new Promise(resolve => setImmediate(resolve));
+    if (input.RequestItems) return { Responses: { admins: input.RequestItems.admins.Keys.filter(({ username }) => username === "admin_cat") } };
+    assert.equal(input.TableName, "scores");
+    if (input.KeyConditionExpression) {
+      assert.equal(input.ConsistentRead, true);
+      const found = [...items.values()].filter(({ game }) => game === input.ExpressionAttributeValues[":game"]), at = input.ExclusiveStartKey?.at ?? 0;
+      return { Items: found.slice(at, at + 1), ...(at + 1 < found.length && { LastEvaluatedKey: { at: at + 1 } }) };
+    }
+    assert.equal(input.ConditionExpression, "attribute_not_exists(#game) OR #score < :score");
+    const old = items.get(id(input.Item));
+    if (old && !(old.score < input.ExpressionAttributeValues[":score"])) {
+      throw Object.assign(new Error(), { name: "ConditionalCheckFailedException" });
+    }
+    items.set(id(input.Item), input.Item);
+    return {};
+  } }, { scoresTable: "scores", administratorsTable: "admins" });
+}
 function sqlite(t) {
   const store = createChatStore({ databasePath: ":memory:" });
   t.after(() => store.close());
@@ -144,7 +166,7 @@ function sqlite(t) {
   store.database.prepare("INSERT INTO administrators VALUES(?)").run("Admin_Cat");
   return rankingRepository(store.database);
 }
-for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo]]) {
+for (const [driver, create] of [["SQLite", sqlite], ["DynamoDB", fakeDynamo], ["분리 DynamoDB", fakeSplit]]) {
   test(driver + " 저장소: 높은 점수만 덮어쓰고 같은 점수는 먼저 올린 순서다", async t => {
     const repository = create(t);
     const save = (owner, score, now, name = owner, member = false) => repository.save({ game: "darts", owner, name, member, score, now });

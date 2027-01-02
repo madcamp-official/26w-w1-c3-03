@@ -1,5 +1,6 @@
-import { BatchGetCommand, GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
-import { parallel, retry } from "./client.mjs";
+import { GetCommand, PutCommand, QueryCommand, ScanCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
+import { retry } from "./client.mjs";
+import { findAdministrators } from "./split-administrators.mjs";
 
 export function createSplitDaily(client, { wordsTable, playsTable, administratorsTable }) {
   if (!wordsTable || !playsTable || wordsTable === playsTable) throw new Error("Distinct daily tables are required");
@@ -43,25 +44,6 @@ export function createSplitDaily(client, { wordsTable, playsTable, administrator
     ] })));
   }
 
-  async function administrators(plays) {
-    const names = [...new Set(plays.flatMap(play => play.username ? [play.username.toLowerCase()] : []))];
-    if (!names.length) return new Set();
-    if (!administratorsTable) throw new Error("Administrator table is required for daily participation");
-    const chunks = Array.from({ length: Math.ceil(names.length / 100) }, (_, i) => names.slice(i * 100, (i + 1) * 100));
-    const admins = new Set();
-    await parallel(chunks, async chunk => {
-      let request = { [administratorsTable]: { Keys: chunk.map(username => ({ username })), ConsistentRead: true } };
-      for (let attempt = 0;; attempt++) {
-        const result = await client.send(new BatchGetCommand({ RequestItems: request }));
-        for (const item of result.Responses?.[administratorsTable] ?? []) admins.add(item.username);
-        request = result.UnprocessedKeys;
-        if (!request?.[administratorsTable]?.Keys?.length) return;
-        if (attempt >= 5) throw new Error("Daily administrator lookup incomplete");
-        await new Promise(resolve => setTimeout(resolve, 20 * 2 ** attempt));
-      }
-    }, 3);
-    return admins;
-  }
   return {
     word,
     async recentWords(day, count) {
@@ -101,7 +83,7 @@ export function createSplitDaily(client, { wordsTable, playsTable, administrator
         KeyConditionExpression: "#day = :day", ExpressionAttributeNames: { "#day": "day" },
         ExpressionAttributeValues: { ":day": day } });
       const plays = rowsForDay.filter(play => Array.isArray(play.guesses));
-      const admins = await administrators(plays);
+      const admins = await findAdministrators(client, administratorsTable, plays.flatMap(play => play.username ?? []));
       return plays.filter(play => !play.username || !admins.has(play.username.toLowerCase()))
         .sort((a, b) => (a.solvedAt ?? Infinity) - (b.solvedAt ?? Infinity) ||
           (a.browser < b.browser ? -1 : a.browser > b.browser ? 1 : 0))
