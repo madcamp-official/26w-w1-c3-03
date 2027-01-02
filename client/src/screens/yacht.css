@@ -1,0 +1,240 @@
+/* 요트 다이스 */
+.die { display: block; width: 100%; fill: var(--ink); }
+.die rect { fill: white; stroke: var(--ink); stroke-width: 2.5; }
+
+.yacht-game > .yacht-hint { margin: 0; font: 16px var(--ui); word-break: keep-all; }
+.yacht-game .move-controls { font-size: 15px; word-break: keep-all; }
+.yacht-game .move-controls button { height: 36px; }
+
+/* 배치는 남은 자리의 크기로 정한다. 기본은 낮은 화면과 채팅용으로 주사위를 점수판 옆에 세운다. */
+.yacht-game > .yacht-table { flex: 1 1 0; min-height: 330px; width: 100%; container: yacht / size; }
+.yacht-game.over > .yacht-table { min-height: 250px; }
+.yacht-layout {
+  height: 100%; display: grid; gap: 6px 8px;
+  grid-template: minmax(0, 1fr) auto / minmax(96px, 1fr) minmax(0, 1.95fr);
+}
+.yacht-layout > .yacht-card { grid-area: 1 / 2 / -1; }
+.yacht-game .yacht-layout > .game-actions { flex-direction: column; gap: 6px; }
+.yacht-game .yacht-layout > .game-actions button { flex: none; height: 42px; padding: 0 4px; font: 16px/1.1 var(--ui); }
+.yacht-game .yacht-layout > .game-actions small { color: inherit; font: 12px var(--ui); white-space: nowrap; }
+.yacht-table.over > .yacht-layout { grid-template: minmax(0, 1fr) / minmax(0, 420px); justify-content: center; }
+.yacht-table.over .yacht-card { grid-area: 1 / 1; }
+
+/* 점수판. 줄 높이는 남은 높이를 나눠 갖는다. */
+.yacht-card {
+  --line: 1.5px solid var(--ink); --seat: 42px; --now: #ffd95e;
+  min-height: 0; display: flex; flex-direction: column; gap: 3px;
+  color: var(--ink); font: 14px/1 var(--ui); text-align: center;
+}
+.yacht-card[data-seats="1"] { --seat: 62px; }
+.yacht-card[data-seats="2"] { --seats: 2; }
+.yacht-block, .yacht-sum { border: var(--line); }
+.yacht-block { min-height: 0; display: flex; flex-direction: column; flex: 1 1 0; background: var(--paper); }
+.yacht-block:has(> :nth-child(5)) { flex-grow: 5; }
+.yacht-block:has(> :nth-child(6)) { flex-grow: 6; }
+.yacht-row, .yacht-head, .yacht-total {
+  display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-columns: var(--seat); grid-auto-flow: column;
+}
+.yacht-row {
+  position: relative; flex: 1 1 0; min-height: 0; width: 100%; padding: 0; border-radius: 0;
+  background: none; font: inherit; opacity: 1; touch-action: manipulation;
+}
+.yacht-row + .yacht-row { border-top: 1px solid var(--ink); }
+.yacht-row:enabled:active { transform: none; }
+.yacht-row > span { min-width: 0; display: flex; align-items: center; gap: 6px; padding-left: 6px; text-align: left; white-space: nowrap; }
+.yacht-row :is(.die, .yacht-mark) { flex: none; width: 17px; height: 17px; fill: var(--ink); }
+.yacht-row .die rect { fill: var(--ink); stroke: none; }
+.yacht-row .die circle { fill: white; r: 5px; }
+.yacht-row em { font-style: normal; letter-spacing: -.02em; }
+.yacht-row small { display: none; }
+.yacht-row > b, .yacht-total b, .yacht-head > div { border-left: 1px solid var(--ink); }
+.yacht-row > b { display: grid; place-items: center; font-size: 17px; font-variant-numeric: tabular-nums; }
+.yacht-card [data-now] { background: var(--now); }
+.yacht-row [data-expected] { color: #8a6a1c; font-size: 15px; }
+.yacht-row [data-new] { background: #ffb26b; }
+.yacht-row:enabled:hover > span { background: #f2f5df; }
+.yacht-row[aria-pressed="true"] { z-index: 2; outline: 2.5px solid var(--ink); }
+.yacht-row[aria-pressed="true"] > span, .yacht-row[aria-pressed="true"]:hover > span { background: var(--green); }
+.yacht-row[aria-pressed="true"] > b[data-now] { background: var(--green); color: var(--ink); font-size: 18px; }
+
+/* 지금 주사위로 완성한 족보 */
+.yacht-row[data-glow] { z-index: 1; box-shadow: 0 0 0 2px #ff8a1f, 0 0 10px 2px #ffb02e; }
+.yacht-row[data-glow]:not([aria-pressed="true"]) > span { background: linear-gradient(100deg, #fff3b8 35%, white 50%, #fff3b8 65%) 0 0 / 300% 100%; }
+.yacht-row[data-glow] > b[data-expected] { color: #a34219; font-size: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+  .yacht-row[data-glow] { animation: yacht-glow 1.1s ease-in-out infinite alternate; }
+  .yacht-row[data-glow]:not([aria-pressed="true"]) > span { animation: yacht-shine 1.8s linear infinite; }
+}
+@keyframes yacht-glow { from { box-shadow: 0 0 0 1.5px #ffb02e, 0 0 3px 0 #ffb02e; } to { box-shadow: 0 0 0 2.5px #ff8a1f, 0 0 16px 5px #ffb02e; } }
+@keyframes yacht-shine { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+.yacht-head { flex: none; min-height: 40px; border: var(--line); background: var(--paper); }
+.yacht-head > span { display: flex; align-items: baseline; justify-content: center; align-content: center; gap: 6px; align-self: center; }
+.yacht-head > span small { color: var(--ink); font: 15px var(--ui); }
+.yacht-head strong { font-size: 23px; }
+.yacht-head > div { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 3px 2px; }
+.yacht-head b { padding: 2px 7px 1px; border-radius: 8px; background: #3f6fb5; color: white; font-size: 17px; }
+.yacht-head [data-seat="2"] b { background: #cf5024; }
+.yacht-head div small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); font: 11px/1.1 var(--ui); }
+
+.yacht-sum {
+  flex: 1.7 1 0; min-height: 0; display: grid; grid-auto-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) repeat(var(--seats, 1), var(--seat)); background: #45443f; color: white; font-size: 13px;
+}
+.yacht-sum > span { display: flex; align-items: center; padding-left: 8px; }
+.yacht-sum b { display: flex; align-items: center; justify-content: center; border-left: 1px solid var(--ink); background: #77756d; font-size: 15px; font-variant-numeric: tabular-nums; }
+.yacht-sum b i { font-style: normal; font-size: 12px; opacity: .85; }
+.yacht-sum b[data-done] { background: var(--green); color: var(--ink); }
+.yacht-note { display: none; }
+.yacht-total { flex: 1.15 1 0; min-height: 0; border: var(--line); background: #45443f; color: white; }
+.yacht-total span { display: flex; align-items: center; justify-content: center; font-size: 16px; }
+.yacht-total b { display: grid; place-items: center; background: var(--paper); color: var(--ink); font-size: 20px; font-variant-numeric: tabular-nums; }
+
+/* 주사위를 굴리는 판. 세로로 길면 주사위를 세로로 놓고 통을 아래에 둔다. */
+.yacht-tray {
+  position: relative; container: tray / size; min-height: 0; overflow: hidden; perspective: max(720px, 170cqw);
+  border: 2px solid var(--ink); border-radius: 18px; background: #5f9a63;
+}
+.dice-scene {
+  --die: min(34cqw, 10.5cqh, 64px); --pitch: min(17cqh, calc(var(--die) * 1.65));
+  --free-x: 74cqw; --keep-x: 27cqw; --row-y: 40cqh;
+  position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(30deg);
+}
+.die-slot {
+  position: absolute; width: var(--die); height: var(--die); padding: 0; border-radius: 22%;
+  left: calc(var(--free-x) - var(--die) / 2); top: calc(var(--row-y) + var(--at) * var(--pitch) - var(--die) / 2);
+  background: rgb(255 255 255 / .13); transform-style: preserve-3d; transition: translate .22s ease-out; touch-action: manipulation;
+}
+.die-slot:enabled:active { transform: none; }
+.die-slot:focus-visible { outline-color: white; }
+.die-slot:nth-of-type(1) { --at: -2; }
+.die-slot:nth-of-type(2) { --at: -1; }
+.die-slot:nth-of-type(3) { --at: 0; }
+.die-slot:nth-of-type(4) { --at: 1; }
+.die-slot:nth-of-type(5) { --at: 2; }
+.die-slot[aria-pressed="true"] { translate: calc(var(--keep-x) - var(--free-x)) 0; }
+.keep-lane {
+  position: absolute; left: 4cqw; width: 46cqw; top: calc(var(--row-y) - var(--pitch) * 2.5 - 14px); height: calc(var(--pitch) * 5 + 18px);
+  border: 1.5px dashed rgb(255 255 255 / .5); border-radius: 14px;
+}
+.keep-label { position: absolute; top: 5px; left: 0; width: 54cqw; color: white; font: 12px/1.2 var(--ui); text-align: center; white-space: nowrap; pointer-events: none; }
+.cube, .cube i, .die-shadow { position: absolute; inset: 0; }
+.cube { transform-style: preserve-3d; transition: scale .14s; }
+.cube i {
+  --edge: calc(var(--die) / 2); display: block; backface-visibility: hidden; border-radius: 16%; overflow: hidden;
+  background: linear-gradient(rgb(40 32 20 / var(--shade, 0)) 0 0), var(--side, #fffdf6); box-shadow: inset 0 0 0 1.5px rgb(25 27 21 / .55);
+}
+.cube svg { display: block; fill: var(--ink); }
+.cube [data-face="1"] { transform: translateZ(var(--edge)); }
+.cube [data-face="1"] circle { fill: #d8402a; r: 6.5px; }
+.cube [data-face="2"] { transform: rotateX(-90deg) translateZ(var(--edge)); }
+.cube [data-face="3"] { transform: rotateY(90deg) translateZ(var(--edge)); }
+.cube [data-face="4"] { transform: rotateY(-90deg) translateZ(var(--edge)); }
+.cube [data-face="5"] { transform: rotateX(90deg) translateZ(var(--edge)); }
+.cube [data-face="6"] { transform: rotateY(180deg) translateZ(var(--edge)); }
+.die-slot[aria-pressed="true"] .cube { --side: #d9f08f; }
+.die-slot[data-old] .cube { --side: #b9c7ac; }
+.die-shadow { border-radius: 24%; background: #16331a; filter: blur(4px); opacity: 0; pointer-events: none; }
+.die-slot[data-away] > * { visibility: hidden; }
+.die-slot[data-in-cup] .cube { scale: 0; }
+.die-slot[data-in-cup] .die-shadow { visibility: hidden; }
+
+.yacht-cup {
+  position: absolute; left: 50%; bottom: 1cqh; width: min(58cqw, 20cqh); margin-left: calc(min(58cqw, 20cqh) / -2);
+  transform-origin: 50% 60%; touch-action: none; -webkit-tap-highlight-color: transparent;
+}
+.yacht-cup svg { display: block; width: 100%; overflow: visible; stroke: var(--ink); stroke-width: 3; stroke-linejoin: round; }
+.yacht-cup[data-ready] { cursor: grab; }
+.yacht-cup[data-held] { cursor: grabbing; }
+.yacht-cup:not([data-ready], [data-held]) { pointer-events: none; }
+.cup-inside { fill: #5c2f1c; }
+.cup-body { fill: #e08a4a; }
+.cup-band { fill: #ffd95e; }
+.cup-dice { visibility: hidden; }
+.yacht-cup:is([data-loaded], [data-full]) .cup-dice { visibility: visible; }
+.cup-die rect { fill: #fffdf6; stroke-width: 2; }
+.cup-die circle { fill: var(--ink); stroke: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .yacht-cup[data-ready]:not([data-held]) svg { animation: cup-nudge 2.6s ease-in-out infinite; }
+}
+@keyframes cup-nudge { 0%, 70%, 100% { rotate: 0deg; } 76%, 88% { rotate: -6deg; } 82%, 94% { rotate: 6deg; } }
+
+@container tray (aspect-ratio > 1) {
+  .dice-scene {
+    --die: min(11cqw, 27cqh, 92px); --pitch: min(13.5cqw, calc(var(--die) * 1.45));
+    --free-y: 78cqh; --keep-y: 29cqh; --row-x: 39cqw;
+  }
+  .die-slot { left: calc(var(--row-x) + var(--at) * var(--pitch) - var(--die) / 2); top: calc(var(--free-y) - var(--die) / 2); }
+  .die-slot[aria-pressed="true"] { translate: 0 calc(var(--keep-y) - var(--free-y)); }
+  .keep-lane {
+    left: calc(var(--row-x) - var(--pitch) * 2.5 - 2px); width: calc(var(--pitch) * 5 + 4px);
+    top: calc(var(--keep-y) - var(--die) * .72); height: calc(var(--die) * 1.44);
+  }
+  .keep-label { left: 12px; width: auto; }
+  .yacht-cup { left: auto; right: 2.5cqw; bottom: auto; top: 50%; width: min(20cqw, 62cqh, 170px); margin: calc(min(20cqw, 62cqh, 170px) * -.6) 0 0; }
+}
+
+@container yacht (width < 320px) {
+  .yacht-game .yacht-layout > .game-actions button { font-size: 15px; line-height: 1; }
+  .yacht-game .yacht-layout > .game-actions small { display: block; }
+  .yacht-card { --seat: 35px; font-size: 13px; }
+  .yacht-row > span { gap: 4px; padding-left: 4px; }
+  .yacht-row :is(.die, .yacht-mark) { width: 14px; height: 14px; }
+  .keep-label { left: 4px; width: auto; font-size: 11px; }
+}
+
+/* 세로로 넉넉하면 주사위 판을 점수판 위에 넓게 둔다. */
+@container yacht (height >= 620px) {
+  .yacht-layout { grid-template: minmax(0, 186px) auto minmax(0, 1fr) / minmax(0, 1fr); gap: 9px; }
+  .yacht-layout > .yacht-card { grid-area: 3 / 1; }
+  .yacht-game .yacht-layout > .game-actions { flex-direction: row; gap: 10px; }
+  .yacht-game .yacht-layout > .game-actions button { flex: 1; height: 46px; font-size: 18px; }
+  .yacht-game .yacht-layout > .game-actions small { font-size: 14px; }
+  .yacht-card { --seat: 74px; font-size: 16px; }
+  .yacht-card[data-seats="1"] { --seat: 92px; }
+  .yacht-row > span { padding-left: 10px; gap: 9px; }
+  .yacht-row :is(.die, .yacht-mark) { width: 20px; height: 20px; }
+  .yacht-row small { display: block; color: var(--muted); font: 11.5px/1.2 var(--text); overflow: hidden; text-overflow: ellipsis; }
+}
+/* PC에서는 주사위 판과 점수판을 나란히 둔다. */
+@container yacht (width >= 620px) {
+  .yacht-layout {
+    grid-template: minmax(0, 560px) auto / minmax(0, 1fr) clamp(270px, 38cqw, 400px);
+    align-content: center; gap: 12px 20px;
+  }
+  .yacht-layout > .yacht-card { grid-area: 1 / 2 / -1; }
+  .yacht-game .yacht-layout > .game-actions { flex-direction: row; gap: 12px; }
+  .yacht-game .yacht-layout > .game-actions button { flex: 1; height: 50px; font-size: 19px; }
+  .yacht-game .yacht-layout > .game-actions small { font-size: 15px; }
+  .yacht-card { --seat: clamp(56px, 8.5cqw, 84px); font-size: 16px; }
+  .yacht-card[data-seats="1"] { --seat: clamp(72px, 11cqw, 110px); }
+  .yacht-row > span { padding-left: 10px; gap: 9px; }
+  .yacht-row :is(.die, .yacht-mark) { width: 21px; height: 21px; }
+  .yacht-row small { display: none; }
+  .keep-label { top: 9px; left: 16px; font-size: 16px; }
+}
+@container yacht (width >= 620px) and (height >= 480px) {
+  .yacht-card { gap: 5px; font-size: 18px; }
+  .yacht-head { min-height: 58px; }
+  .yacht-head > span { gap: 9px; }
+  .yacht-head > span small { font-size: 20px; }
+  .yacht-head strong { font-size: 31px; }
+  .yacht-head b { font-size: 22px; padding-inline: 10px; }
+  .yacht-head div small { font-size: 13px; }
+  .yacht-row > b { font-size: 21px; }
+  .yacht-sum { font-size: 16px; }
+  .yacht-sum b { font-size: 18px; }
+  .yacht-sum b i { font-size: 14px; }
+  .yacht-note { display: block; flex: none; margin: 0; color: var(--muted); font: 13px/1.1 var(--ui); }
+  .yacht-total span { font-size: 20px; }
+  .yacht-total b { font-size: 26px; }
+}
+@container yacht (width >= 860px) { .yacht-row small { display: block; color: var(--muted); font: 12px/1.2 var(--text); } }
+
+/* 채팅을 함께 보여 주는 동안에는 차례를 점수판의 노란 칸과 아래 안내로 알린다. */
+@container (height < 940px) { .gaming .yacht-game:not(.over) > .game-title { display: none; } }
+@container (height < 550px) {
+  .gaming:has(textarea:focus) .yacht-game > :is(.yacht-table, .game-actions, .move-controls) { display: none; }
+  .gaming:has(textarea:focus) .yacht-game .guess-resume {
+    display: block; width: 100%; height: 40px; background: var(--ink); color: var(--paper); font-size: 14px;
+  }
+}
