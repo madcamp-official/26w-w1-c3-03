@@ -11,7 +11,7 @@ import { SoloScreen } from "./SoloScreen";
 import { AccountScreen } from "./AccountScreen";
 import { AchievementButton } from "./AchievementScreen";
 import "./homeMenu.css";
-import { BoardScreen } from "./BoardScreen";
+import { BoardScreen, type BoardDraft } from "./BoardScreen";
 import type { useAlbum } from "../useAlbum";
 import { AlbumButton, AlbumScreen } from "./AlbumScreen";
 import { Cat, CatArt, CatPair } from "../Cats";
@@ -33,7 +33,7 @@ type StartScreenProps = {
 };
 
 export function StartScreen({ album, joining, notice, onStart }: StartScreenProps) {
-  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board" | "records" | "closet" | "solo">("home");
+  const [screen, changeScreen] = useState<"home" | "album" | "account" | "lunch" | "board" | "records" | "closet" | "solo" | { boardDraft: BoardDraft }>("home");
   const setScreen = (next: typeof screen) => go(next === "home" ? "back" : "forward", () => changeScreen(next));
   const [dismissed, setDismissed] = useState(false);
   const { username, isAdmin, error: accountError, busy } = album;
@@ -83,9 +83,15 @@ export function StartScreen({ album, joining, notice, onStart }: StartScreenProp
     return <Result title="연결이 끊겼어요" detail={notice} action="다시 연결하기"
       onStart={onStart} onHome={() => go("back", () => setDismissed(true))} joining={joining} />;
   }
-  if (screen === "lunch") return <LunchScreen home={() => setScreen("home")} />;
+  if (screen === "lunch") return <LunchScreen home={() => setScreen("home")}
+    recruit={(name, place) => setScreen({ boardDraft: {
+      category: "같이해요",
+      title: `[${name}] 같이 가실 분 구해요!`,
+      body: `룰렛으로 뽑은 오늘의 놀거리, ${name}!\n📍 ${place}\n\n가능한 시간을 댓글로 알려 주세요!`,
+    } })} />;
   if (screen === "solo") return <SoloScreen home={() => setScreen("home")} />;
-  if (screen === "board") return <BoardScreen home={() => setScreen("home")} />;
+  if (screen === "board" || typeof screen === "object") return <BoardScreen
+    initialDraft={screen === "board" ? undefined : screen.boardDraft} home={() => setScreen("home")} />;
   if (screen === "account") return <AccountScreen onLogin={album.login} home={() => setScreen("home")} />;
   if (screen === "album" || screen === "records" || screen === "closet") return <AlbumScreen
     initialTab={screen === "closet" ? "homeCloset" : screen === "records" ? "homeRecords" : "cats"}

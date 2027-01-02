@@ -29,6 +29,12 @@
 }
 .lunch .outing-result strong { font:20px var(--ui) }
 .lunch .outing-result p:not(.pen) { margin:0; text-wrap:balance; font-size:16px }
+.outing-map {
+  display:inline-flex; align-items:center; min-height:44px; padding:0 16px;
+  border:1.5px solid; border-radius:24px; background:var(--paper); color:var(--ink);
+  text-decoration:none; font:16px var(--ui); margin-bottom:10px;
+}
+.outing-map:hover { background:var(--green) }
 @media (min-width:800px) {
   .wheel-panel > .roulette-tabs { grid-area:2 / 1; align-self:end }
 }

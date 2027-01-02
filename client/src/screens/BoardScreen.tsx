@@ -230,7 +230,9 @@ const prompts: Record<string, string> = {
   홍보: "몰입캠프에서 만든 프로젝트 이름과 TMI를 들려주세요.",
 };
 
-export function BoardScreen({ home }: { home: () => void }) {
+export type BoardDraft = Pick<Post, "category" | "title" | "body">;
+
+export function BoardScreen({ home, initialDraft }: { home: () => void; initialDraft?: BoardDraft }) {
   const [wide, setWide] = useState(() => matchMedia("(min-width: 960px)").matches);
   useEffect(() => {
     const media = matchMedia("(min-width: 960px)");
@@ -239,8 +241,8 @@ export function BoardScreen({ home }: { home: () => void }) {
     return () => media.removeEventListener("change", resize);
   }, []);
   const [alias, setAlias] = useState<number>();
-  const [category, select] = useState(defaultCategory);
-  const [view, change] = useState<number | "write" | null>(null);
+  const [category, select] = useState(initialDraft?.category ?? defaultCategory);
+  const [view, change] = useState<number | "write" | null>(initialDraft ? "write" : null);
   const [posts, setPosts] = useState<Post[]>([]);
   const [more, setMore] = useState(false);
   const [post, setPost] = useState<Post>();
@@ -248,9 +250,9 @@ export function BoardScreen({ home }: { home: () => void }) {
   const newReply = useRef<number | undefined>(undefined);
   const [deleting, setDeleting] = useState<Entry>();
   const confirmDelete = useRef<HTMLDialogElement>(null);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
-  const [draftCategory, setDraftCategory] = useState(defaultCategory);
+  const [title, setTitle] = useState(initialDraft?.title ?? "");
+  const [body, setBody] = useState(initialDraft?.body ?? "");
+  const [draftCategory, setDraftCategory] = useState(initialDraft?.category ?? defaultCategory);
   const [photo, setPhoto] = useState<string>();
   const photoInput = useRef<HTMLInputElement>(null);
   const [processing, setProcessing] = useState(false);
@@ -531,7 +533,7 @@ export function BoardScreen({ home }: { home: () => void }) {
       setTitle(""); setBody("");
       if (writing) {
         setPhoto(undefined); setLink("");
-        filter(promoting ? "홍보" : "전체");
+        filter(category === draftCategory || promoting ? draftCategory : "전체");
         change(result.id);
       } else {
         updateComment("");
