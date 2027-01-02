@@ -43,7 +43,7 @@ async function setup(t, now = at) {
 test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 손님은 이름을 등록해야 랭킹에 오른다", async t => {
   const { browser, answer } = await setup(t);
   const one = await browser();
-  assert.deepEqual(one.first.body, { day: "2027-01-10", username: null, admin: false, total: 0, started: 0, ranking: [], play: null });
+  assert.deepEqual(one.first.body, { day: "2027-01-10", username: null, admin: false, total: 0, average: null, ranking: [], play: null });
   assert.match(one.first.headers.get("set-cookie"), /^flow_daily=[a-f0-9]{48}; HttpOnly; Path=\/api\/auth\/daily; SameSite=Lax/);
   const started = await one.start();
   assert.deepEqual(started.body.play, { guesses: [] });
@@ -55,7 +55,7 @@ test("오늘의 단어는 맞히기 전에 정답을 보내지 않고 손님은 
   assert.deepEqual((await one.daily()).body.play, wrong.body.play);
   const { body } = await one.guess(toJamo(answer()));
   assert.equal(body.play.answer, answer());
-  assert.deepEqual([body.ranking, body.total, body.started], [[], 1, 1]);
+  assert.deepEqual([body.ranking, body.total, body.average], [[], 1, { tries: 2, elapsed: 2000 }]);
   assert.deepEqual(body.play.result, { solvedAt: at + 2000, elapsed: 2000, tries: 2, rank: null, unnamed: true });
   const named = (await one.register(" 졸린  냥이 ")).body;
   assert.deepEqual(named.ranking, [{ rank: 1, name: "졸린 냥이", member: false, solvedAt: at + 2000, elapsed: 2000, tries: 2, mine: true }]);
@@ -137,7 +137,7 @@ test("손님으로 맞힌 뒤 로그인하면 랭킹의 이름만 아이디로 �
   await one.login("name_a");
   const { body } = await one.daily();
   assert.deepEqual(body.play.result, { ...before.play.result, name: "Name_A", member: true });
-  assert.deepEqual([body.total, body.started], [2, 2]);
+  assert.equal(body.total, 2);
   assert.deepEqual((await two.daily()).body.ranking.map(({ name }) => name), ["Name_A", "고등어"]);
   // 다른 기기에서도 그 계정의 기록으로 이어진다.
   const phone = await browser();
@@ -154,7 +154,7 @@ test("손님으로 맞힌 뒤 로그인하면 랭킹의 이름만 아이디로 �
   assert.deepEqual((await two.daily()).body.ranking.map(({ name }) => name), ["Name_A", "고등어"]);
 });
 
-test("정답률은 시작한 사람 중 맞힌 사람으로 세고 시작하지 않아도 볼 수 있다", async t => {
+test("평균은 맞힌 사람만 세고 시작하지 않아도 볼 수 있다", async t => {
   const { browser, answer } = await setup(t);
   const [one, two] = [await browser(), await browser()];
   await one.start();
@@ -163,12 +163,15 @@ test("정답률은 시작한 사람 중 맞힌 사람으로 세고 시작하지 
   // 이미 낸 답을 다시 보내도 횟수가 늘지 않는다.
   assert.equal((await one.guess(miss(answer()))).body.play.guesses.length, 8);
   await two.guess(toJamo(answer()));
-  const { body } = (await browser()).first; // 이름을 등록하지 않아도 정답률에는 들어간다.
-  assert.deepEqual([body.total, body.started, body.play], [1, 2, null]);
-  assert.equal((await one.guess(toJamo(answer()))).body.play.result.tries, 9);
+  const { body } = (await browser()).first; // 이름을 등록하지 않아도 평균에는 들어간다.
+  // 추측마다 1초가 지난다. 두 사람은 같은 시각에 시작했다.
+  assert.deepEqual([body.total, body.average, body.play], [1, { tries: 1, elapsed: 10000 }, null]);
+  const last = (await one.guess(toJamo(answer()))).body;
+  assert.equal(last.play.result.tries, 9);
+  assert.deepEqual([last.total, last.average], [2, { tries: 5, elapsed: 10500 }]);
 });
 
-test("관리자는 랭킹과 정답률에서 빠지고 다음 사람이 그 등수를 받는다", async t => {
+test("관리자는 랭킹과 평균에서 빠지고 다음 사람이 그 등수를 받는다", async t => {
   const { app, browser, signup, answer } = await setup(t);
   for (const name of ["Boss_Cat", "Boss_Two"]) { await signup(name); app.store.database.prepare("INSERT INTO administrators VALUES(?)").run(name); }
   const [boss, second, guest] = [await browser(), await browser(), await browser()];
@@ -176,7 +179,7 @@ test("관리자는 랭킹과 정답률에서 빠지고 다음 사람이 그 등�
   assert.equal((await boss.daily()).body.admin, true);
   await boss.start();
   const own = (await boss.guess(toJamo(answer()))).body;
-  assert.deepEqual([own.total, own.started, own.ranking, own.play.answer], [0, 0, [], answer()]);
+  assert.deepEqual([own.total, own.average, own.ranking, own.play.answer], [0, null, [], answer()]);
   assert.deepEqual([own.play.result.rank, own.play.result.tries], [null, 1]);
   await second.login("Boss_Two");
   await second.start();
@@ -184,7 +187,7 @@ test("관리자는 랭킹과 정답률에서 빠지고 다음 사람이 그 등�
   await guest.start();
   await guest.guess(toJamo(answer()));
   const { body } = await guest.register("치즈");
-  assert.deepEqual([body.total, body.started, body.ranking.map(({ rank, name }) => [rank, name])], [1, 1, [[1, "치즈"]]]);
+  assert.deepEqual([body.total, body.average.tries, body.ranking.map(({ rank, name }) => [rank, name])], [1, 1, [[1, "치즈"]]]);
   // 손님으로 맞힌 뒤 관리자로 로그인해도 빠진다.
   const [late, name] = [await browser(), "Boss_Late"];
   await signup(name);
@@ -193,7 +196,7 @@ test("관리자는 랭킹과 정답률에서 빠지고 다음 사람이 그 등�
   assert.equal((await late.guess(toJamo(answer()))).body.total, 2);
   await late.login(name);
   const moved = (await late.daily()).body;
-  assert.deepEqual([moved.total, moved.started, moved.play.result.rank], [1, 1, null]);
+  assert.deepEqual([moved.total, moved.average, moved.play.result.rank], [1, body.average, null]);
 });
 
 test("맞히지 않았거나 로그인했거나 이름이 잘못되면 이름을 등록하지 않는다", async t => {

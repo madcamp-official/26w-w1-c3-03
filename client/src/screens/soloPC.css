@@ -140,7 +140,7 @@
   & .daily-ranking > b { font: 26px var(--ui); }
   & .daily-ranking ol { overflow: auto; max-height: 410px; }
   & .ranking-form { background: none; }
-  & .daily .daily-rate { font: 20px var(--ui); }
+  & .daily .daily-average { font: 20px var(--ui); }
   & .daily .daily-name { font-size: 16px; }
 
   /* Darts */
