@@ -9,6 +9,7 @@ const SAMPLE = 100; // 놓기 직전 이 시간 동안의 움직임으로 방향
 const RETRY = 1500;
 const R = 100; // 그림에서 판의 반지름. 작은 단위로 그리면 글자 간격이 벌어진다.
 const view = (edge + .12) * R;
+const MAX_TILT = 16; // 중앙은 수직으로 두고, 좌우 가장자리까지 투척 방향으로 조금씩 기울인다.
 
 // (0, 0)이 다트 촉이 꽂힌 자리다.
 function Dart({ mine }: { mine: boolean }) {
@@ -84,7 +85,7 @@ export function Dartboard({ desktop, throws, flying, ready, hand, offset, handle
       {throws.map(({ x, y, mine }, i) => <g key={i} transform={`translate(${x * R} ${-y * R})`}>
         <g className={flying && i === throws.length - 1 ? "flying" : undefined}
           style={{ "--from-x": -x * R + "px", "--from-y": y * R + view + 50 + "px" } as CSSProperties}>
-          <g transform={desktop ? "rotate(" + (x < 0 ? 1 : -1) * (y > .65 ? 65 : 140) + ")" : undefined}><Dart mine={mine} /></g>
+          <g transform={desktop ? `rotate(${x / edge * MAX_TILT})` : undefined}><Dart mine={mine} /></g>
         </g>
       </g>)}
     </svg>

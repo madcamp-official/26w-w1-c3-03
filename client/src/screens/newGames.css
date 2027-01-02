@@ -153,6 +153,11 @@
 .hand-dart[data-held] { transition: none; }
 .dartboard .flying { animation: darts-fly .45s cubic-bezier(.3,.6,.5,1) both; }
 @keyframes darts-fly { from { transform: translate(var(--from-x), var(--from-y)) scale(2); } }
+@media (prefers-reduced-motion: no-preference) {
+  .pc-darts .flying > g { animation: darts-tilt .45s cubic-bezier(.35, 0, .45, 1) both; }
+  /* 처음에는 촉을 세우고, 비행 중 SVG에 지정된 착지 각도까지 기울인다. */
+  @keyframes darts-tilt { 0%, 20% { transform: rotate(0deg); } }
+}
 @media (prefers-reduced-motion: reduce) { .dartboard .flying { animation: none; } .hand-dart { transition: none; } }
 /* 낮은 화면에서는 제목을 접고 다트를 과녁 위에 겹쳐 과녁을 크게 둔다. */
 @container (height < 480px) {

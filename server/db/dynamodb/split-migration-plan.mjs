@@ -63,7 +63,7 @@ const selection = {
   BOARD_SEQUENCE: "PK SK entityType next",
   BOARD_RATE: "PK SK entityType recent version",
   DAILY_WORD: "PK SK entityType word",
-  DAILY_PLAY: "PK SK entityType day browser username startedAt guessedAt solvedAt guesses version",
+  DAILY_PLAY: "PK SK entityType day browser username startedAt guessedAt solvedAt guesses version name",
   DAILY_ACCOUNT: "PK SK entityType browser",
   GAME_SCORE: "PK SK entityType name member score createdAt",
   ADMIN_EVENT: "PK SK entityType created_at actor action target",
@@ -369,7 +369,8 @@ export function planDailyAndLogs(byType, put, owner, now) {
       put("daily_plays", { day: row.day, browser, linkedBrowser: row.browser });
     }
     put("daily_plays", { day: row.day, browser: row.browser, username, startedAt: row.startedAt,
-      guessedAt: row.guessedAt ?? null, solvedAt: row.solvedAt ?? null, guesses: row.guesses, version: row.version ?? 1 });
+      guessedAt: row.guessedAt ?? null, solvedAt: row.solvedAt ?? null, guesses: row.guesses, version: row.version ?? 1,
+      ...(row.name != null && { name: row.name }) });
   }
   requireData(!links.size, "orphan daily account link");
   for (const row of byType("ADMIN_EVENT")) {

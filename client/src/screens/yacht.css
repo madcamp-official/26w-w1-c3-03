@@ -101,7 +101,7 @@
   position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(30deg);
 }
 .die-slot {
-  position: absolute; width: var(--die); height: var(--die); padding: 0; border-radius: 22%;
+  position: absolute; width: var(--die); height: var(--die); padding: 0; border-radius: 36%;
   left: calc(var(--free-x) - var(--die) / 2); top: calc(var(--row-y) + var(--at) * var(--pitch) - var(--die) / 2);
   background: transparent; transform-style: preserve-3d; transition: translate .22s ease-out; touch-action: manipulation;
 }
@@ -118,46 +118,17 @@
   border: 1.5px dashed rgb(255 255 255 / .5); border-radius: 14px;
 }
 .keep-label { position: absolute; top: 5px; left: 0; width: 54cqw; color: white; font: 12px/1.2 var(--ui); text-align: center; white-space: nowrap; pointer-events: none; }
-.cube, .cube i, .die-shadow { position: absolute; inset: 0; }
+.cube, .die-shadow { position: absolute; inset: 0; }
 .cube {
   --ivory: #fff9e5;
   --rim: #efce94;
-
-  transform-style: preserve-3d; transition: scale .14s;
-}
-.cube i {
-  --edge: calc(var(--die) / 2);
-  inset: 4%; display: block; backface-visibility: hidden; border-radius: 31%;
-  transform-style: preserve-3d;
-  background: radial-gradient(ellipse at 44% 38%, var(--ivory) 48%, var(--rim) 92%);
-  box-shadow: inset 0 1px 1px #fff, inset 0 -2px 3px var(--rim), inset 0 0 0 1px #fff5d4;
-}
-/* 둥근 모서리 뒤를 채워 굴릴 때 주사위 사이로 바닥이 비치지 않게 한다. */
-.cube i::before, .cube i::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-}
-.cube i::before {
-  transform: translateZ(calc(var(--die) * -.065)) scale(1.065);
-  background: radial-gradient(var(--ivory) 50%, var(--rim) 85%); border-radius: 29%;
-}
-.cube i::after {
-  background: rgb(154 83 20 / var(--shade, 0));
-}
-.cube svg {
-  display: block; width: 100%; height: 100%; position: relative;
-  fill: #222c49; stroke: #101934; stroke-width: .45;
-  filter: drop-shadow(0 1px .3px #fff);
+  width: 100%; height: 100%; overflow: visible; fill: #222c49;
+  transition: scale .14s;
 }
 .cube .paw-print, .cup-die .paw-print { fill: #e8514f; stroke: #c7383b; stroke-width: .5; }
-.cube [data-face="1"] { transform: translateZ(var(--edge)); }
-.cube [data-face="2"] { transform: rotateX(-90deg) translateZ(var(--edge)); }
-.cube [data-face="3"] { transform: rotateY(90deg) translateZ(var(--edge)); }
-.cube [data-face="4"] { transform: rotateY(-90deg) translateZ(var(--edge)); }
-.cube [data-face="5"] { transform: rotateX(90deg) translateZ(var(--edge)); }
-.cube [data-face="6"] { transform: rotateY(180deg) translateZ(var(--edge)); }
 .die-slot[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff6bb, 0 0 10px #fff6bb; }
 .die-slot[data-old] .cube { --ivory: #d7d5c7; --rim: #b3ae9a; }
-.die-shadow { border-radius: 24%; background: #16331a; filter: blur(4px); opacity: 0; pointer-events: none; }
+.die-shadow { border-radius: 38%; background: #16331a; filter: blur(4px); opacity: 0; pointer-events: none; }
 .die-slot[data-away] > * { visibility: hidden; }
 .die-slot[data-in-cup] .cube { scale: 0; }
 .die-slot[data-in-cup] .die-shadow { visibility: hidden; }

@@ -37,6 +37,7 @@ test("the split plan preserves all 22 tables, credentials, board links, and coun
   assert.deepEqual([get("board_entries", "COMMENT#22").replyTo, get("board_reply_targets", "23").reply_to], [2, 3]);
   assert.match(get("board_photos", "1").photo, /^data:image/);
   assert.equal(get("daily_plays", "2027-01-10", "ACCOUNT#fixturea").linkedBrowser, "1".repeat(64));
+  assert.equal(get("daily_plays", "2027-01-11", "4".repeat(64)).name, "졸린 냥이");
   const guest = "browser:" + "3".repeat(64) + ":치즈";
   assert.deepEqual([...plan.tables.game_scores.values()].sort((a, b) => a.score - b.score), [
     { game: "darts", owner: guest, name: "치즈", member: false, score: 120, createdAt: now - 80 },

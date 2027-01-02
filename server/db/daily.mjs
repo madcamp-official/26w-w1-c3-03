@@ -6,10 +6,12 @@
 //   start({ day, browser, username, now })   이미 있으면 그대로 둔다.
 //   guess(play, { username, text, solved, now })   그사이 다른 추측이 저장됐으면 false
 //   claim(play, username)           손님이 맞힌 기록에 계정을 붙인다. 계정의 기록이 이미 있으면 false
+//   name(play, name)                손님이 맞힌 기록에 랭킹에 쓸 이름을 붙인다. 이미 이름이 있으면 그대로 둔다.
 //   plays(day)                      관리자를 뺀 모든 기록. 먼저 맞힌 순서이고, 못 맞힌 기록은 뒤에 온다.
 export function dailyRepository(db) {
   if (db?.driver === "dynamodb") return db.daily;
-  const columns = "day,browser,username,started_at AS startedAt,guessed_at AS guessedAt,solved_at AS solvedAt,guesses";
+  const columns = "day,browser,username,started_at AS startedAt,guessed_at AS guessedAt,solved_at AS solvedAt,guesses,name";
+  const from = "daily_plays LEFT JOIN daily_names USING (day,browser)";
   // 그사이 같은 계정이 다른 브라우저에서 시작했으면 false
   const attempt = action => {
     try { return action().changes === 1; }
@@ -24,8 +26,8 @@ export function dailyRepository(db) {
       return word(day);
     },
     play(day, browser, username) {
-      const row = (username && db.prepare(`SELECT ${columns} FROM daily_plays WHERE day=? AND username=?`).get(day, username)) ||
-        db.prepare(`SELECT ${columns} FROM daily_plays WHERE day=? AND browser=?`).get(day, browser);
+      const row = (username && db.prepare(`SELECT ${columns} FROM ${from} WHERE day=? AND username=?`).get(day, username)) ||
+        db.prepare(`SELECT ${columns} FROM ${from} WHERE day=? AND browser=?`).get(day, browser);
       return row && { ...row, guesses: JSON.parse(row.guesses) };
     },
     start({ day, browser, username, now }) {
@@ -38,8 +40,10 @@ export function dailyRepository(db) {
     },
     claim: ({ day, browser }, username) => attempt(() => db.prepare(`UPDATE daily_plays SET username=?
       WHERE day=? AND browser=? AND username IS NULL AND solved_at IS NOT NULL`).run(username, day, browser)),
-    plays: day => db.prepare(`SELECT browser,username,started_at AS startedAt,solved_at AS solvedAt,json_array_length(guesses) AS tries
-      FROM daily_plays WHERE day=? AND (username IS NULL OR username NOT IN (SELECT username FROM administrators))
+    name: ({ day, browser }, name) => attempt(() => db.prepare(`INSERT INTO daily_names(day,browser,name) SELECT day,browser,? FROM daily_plays
+      WHERE day=? AND browser=? AND username IS NULL AND solved_at IS NOT NULL ON CONFLICT DO NOTHING`).run(name, day, browser)),
+    plays: day => db.prepare(`SELECT browser,username,name,started_at AS startedAt,solved_at AS solvedAt,json_array_length(guesses) AS tries
+      FROM ${from} WHERE day=? AND (username IS NULL OR username NOT IN (SELECT username FROM administrators))
       ORDER BY solved_at IS NULL,solved_at,browser`).all(day),
   };
 }

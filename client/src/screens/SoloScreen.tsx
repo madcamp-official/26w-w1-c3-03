@@ -5,7 +5,7 @@ import { useScreenBack } from "../useScreenBack";
 import { DailyWord } from "./DailyWord";
 import { names } from "./GamePanel";
 import { GameSticker } from "./GameSticker";
-import { RankingDialog, type RankedGame } from "./RankingDialog";
+import { RankingScreen, type RankedGame } from "./RankingScreen";
 import { SoloBoard } from "./SoloBoard";
 import { SoloDarts } from "./SoloDarts";
 import { SoloGuess } from "./SoloGuess";
@@ -29,30 +29,36 @@ const desktopGoals: Record<SoloKind, string> = {
 // 홈에서 혼자 하는 게임. 고르는 화면과 게임 화면을 오간다.
 export function SoloScreen({ home }: { home: () => void }) {
   const [kind, setKind] = useState<SoloKind | "daily" | null>(null);
-  // 열린 랭킹 창. 게임이 끝나고 열면 등록할 점수가 있다.
+  // 열린 랭킹 화면. 게임이 끝나고 열면 이번 점수가 있다.
   const [ranking, setRanking] = useState<{ game: RankedGame; scores?: number[]; total?: number } | null>(null);
   const [registered, setRegistered] = useState<number[]>();
   const rank = (game: RankedGame) => ({ registered,
-    onRank: (scores: number[], total: number) => setRanking(scores === registered ? { game } : { game, scores, total }) });
-  const close = () => go("back", () => setKind(null));
+    onRank: (scores: number[], total: number) => showRanking({ game, total, scores: total && scores !== registered ? scores : undefined }) });
+  const showRanking = (next: typeof ranking) => go(next ? "forward" : "back", () => setRanking(next));
+  const [round, setRound] = useState(0);
+  const again = () => go("back", () => { setRound(round + 1); setRanking(null); });
+  const close = () => go("back", () => { setRanking(null); setKind(null); });
   const open = (next: SoloKind | "daily") => go("forward", () => setKind(next));
-  useScreenBack(ranking ? () => setRanking(null) : kind ? close : home);
+  useScreenBack(ranking ? () => showRanking(null) : kind ? close : home);
 
   const scale = useSoloScale();
-  if (kind) return <main style={scale ? { zoom: scale } : undefined} className={scale ? "solo-pc" : "waiting-game solo solo-play"} data-kind={kind}>
+  // 하던 판을 이어서 할 수 있게 랭킹을 보는 동안 게임 화면은 숨기기만 한다.
+  if (kind) return <><main hidden={!!ranking} style={scale ? { zoom: scale } : undefined} className={scale ? "solo-pc" : "waiting-game solo solo-play"} data-kind={kind}>
     <SoloDesktop.Provider value={!!scale}>
       <header>
         <h1><GameSticker kind={kind} /><span>{kind === "daily" ? "오늘의 단어" : names[kind]}</span></h1>
         {!!scale && (kind === "daily" ? <span className="pc-best"><GameSticker kind="daily" />하루 한 번 도전</span> : <Best kind={kind} />)}
         <span className="play-goal">{kind === "daily" ? "하루 한 번, 모두 같은 단어에 도전해요" : desktopGoals[kind]}</span>
-        {(kind === "darts" || kind === "yacht") && <button className="rank-open" onClick={() => setRanking({ game: kind })}>랭킹</button>}
+        {(kind === "darts" || kind === "yacht") && <button className="rank-open" onClick={() => showRanking({ game: kind })}>랭킹</button>}
         <button onClick={close}><span aria-hidden="true">‹</span> 그만하기</button>
       </header>
       {kind === "daily" ? <DailyWord /> : kind === "tic" || kind === "gomoku" ? <SoloBoard kind={kind} />
-        : kind === "darts" ? <SoloDarts {...rank("darts")} /> : kind === "yacht" ? <SoloYacht {...rank("yacht")} /> : <SoloGuess kind={kind} timed />}
-      {ranking && <RankingDialog {...ranking} onRegistered={() => setRegistered(ranking.scores)} onClose={() => setRanking(null)} />}
+        : kind === "darts" ? <SoloDarts key={round} {...rank("darts")} /> : kind === "yacht" ? <SoloYacht key={round} {...rank("yacht")} /> : <SoloGuess kind={kind} timed />}
     </SoloDesktop.Provider>
-  </main>;
+  </main>
+    {ranking && <RankingScreen key={String(ranking.total)} {...ranking} again={again} close={() => showRanking(null)}
+      onRegistered={() => setRegistered(ranking.scores)} />}
+  </>;
 
   return <main className="waiting-game solo solo-menu">
     <header className="solo-heading">

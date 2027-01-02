@@ -3,9 +3,9 @@ import { SoloDesktop } from "./SoloPC";
 import { useState } from "react";
 import { categories, emptyScores, roll, totals } from "../../../server/games/yachtRules.mjs";
 import type { YachtScores } from "../types";
-import type { RankProps } from "./RankingDialog";
+import type { RankProps } from "./RankingScreen";
 import { SoloResult } from "./SoloResult";
-import { saveRecord } from "./soloRecords";
+import { saveRecord, useRankingAtEnd } from "./soloRecords";
 import { yachtHint, YachtTable } from "./YachtGame";
 
 const one = () => Math.floor(Math.random() * 6) + 1;
@@ -20,6 +20,7 @@ export function SoloYacht(rank: RankProps) {
   const { dice, kept, rolls, scores } = game;
   const over = !scores.includes(null);
   const { total } = totals(scores);
+  useRankingAtEnd(over, () => rank.onRank(scores as number[], total));
 
   function score(category: number) {
     const next = scores.map((old, i) => i === category ? categories[category].points(dice) : old);

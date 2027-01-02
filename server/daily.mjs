@@ -2,10 +2,10 @@ import { createHash, randomBytes, randomInt } from "node:crypto";
 import { dailyRepository } from "./db/daily.mjs";
 import { dayOf } from "./db/dynamodb/model.mjs";
 import { colorMarks, toJamo } from "./games/jamo.mjs";
+import { rankingName } from "./games/rankingRules.mjs";
 import rules from "./games/rules.json" with { type: "json" };
 import { words } from "./games/words.mjs";
 
-const GUEST = "몰입냥이";
 const REPEAT = 100; // 이만큼 지난 단어만 다시 낸다.
 const COOLDOWN = 700;
 const MAX_GUESSES = 100;
@@ -52,6 +52,15 @@ export async function daily(db, req, res, body, send, fail, username, admin) {
       await repository.start({ day, browser, username, now });
       play = await find();
     }
+  } else if (writing && body?.action === "register") {
+    // 손님은 맞힌 뒤에 이름을 정해 등록해야 랭킹에 오른다. 로그인했으면 등록하지 않아도 아이디로 오른다.
+    const name = rankingName(body.name);
+    if (!name) return fail(400, "이름은 한글, 영문, 숫자로 12자까지 쓸 수 있어요.");
+    if (body.day !== day) return fail(409, "날짜가 바뀌어 새 단어가 나왔어요.");
+    if (!play || play.solvedAt === null) return fail(409, "오늘의 단어를 먼저 맞혀 주세요.");
+    if (username || play.username) return fail(409, "로그인 상태가 바뀌었어요. 기록을 다시 불러올게요.");
+    await repository.name(play, name);
+    play = await find();
   } else if (writing) {
     if (body?.action !== "guess" || typeof body.text !== "string" || body.text.length !== rules.word.length || !format.test(body.text)) {
       return fail(400, "자모 5개로 만든 글자를 입력해 주세요.");
@@ -75,15 +84,17 @@ export async function daily(db, req, res, body, send, fail, username, admin) {
   }
 
   const [plays, answer] = await Promise.all([repository.plays(day), play && answerOf(repository, day)]);
-  const entries = plays.filter(({ solvedAt }) => solvedAt !== null).map(({ browser, username, startedAt, solvedAt, tries }, i) =>
-    ({ rank: i + 1, name: username ?? GUEST, solvedAt, elapsed: solvedAt - startedAt, tries, ...(browser === play?.browser && { mine: true }) }));
+  const solved = plays.filter(({ solvedAt }) => solvedAt !== null);
+  const entries = solved.filter(({ username, name }) => username ?? name).map(({ browser, username, name, startedAt, solvedAt, tries }, i) =>
+    ({ rank: i + 1, name: username ?? name, member: !!username, solvedAt, elapsed: solvedAt - startedAt, tries, ...(browser === play?.browser && { mine: true }) }));
   const target = play && toJamo(answer);
   return send(200, {
-    day, username: username ?? null, admin, total: entries.length, started: plays.length, ranking: entries.slice(0, TOP),
+    day, username: username ?? null, admin, total: solved.length, started: plays.length, ranking: entries.slice(0, TOP),
     play: play ? {
       guesses: play.guesses.map(text => ({ text, marks: colorMarks(text, target) })),
       ...(play.solvedAt !== null && { answer, result: { solvedAt: play.solvedAt, elapsed: play.solvedAt - play.startedAt, tries: play.guesses.length,
-        rank: null, ...entries.find(entry => entry.mine) } }),
+        rank: null, ...entries.find(entry => entry.mine),
+        ...(!username && !play.username && !play.name && { unnamed: true }) } }),
     } : null,
   });
 }

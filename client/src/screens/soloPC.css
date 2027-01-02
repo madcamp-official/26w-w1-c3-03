@@ -39,7 +39,9 @@
   & .game-actions, & .move-controls { display: flex; gap: 16px; width: 100%; max-width: none; margin: 0; padding: 0; }
   & .game-actions button:last-child, & .move-controls .confirm-move { background: var(--ink); color: var(--paper); box-shadow: none; }
   & :is(.game-actions,.move-controls) button:disabled { background: #ebe7dd; color: var(--ink); opacity: 1; }
-  & button:enabled:hover { filter: brightness(.95); }
+  /* filter는 3D 면을 한 평면으로 합치므로 주사위는 그림자로 강조한다. */
+  & button:enabled:hover:where(:not(.die-slot)) { filter: brightness(.95); }
+  & .die-slot:enabled:hover { box-shadow: 0 0 0 2px #fff6bb, 0 0 12px #fff6bb; }
   & :is(header,.game-actions,.guess-keys,.move-controls) button:enabled:active { transform: translateY(2px); box-shadow: none; }
   & > section { height: 534px; position: relative; width: 100%; padding: 0; overflow: visible; }
   & h2 { font: 34px/1.3 var(--ui); }
@@ -133,10 +135,11 @@
   & .pc-history footer { display: grid; gap: 10px; padding: 15px 18px; background: #f8f5ed; border-radius: 20px; font-size: 16px; }
   & .pc-history footer b { width: 53px; height: 31px; font: 16px var(--ui); border-radius: 9px; margin-right: 15px; }
 
-  & .daily { width: 700px; background: var(--accent); border: var(--line); border-radius: 30px; box-shadow: var(--lift); padding: 36px; justify-content: center; gap: 24px; }
-  & .daily .daily-ranking { position: absolute; left: 728px; top: -2px; width: 422px; height: 534px; max-height: none; padding: 28px; font-size: 18px; }
+  & :is(.daily, .ranking-panel) { width: 700px; background: var(--accent); border: var(--line); border-radius: 30px; box-shadow: var(--lift); padding: 36px; justify-content: center; gap: 24px; }
+  & :is(.daily, .ranking-panel) .daily-ranking { position: absolute; left: 728px; top: -2px; width: 422px; height: 534px; max-height: none; padding: 28px; font-size: 18px; }
   & .daily-ranking > b { font: 26px var(--ui); }
   & .daily-ranking ol { overflow: auto; max-height: 410px; }
+  & .ranking-form { background: none; }
   & .daily .daily-rate { font: 20px var(--ui); }
   & .daily .daily-name { font-size: 16px; }
 
