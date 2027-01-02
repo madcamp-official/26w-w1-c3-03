@@ -336,6 +336,46 @@
     & span { justify-content: center; padding: 0 6px; }
     & b { border: none; font-size: 14px; }
   }
+  &[data-seats="2"] {
+    --seat: clamp(36px, 11.5cqw, 48px);
+    --sum-height: 40px;
+    grid-template-columns: minmax(0, 46.5fr) minmax(0, 53.5fr);
+    grid-template-rows: 38px repeat(6, minmax(40px, 1fr));
+
+    /* 숫자 족보 바로 아래에 같은 점수 열로 소계와 보너스를 잇는다. */
+    & .yacht-score + .yacht-block {
+      grid-area: 2 / 1 / -1; display: flex; gap: 1px; border: 0;
+      margin-bottom: var(--sum-height);
+      & .yacht-row { flex: 1; }
+    }
+    & .yacht-sum {
+      grid-area: 2 / 1 / -1; align-self: end; height: var(--sum-height); padding: 3px 4px;
+      grid-template-columns: minmax(0, 1fr) repeat(2, var(--seat)); gap: 2px;
+      & span { justify-content: start; padding-left: 3px; }
+      & b { position: relative; padding-bottom: 6px; border-radius: 6px; }
+      & small { position: absolute; top: calc(50% + 4px); font: 10px/1 var(--ui); }
+    }
+    & .yacht-row em { white-space: normal; word-break: keep-all; }
+    @container yacht (width < 410px) {
+      & .yacht-row > span { padding-left: 0; gap: 2px; }
+    }
+    @container yacht (width < 350px) {
+      & .yacht-sum b { letter-spacing: -.07em; }
+    }
+    @container yacht (width < 310px) {
+      & .yacht-row { padding-inline: 1px; }
+      & .yacht-row .die { width: 11px; height: 11px; }
+      & .yacht-sum { padding-inline: 2px; }
+    }
+    @container yacht (width < 290px) {
+      grid-template-columns: minmax(0, 45fr) minmax(0, 55fr);
+      & .yacht-score + .yacht-block .yacht-row > span { flex-direction: column; justify-content: center; }
+    }
+    @container yacht (height < 510px) {
+      --sum-height: 36px;
+      grid-template-rows: 32px repeat(6, minmax(36px, 1fr));
+    }
+  }
   &[data-seats="1"] {
     --seat: clamp(31px, 10cqw, 56px);
     & .yacht-score > div:last-child { background: var(--first-tint); color: var(--first); }
@@ -383,7 +423,7 @@
     & .yacht-row { padding: 2px; }
   }
   @container yacht (height < 399px) and (width < 450px) {
-    &[data-seats="2"] { grid-template-rows: 32px repeat(6, max(34px, calc((100cqh - 190px) / 3))) 24px; }
+    &[data-seats="2"] { grid-template-rows: 32px repeat(6, max(34px, calc((100cqh - 190px) / 3))); }
   }
 }
 @media (min-width: 960px) {
@@ -417,7 +457,7 @@
   justify-content: center;
   & > .yacht-card { grid-area: 1 / 1; }
   & > .yacht-card[data-seats="2"] {
-    grid-template-rows: 32px repeat(6, minmax(26px, 1fr)) 24px;
+    grid-template-rows: 32px repeat(6, minmax(32px, 1fr));
     gap: 4px 6px;
   }
 }

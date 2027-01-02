@@ -68,6 +68,7 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
   const wide = useWideYacht();
   const [expanded, setExpanded] = useState(wide || scores.length === 1);
   const sums = scores.map(totals);
+  const paired = scores.length === 2;
   const round = Math.min(COUNT, Math.min(...counts) + 1);
   const columns = scores.map((_, seat) => seat);
   const now = over ? undefined : turn;
@@ -132,10 +133,16 @@ export function YachtTable({ duo, dice, kept, rolls, scores, mine, turn, names, 
       <div className="yacht-block">{categories.slice(0, UPPER).map((_, i) => row(i))}</div>
       <div className="yacht-sum">
         <span>소계</span>
-        {sums.map(({ upper }, seat) => <b key={seat} data-done={upper >= UPPER_GOAL || undefined}
-          aria-label={(names ? names[seat] + " " : "") + "에이스부터 식스까지 " + upper + "점, 목표 " + UPPER_GOAL + "점"}>{upper}<i>/{UPPER_GOAL}</i></b>)}
-        <span>보너스 +{UPPER_BONUS}</span>
-        {sums.map(({ bonus }, seat) => <b key={seat} data-done={!!bonus || undefined}>{bonus ? "+" + bonus : "–"}</b>)}
+        {sums.map(({ upper, bonus }, seat) => <b key={seat} data-done={upper >= UPPER_GOAL || undefined}
+          aria-label={(names ? names[seat] + " " : "") + "에이스부터 식스까지 " + upper + "점, 목표 " + UPPER_GOAL + "점"
+            + (paired && bonus ? ", 보너스 " + bonus + "점" : "")}>
+          {upper}<i>/{UPPER_GOAL}</i>
+          {paired && bonus > 0 && <small>+{bonus}</small>}
+        </b>)}
+        {!paired && <>
+          <span>보너스 +{UPPER_BONUS}</span>
+          {sums.map(({ bonus }, seat) => <b key={seat} data-done={!!bonus || undefined}>{bonus ? "+" + bonus : "–"}</b>)}
+        </>}
       </div>
       <p className="yacht-note">에이스~식스의 합이 {UPPER_GOAL}점 이상이면 보너스</p>
       <div className="yacht-block">{row(CHOICE)}</div>
