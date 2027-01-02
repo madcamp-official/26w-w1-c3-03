@@ -122,6 +122,7 @@ export type BalanceGame = {
 };
 
 export type ClientToServerEvents = {
+  set_outfit: (items: import("./closet").Piece[]) => void;
   set_title: (id: string | null) => void;
   game_action: (request: GameAction & { revision: number }) => void;
   reaction: (index: number) => void;
@@ -136,6 +137,7 @@ export type ClientToServerEvents = {
 
 export type ServerToClientEvents = {
   chat_again: (offer: Again) => void;
+  partner_outfit: (items: import("./closet").Piece[]) => void;
   partner_title: (title: string | null) => void;
   game_state: (game: Game, remainingMs: number) => void;
   reaction: (reaction: Reaction) => void;

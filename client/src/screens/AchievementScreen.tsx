@@ -69,27 +69,25 @@ function earnedCount(counts: Album["achievements"]["counts"]) {
   return ids.reduce((n, id) => n + goals[id].levels.filter(v => counts[id] >= v).length, 0);
 }
 
-export function AchievementButton({ album, open, disabled, chat = false }: {
-  album: Album; open: () => void; disabled?: boolean; chat?: boolean;
+export function AchievementButton({ album, open, disabled }: {
+  album: Album; open: () => void; disabled?: boolean;
 }) {
-  const { counts, equipped, challenges } = album.achievements;
+  const { counts, challenges } = album.achievements;
   const earned = earnedCount(counts) + challenges.filter(c => c.earned).length
     + album.achievements.options.filter(item => item.id in secrets && item.earned).length;
   const max = total + Object.keys(secrets).length + challenges.length;
-  return <button type="button" className={chat ? "chat-achievements" : "achieve-open"}
-    disabled={disabled} onClick={open} aria-haspopup={chat ? "dialog" : undefined}>
+  return <button type="button" className="achieve-open"
+    disabled={disabled} onClick={open}>
     <Trophy />
-    <span>{chat ? "내 업적" : "전체 업적"} <b className="achievement-count">{earned}/{max}</b></span>
-    {!chat && <span className="achievement-meter" aria-hidden="true"><i style={{width: earned / max * 100 + "%"}} /></span>}
-    {chat && equipped && <small>{titles[equipped]}</small>}
-    {chat && <span aria-hidden="true">›</span>}
+    <span>전체 업적 <b className="achievement-count">{earned}/{max}</b></span>
+    <span className="achievement-meter" aria-hidden="true"><i style={{width: earned / max * 100 + "%"}} /></span>
   </button>;
 }
 
-export function AchievementScreen({ album, home, chat = false, openCloset, backLabel }: {
-  album: Album; home: () => void; chat?: boolean; backLabel?: string; openCloset?: () => void;
+export function AchievementScreen({ album, home, openCloset, backLabel }: {
+  album: Album; home: () => void; backLabel?: string; openCloset?: () => void;
 }) {
-  useScreenBack(chat ? undefined : home);
+  useScreenBack(home);
   const { counts, error, track, options, equipped, equip, challenges } = album.achievements;
   const [tab, changeTab] = useState<typeof tabs[number]>("기본");
   const [target, setTarget] = useState<string>();
@@ -120,12 +118,11 @@ export function AchievementScreen({ album, home, chat = false, openCloset, backL
     히든: [discoveries.filter(item => item.earned).length, discoveries.length],
     칭호: [options.filter(item => item.earned).length, options.length],
   };
-  const Page = chat ? "section" : "main";
-  return <Page className="page achievements" data-slide={slide}>
-    <header className="mast"><button onClick={home}>‹　{chat ? "채팅으로" : backLabel}</button>
-      {chat ? <span>대화 시간은 계속 흘러요</span> : <button className="closet-open" onClick={openCloset}>
+  return <main className="page achievements" data-slide={slide}>
+    <header className="mast"><button onClick={home}>‹　{backLabel}</button>
+      <button className="closet-open" onClick={openCloset}>
         <img data-locked={!album.sessionId} src={closetImage(album.sessionId ? "master" : "lock")} alt="" />
-        냥이 옷장 {album.sessionId ? album.closet.earned.length + "/" + album.closet.rewards.length + " ›" : "· 로그인"}</button>}</header>
+        냥이 옷장 {album.sessionId ? album.closet.earned.length + "/" + album.closet.rewards.length + " ›" : "· 로그인"}</button></header>
     <div className="achievement-heading"><h1>나의 업적</h1>
       <strong>★ 업적 {earned + scores.히든[0] + scores.도전[0]} / {total + discoveries.length + challenges.length}</strong>
     </div>
@@ -213,5 +210,5 @@ export function AchievementScreen({ album, home, chat = false, openCloset, backL
     </section>}
     <small role="status">{error || album.error ? "업적 저장 상태를 확인해 주세요." :
       tab === "칭호" ? "장착한 칭호는 이 기기에 저장돼요." : album.username ? "업적은 내 계정에 저장돼요." : "로그인하면 업적도 계정에 저장돼요."}</small>
-  </Page>;
+  </main>;
 }

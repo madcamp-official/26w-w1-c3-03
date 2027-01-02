@@ -206,3 +206,21 @@ dialog.closet-sheet.zoom-sheet { width:min(620px,96vw); padding:12px; text-align
   .closet.edit .outfit-tools button { min-height:32px; font-size:13px }
   .closet-zoom svg { width:27px; height:27px; padding:5px }
 }
+
+.chat-closet {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 38px; font: 15px var(--ui); border-radius: 0; background: #fff3cc;
+  border-bottom: 1px solid #e8dcae;
+}
+.chat-closet img { width: 24px; height: 24px; }
+.chat-closet span { font: 20px/1 var(--ui); }
+dialog.chat-closet-dialog { padding: 0; height: min(100cqh - 68px, 94dvh); max-height: none; overflow: hidden; text-align: left; container-type: size; }
+.chat-closet-dialog .closet { height: 100%; }
+.chat-closet-dialog .closet-info p, .chat-closet-dialog .closet-actions p { margin: 0; }
+.chat-closet-dialog .mast small { font: 500 12px var(--text); color: var(--muted); }
+@container (height < 480px) {
+  .chat-closet { min-height: 28px; }
+}
+@container (height < 235px) {
+  .chat-closet { display: none; }
+}
